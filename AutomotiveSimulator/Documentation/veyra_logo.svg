@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -110 220 220" width="440" height="440">
+  <!-- Veyra Motors emblem (original): ring, V chevron, horizon bar. Same geometry as logo() in the build script. -->
+  <g fill="#d9d6cf" transform="scale(100,-100)">
+    <path fill-rule="evenodd" d="M1,0 A1,1 0 1,0 -1,0 A1,1 0 1,0 1,0 Z M0.86,0 A0.86,0.86 0 1,1 -0.86,0 A0.86,0.86 0 1,1 0.86,0 Z"/>
+    <polygon points="-0.62,0.52 0,-0.66 0,-0.30 -0.38,0.52"/>
+    <polygon points="0.62,0.52 0.38,0.52 0,-0.30 0,-0.66"/>
+    <polygon points="-0.84,0.04 0.84,0.04 0.84,0.12 -0.84,0.12"/>
+  </g>
+</svg>
