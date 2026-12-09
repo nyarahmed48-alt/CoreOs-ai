@@ -50,3 +50,17 @@
 2. Interior quality pass (seats, headliner, door openings).
 3. Separate opening doors, plus the in-game LOD chain and collision.
 4. Then stage 3: the second vehicle class, reusing the wheel, engine and interior builders.
+
+## 2026-12-09 — Session 2: car line-up, city kit, playable game
+
+**Created**
+- `Blender/Scripts/car_specs.py` + `build_car.py`: spec-driven car generator. 9 original cars (Veyra Solenne & Aurelle, Corvan Meridian taxi & Haul van, Kestrel Wren & Mote, Brannock Atlas & Ridge, Aurex Vanta), 50–63k tris each, game GLBs in `Exports/Vehicles/Game/`, renders in `Documentation/Renders/Cars/` and `Lineup.png`.
+- `Blender/Scripts/build_city_kit.py`: modular city kit (roads, 10 buildings, props, traffic lights, gas station, taxi depot, dealership, garage, parks, parking) → `Exports/Environment/city_kit.glb`. Stop lines fixed to the approach side.
+- `Game/`: Three.js web game "Meridian City Drive" (esbuild bundle). 8×8-block city, vehicle physics (load transfer, tyre model, gearbox), synthesized engine sounds per engine type, AI traffic obeying signals, pedestrians, taxi career (7 passenger types, fares, tips, ratings, reputation, red-light/crash/harsh-driving penalties), dealership, garage (paint, rims, leather, tint, ride height, black chrome, 4 performance upgrades, repair), fuel/charging, tow, 4 cameras, touch controls (wheel/slider/buttons, movable layout), keyboard + gamepad, settings, local save.
+- Published as a private artifact: https://claude.ai/artifact/RCcTyeipJyPcnoaumX6Wni (GLBs uploaded as artifact assets; `assets/map.json` maps them).
+
+**Tested** (headless Chromium, software GL): loads with no console errors; driving, camera switching, garage and dealership menus, car switching, full taxi pickup → drop-off → payout. Fixed a crash when a passenger was picked up.
+
+**Not yet tested**: real performance on the Xiaomi Pad 6S Pro; touch input on real hardware.
+
+**Unfinished / next**: night cycle and headlights, damage visuals, multiplayer, more districts/highway, draco compression, sound polish.

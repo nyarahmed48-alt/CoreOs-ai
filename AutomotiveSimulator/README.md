@@ -46,3 +46,6 @@ Each wheel's origin is its hub centre so Unreal can spin it.
 - Glass is a separate object (translucency sorts separately and is costly on mobile).
 - Wheels share one mesh (instancing).
 - Procedural Blender shader nodes (e.g. carbon weave) do not export — they get baked to textures in stage 5.
+
+## Game (Meridian City Drive)
+`Game/` — `npm install && npm run build`, then copy `index.html` and `Exports` GLBs into `Game/dist/` (see DEVLOG) and serve `dist/` over HTTP.

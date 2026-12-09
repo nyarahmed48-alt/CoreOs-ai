@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meridian City Drive</title>
+<meta name="claude:search" content="A 3D open-world city driving game with taxi missions, nine original cars, traffic, a garage for paint and upgrades and a car dealership. Drive with on-screen steering wheel and pedals on a tablet or with the keyboard. Similar to open-world driving and taxi simulator games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a confident dashboard; IDEA: the instrument cluster and taxi meter of a real car;
+   PICTURE: the 3D city fills the screen; COLOUR and TYPE: night-black glass panels, taxi amber accent,
+   Barlow Condensed numerals; LAYOUT: HUD at the edges, thumbs own the bottom corners. */
+:root{--amber:#ffb21a;--ink:#f4f6f8;--glass:rgba(10,14,20,.62);--line:rgba(255,255,255,.12);--good:#3ddc84;--bad:#ff5a4e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0e12;color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.panel{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#tl{position:absolute;left:14px;top:12px;padding:10px 14px;display:flex;gap:16px;align-items:center}
+#money{font:800 28px/1 "Barlow Condensed";color:var(--amber)}
+#rep{font:600 15px/1 Barlow;color:#ffd56a}
+#mode{font:700 14px/1 Barlow;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.1)}
+#mode.taxi{background:var(--amber);color:#1a1204}
+#job{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:10px 18px;min-width:300px;max-width:min(560px,60vw);text-align:center;display:none}
+#job b{color:var(--amber);font:800 22px/1.1 "Barlow Condensed";display:block}
+#job .meta{display:flex;justify-content:center;gap:18px;font:700 20px/1.2 "Barlow Condensed";margin-top:4px}
+#job .say{font-size:14px;opacity:.85;margin-top:4px}
+#mm{position:absolute;right:14px;top:12px;width:170px;height:170px;border-radius:50%;overflow:hidden;border:2px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#mm canvas{width:100%;height:100%}
+#gpsd{position:absolute;right:14px;top:190px;width:170px;text-align:center;font:700 16px "Barlow Condensed";text-shadow:0 1px 3px #000}
+#cluster{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:8px 22px 10px;display:flex;align-items:flex-end;gap:18px}
+#spd{font:800 64px/0.9 "Barlow Condensed";min-width:110px;text-align:right}
+#unit{font:600 13px Barlow;opacity:.7}
+#gear{font:800 40px/1 "Barlow Condensed";color:var(--amber);min-width:34px;text-align:center}
+.bars{display:grid;gap:5px;width:150px;padding-bottom:6px}
+.bar{height:7px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#3ddc84,#ffd24a 70%,#ff5a4e);border-radius:9px}
+.lbl{font:600 11px Barlow;opacity:.7;display:flex;justify-content:space-between}
+#toast{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:800 34px/1.1 "Barlow Condensed";text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.6);opacity:0;transition:opacity .3s}
+#prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:8px 16px;font-weight:600;display:none}
+/* controls */
+#ctls{position:fixed;inset:0;pointer-events:none}
+.ctl{position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;color:#fff;font:800 20px "Barlow Condensed";border-radius:18px;background:rgba(14,18,24,.45);border:1.5px solid rgba(255,255,255,.22);transform-origin:center}
+.ctl.on{background:rgba(255,178,26,.55);border-color:var(--amber)}
+#ctl-steer{width:210px;height:210px;border-radius:50%;background:none;border:none}
+#ctl-steer svg{width:100%;height:100%;transition:transform .05s linear;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+#ctl-steer.slider{width:300px;height:110px;border-radius:55px;background:rgba(14,18,24,.45);border:1.5px solid rgba(255,255,255,.22)}
+#ctl-steer.slider svg{display:none}
+#ctl-steer .knob{display:none;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.85);position:absolute;left:calc(50% - 42px);top:12px}
+#ctl-steer.slider .knob{display:block}
+#ctl-steer.buttons{display:none}
+.arrows{display:none}
+.arrows.show{display:block}
+.pedal{width:96px;height:170px;border-radius:16px;font-size:18px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.10) 0 8px,rgba(14,18,24,.5) 8px 22px)}
+#ctl-brake{width:110px;height:120px}
+.btn{width:74px;height:74px;border-radius:50%;font-size:17px}
+#ctl-act{width:auto;min-width:120px;height:64px;border-radius:32px;padding:0 20px;background:var(--amber);color:#1a1204;border:none;display:none;font-size:22px}
+.edit .ctl{outline:2px dashed var(--amber);outline-offset:4px}
+/* overlays */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,12,.55);padding:20px;z-index:10}
+.ov.show{display:flex}
+.card{width:min(920px,100%);max-height:100%;overflow:auto;padding:22px 24px}
+.card h2{font:800 38px/1.05 "Barlow Condensed";margin:0 0 4px}
+.card h3{font:700 20px "Barlow Condensed";margin:18px 0 8px;opacity:.85}
+.card p{margin:4px 0 12px;opacity:.8}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button.b{font:700 18px Barlow;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:12px;padding:12px 18px;min-height:48px;cursor:pointer}
+button.b.pri{background:var(--amber);color:#1a1204;border:none}
+button.b:disabled{opacity:.4}
+button.b:focus-visible{outline:3px solid var(--amber)}
+.sw{width:48px;height:48px;border-radius:50%;border:3px solid rgba(255,255,255,.2);cursor:pointer}
+.sw.sel{border-color:var(--amber);transform:scale(1.08)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.car{padding:0;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.car img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#222}
+.car .in{padding:10px 12px 12px}
+.car b{font:800 22px "Barlow Condensed"}
+.car .st{font-size:13px;opacity:.75;margin:2px 0 8px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px 16px;align-items:center}
+.set label{font-weight:600}
+input[type=range]{width:100%;accent-color:var(--amber);height:32px}
+select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;color:var(--ink);border:1px solid var(--line);min-height:44px}
+#splash{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:radial-gradient(ellipse at 50% 120%,#3a2a0a 0,#0b0e12 60%);text-align:center;padding:24px}
+#splash h1{font:800 clamp(44px,8vw,88px)/0.95 "Barlow Condensed";margin:0;letter-spacing:.5px}
+#splash h1 span{color:var(--amber)}
+#splash .sub{opacity:.75;max-width:520px}
+#prog{width:min(420px,80vw);height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
+#ptext{font:600 14px Barlow;opacity:.7}
+#go{display:none}
+.stars{color:#ffd56a;font-size:22px;letter-spacing:2px}
+@media (max-width:700px){#mm{width:120px;height:120px}#gpsd{top:136px;width:120px}#spd{font-size:46px;min-width:80px}.bars{width:100px}#job{min-width:0;top:auto;bottom:140px}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="tl" class="panel"><div id="money" class="num">$0</div><div id="rep">★ 4.0</div><div id="mode">Free roam</div></div>
+  <div id="job" class="panel"><b id="jobT"></b><div class="meta num"><span id="jobD"></span><span id="jobTime"></span><span id="jobFare"></span></div><div class="say" id="jobSay"></div></div>
+  <div id="mm"><canvas id="mmc" width="340" height="340"></canvas></div>
+  <div id="gpsd"></div>
+  <div id="cluster" class="panel">
+    <div><div id="spd" class="num">0</div><div id="unit">km/h</div></div>
+    <div id="gear" class="num">D1</div>
+    <div class="bars">
+      <div class="lbl"><span>RPM</span><span id="rpmT" class="num"></span></div><div class="bar"><i id="rpmB"></i></div>
+      <div class="lbl"><span id="fuelL">Fuel</span><span id="dmgT">Damage 0%</span></div><div class="bar"><i id="fuelB" style="background:var(--amber)"></i></div>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div id="prompt" class="panel"></div>
+</div>
+<div id="ctls">
+  <div class="ctl" id="ctl-steer" data-c="steer"><div class="knob"></div>
+    <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" fill="none" stroke="#1d2229" stroke-width="22"/><circle cx="100" cy="100" r="86" fill="none" stroke="#3a424d" stroke-width="16"/>
+      <path d="M22 108 Q100 92 178 108 L170 124 Q100 112 30 124Z" fill="#2a3038"/><path d="M92 112 L108 112 L112 182 L88 182Z" fill="#2a3038"/>
+      <circle cx="100" cy="110" r="26" fill="#1d2229" stroke="#555" stroke-width="2"/><rect x="95" y="13" width="10" height="16" rx="3" fill="#ffb21a"/></svg></div>
+  <div class="ctl btn arrows" id="ctl-left" data-c="left">◀</div>
+  <div class="ctl btn arrows" id="ctl-right" data-c="right">▶</div>
+  <div class="ctl pedal" id="ctl-gas" data-c="gas">GAS</div>
+  <div class="ctl pedal" id="ctl-brake" data-c="brake">BRAKE</div>
+  <div class="ctl btn" id="ctl-hand" data-c="hand">HAND</div>
+  <div class="ctl btn" id="ctl-gear" data-c="gear">D</div>
+  <div class="ctl btn" id="ctl-cam" data-c="cam">CAM</div>
+  <div class="ctl btn" id="ctl-horn" data-c="horn">HORN</div>
+  <div class="ctl btn" id="ctl-up" data-c="up">+</div>
+  <div class="ctl btn" id="ctl-down" data-c="down">−</div>
+  <div class="ctl btn" id="ctl-menu" data-c="menu">☰</div>
+  <div class="ctl" id="ctl-act" data-c="act">ENTER</div>
+</div>
+<div class="ov" id="ov"><div class="card panel" id="ovc"></div></div>
+<div id="splash">
+  <h1>MERIDIAN <span>CITY</span> DRIVE</h1>
+  <div class="sub">Nine original cars, a living city and a taxi licence. Drive free or earn your way from the cab rank to a supercar.</div>
+  <div id="prog"><i></i></div><div id="ptext">Loading…</div>
+  <button class="b pri" id="go">Tap to drive</button>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

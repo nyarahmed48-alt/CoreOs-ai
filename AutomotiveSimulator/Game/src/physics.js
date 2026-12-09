@@ -1,0 +1,130 @@
+// Vehicle dynamics: bicycle model with load transfer, combined-slip tyres, engine torque curve and gearbox.
+// Frame: three.js, +Y up. heading h: forward = (cos h, 0, -sin h), right = (sin h, 0, cos h). Steer > 0 = left.
+const G = 9.81;
+
+export class Vehicle {
+  constructor(spec, geo, tune = {}) {
+    this.spec = spec; this.geo = geo;            // geo: { wb, a, b, r, halfL, halfW }
+    this.x = 0; this.z = 0; this.h = 0; this.vx = 0; this.vz = 0; this.r = 0;
+    this.u = 0; this.w = 0; this.ax = 0; this.ay = 0;
+    this.gear = 1; this.mode = 'D'; this.rpm = spec.idle || 0; this.shiftT = 0;
+    this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0;
+    this.slip = 0; this.spin = 0; this.damage = 0; this.fuel = 1; this.revCut = 0; this.shifted = 0;
+    this.manual = false; this.lastLong = 0;
+    this.setTune(tune);
+  }
+  setTune(t) {
+    const s = this.spec;
+    this.power = s.kw * 1000 * (1 + (t.engine || 0));
+    this.torque = s.nm * (1 + (t.engine || 0) * 0.85);
+    this.mu = s.mu * (1 + (t.tyres || 0));
+    this.brakeK = s.brake * (1 + (t.brakes || 0));
+    this.mass = s.mass * (1 - (t.weight || 0));
+    const { a, b } = this.geo;
+    this.I = this.mass * a * b * 1.1;
+  }
+  get speed() { return Math.hypot(this.vx, this.vz); }
+  get ratio() { return this.mode === 'R' ? -Math.max(this.spec.gears[0], 3.2) : this.spec.gears[this.gear - 1]; }
+  engineTorque(rpm) {
+    const s = this.spec;
+    if (s.sound === 'ev') return Math.min(this.torque, this.power / Math.max(1, rpm * Math.PI / 30));
+    const x = rpm / s.redline;
+    let t = this.torque * Math.max(0.35, 1 - (x - 0.55) ** 2 * 1.6);
+    if (s.sound === 'diesel') t = this.torque * Math.max(0.4, 1 - (x - 0.4) ** 2 * 2.2);
+    return Math.min(t, this.power / Math.max(1, rpm * Math.PI / 30));
+  }
+  step(dt) { const n = 4; for (let i = 0; i < n; i++) this.sub(dt / n); }
+  sub(dt) {
+    const s = this.spec, g = this.geo, m = this.mass;
+    const ch = Math.cos(this.h), sh = Math.sin(this.h);
+    const fx = ch, fz = -sh, rx = sh, rz = ch;
+    let u = this.vx * fx + this.vz * fz, w = this.vx * rx + this.vz * rz;
+    const spd = Math.hypot(u, w);
+    // speed-sensitive steering lock
+    const lock = s.lock / (1 + spd * spd / 900);
+    const delta = this.steer * lock;
+    // gearbox
+    const wheelRpm = Math.abs(u) / g.r * 60 / (2 * Math.PI);
+    const ratio = this.ratio;
+    let rpm = wheelRpm * Math.abs(ratio) * s.final;
+    const idle = s.idle || 0;
+    if (s.sound !== 'ev' && rpm < idle * 1.3) rpm = Math.max(rpm, idle + this.throttle * (s.redline * 0.45) * (this.mode === 'N' ? 1.6 : 1));
+    this.shiftT = Math.max(0, this.shiftT - dt);
+    if (this.mode === 'D' && !this.manual && s.gears.length > 1 && this.shiftT <= 0) {
+      if (rpm > s.redline * 0.92 && this.gear < s.gears.length && this.throttle > 0.1) { this.gear++; this.shiftT = 0.22; this.shifted = 1; }
+      else if (this.gear > 1 && wheelRpm * s.gears[this.gear - 2] * s.final < s.redline * 0.62) { this.gear--; this.shiftT = 0.15; this.shifted = -1; }
+    }
+    this.rpm += (Math.min(rpm, s.redline * 1.02) - this.rpm) * Math.min(1, dt * 18);
+    // engine force
+    let drive = 0;
+    const fuelOk = this.fuel > 0;
+    if (this.mode !== 'N' && this.shiftT <= 0 && fuelOk) {
+      let thr = this.throttle;
+      if (this.rpm >= s.redline) { this.revCut = 0.08; }
+      if (this.revCut > 0) { this.revCut -= dt; thr *= 0.1; }
+      const T = this.engineTorque(Math.max(this.rpm, idle || 300)) * thr * (1 - this.damage * 0.5);
+      drive = T * ratio * s.final * 0.88 / g.r;
+      // launch: cap force at low speed so the drive split shows as wheelspin
+    }
+    // aero / rolling
+    const drag = 0.5 * 1.2 * s.cda * u * Math.abs(u);
+    const roll = 0.013 * m * G * Math.tanh(u * 2);
+    const down = (s.down || 0) * u * u * 0.6;
+    // loads with longitudinal transfer
+    const W = m * G + down;
+    let Nf = W * g.b / g.wb - m * this.ax * s.cg / g.wb;
+    let Nr = W * g.a / g.wb + m * this.ax * s.cg / g.wb;
+    Nf = Math.max(Nf, W * 0.15); Nr = Math.max(Nr, W * 0.15);
+    // longitudinal forces per axle
+    const split = s.drive === 'FWD' ? 1 : s.drive === 'RWD' ? 0 : 0.4;
+    let Fxf = drive * split, Fxr = drive * (1 - split);
+    const bk = this.brake * this.brakeK * m * G * 1.1 * Math.tanh(u * 3);
+    Fxf -= bk * 0.65; Fxr -= bk * 0.35;
+    if (this.hand > 0) Fxr -= this.hand * m * G * 0.5 * Math.tanh(u * 3);
+    const muF = this.mu, muR = this.mu * (this.hand > 0 ? 0.5 : 1);
+    const capF = muF * Nf, capR = muR * Nr;
+    let spinF = 0, spinR = 0;
+    if (Math.abs(Fxf) > capF) { spinF = Math.abs(Fxf) - capF; Fxf = Math.sign(Fxf) * capF; }
+    if (Math.abs(Fxr) > capR) { spinR = Math.abs(Fxr) - capR; Fxr = Math.sign(Fxr) * capR; }
+    // lateral (slip angles)
+    const uu = Math.max(Math.abs(u), 2.5);
+    const wf = w - this.r * g.a, wr = w + this.r * g.b;
+    const af = Math.atan2(wf, uu) + delta * Math.sign(u || 1);
+    const ar = Math.atan2(wr, uu);
+    const tyre = (alpha, N, mu, used) => {
+      const left = Math.sqrt(Math.max(0.05, 1 - (used / (mu * N)) ** 2));
+      return -mu * N * left * Math.sin(1.45 * Math.atan(9 * alpha));
+    };
+    const Fyf = tyre(af, Nf, muF, Fxf), Fyr = tyre(ar, Nr, muR, Fxr);
+    const cd = Math.cos(delta), sd = Math.sin(delta);
+    const FX = Fxr + Fxf * cd + Fyf * sd - drag - roll * (this.brake > 0 || this.throttle < 0.05 ? 1.3 : 1);
+    const FYf = -Fxf * sd + Fyf * cd;
+    const FY = Fyr + FYf;
+    const tau = -FYf * g.a + Fyr * g.b;
+    // integrate
+    const axW = (fx * FX + rx * FY) / m, azW = (fz * FX + rz * FY) / m;
+    this.vx += axW * dt; this.vz += azW * dt;
+    this.r += tau / this.I * dt;
+    // low-speed stabilisation: blend to kinematic bicycle
+    u = this.vx * fx + this.vz * fz; w = this.vx * rx + this.vz * rz;
+    const k = Math.max(0, 1 - Math.abs(u) / 5);
+    if (k > 0) {
+      const rk = u * Math.tan(delta) / g.wb;
+      this.r += (rk - this.r) * k * Math.min(1, dt * 12);
+      w *= 1 - k * Math.min(1, dt * 10);
+      if (Math.abs(u) < 0.15 && this.throttle < 0.05 && Math.abs(drive) < 1) u *= 0.8;
+      this.vx = fx * u + rx * w; this.vz = fz * u + rz * w;
+    }
+    this.h += this.r * dt;
+    this.x += this.vx * dt; this.z += this.vz * dt;
+    this.ax += (FX / m - this.ax) * Math.min(1, dt * 8);
+    this.ay += (FY / m - this.ay) * Math.min(1, dt * 8);
+    this.u = u; this.w = w;
+    this.slip = Math.min(1, Math.max(Math.abs(ar) > 0.12 ? (Math.abs(ar) - 0.12) * 4 : 0, Math.abs(af) > 0.14 ? (Math.abs(af) - 0.14) * 3 : 0,
+      (spinF + spinR) / (m * G) * 2, this.hand > 0 && Math.abs(u) > 3 ? 0.6 : 0, this.brake > 0.8 && Math.abs(u) > 8 && (Fxf + Fxr) < -0.95 * (capF + capR) ? 0.5 : 0));
+    this.spin += u / g.r * dt;
+    // fuel
+    const s2 = this.spec;
+    this.fuel = Math.max(0, this.fuel - dt * (0.000012 + this.throttle * s2.kw * 0.00000045));
+  }
+}

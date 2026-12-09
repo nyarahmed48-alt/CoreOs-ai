@@ -1,0 +1,42 @@
+// Gameplay data for each vehicle (models come from Blender: Exports/Vehicles/Game/<id>.glb).
+// All brands and models are original.
+export const CARS = {
+  meridian: { name: 'Corvan Meridian', cls: 'Taxi sedan', price: 0, mass: 1550, kw: 135, nm: 260, idle: 800, redline: 6300,
+    gears: [3.6, 2.2, 1.5, 1.12, 0.89, 0.72], final: 3.9, drive: 'FWD', mu: 1.0, cg: 0.55, wf: 0.6, brake: 1.0, lock: 0.62,
+    cda: 0.68, sound: 'i4', taxiBonus: 1.25, desc: 'Comfortable, frugal and built for the taxi rank.' },
+  wren: { name: 'Kestrel Wren', cls: 'Hatchback', price: 7000, mass: 1250, kw: 125, nm: 240, idle: 850, redline: 6800,
+    gears: [3.5, 2.1, 1.45, 1.1, 0.88, 0.74], final: 4.1, drive: 'FWD', mu: 1.05, cg: 0.52, wf: 0.62, brake: 1.0, lock: 0.66,
+    cda: 0.62, sound: 'i4t', desc: 'Light and eager hot hatch that darts through traffic.' },
+  mote: { name: 'Kestrel Mote', cls: 'Compact city car (electric)', price: 5000, mass: 1050, kw: 85, nm: 230, idle: 0, redline: 12000,
+    gears: [1], final: 9.0, drive: 'RWD', mu: 0.98, cg: 0.55, wf: 0.5, brake: 0.95, lock: 0.72, cda: 0.6, sound: 'ev',
+    desc: 'Silent electric runabout. Instant torque, tiny turning circle.' },
+  haul: { name: 'Corvan Haul', cls: 'Commercial van', price: 9000, mass: 2300, kw: 120, nm: 400, idle: 750, redline: 4600,
+    gears: [4.2, 2.5, 1.6, 1.15, 0.9, 0.72], final: 3.7, drive: 'RWD', mu: 0.9, cg: 0.85, wf: 0.55, brake: 0.85, lock: 0.6,
+    cda: 1.2, sound: 'diesel', desc: 'Diesel workhorse. Slow, tall and leans in the corners.' },
+  ridge: { name: 'Brannock Ridge', cls: 'Pickup truck', price: 15000, mass: 2350, kw: 300, nm: 560, idle: 650, redline: 6000,
+    gears: [4.0, 2.5, 1.6, 1.2, 1.0, 0.8], final: 3.4, drive: 'AWD', mu: 0.95, cg: 0.8, wf: 0.56, brake: 0.9, lock: 0.58,
+    cda: 1.05, sound: 'v8na', desc: 'Big naturally aspirated V8 and four-wheel drive.' },
+  atlas: { name: 'Brannock Atlas', cls: 'SUV', price: 19000, mass: 2150, kw: 260, nm: 500, idle: 700, redline: 6200,
+    gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.3, drive: 'AWD', mu: 1.0, cg: 0.72, wf: 0.54, brake: 1.0, lock: 0.6,
+    cda: 0.95, sound: 'i6', desc: 'Turbo straight-six family SUV with all-wheel drive.' },
+  solenne: { name: 'Veyra Solenne S', cls: 'Luxury sports sedan', price: 34000, mass: 1850, kw: 460, nm: 800, idle: 700, redline: 7000,
+    gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.15, drive: 'AWD', mu: 1.15, cg: 0.5, wf: 0.53, brake: 1.15, lock: 0.6,
+    cda: 0.62, sound: 'v8tt', desc: 'VX8 4.0 twin-turbo V8. A luxury limousine that hunts supercars.' },
+  aurelle: { name: 'Veyra Aurelle', cls: 'Luxury limousine', price: 48000, mass: 2350, kw: 440, nm: 850, idle: 600, redline: 6500,
+    gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 2.9, drive: 'RWD', mu: 1.05, cg: 0.52, wf: 0.52, brake: 1.05, lock: 0.55,
+    cda: 0.7, sound: 'v12', desc: 'Silky V12 flagship. Floats over the city in silence.' },
+  vanta: { name: 'Aurex Vanta', cls: 'Supercar', price: 95000, mass: 1450, kw: 600, nm: 650, idle: 1000, redline: 8700,
+    gears: [3.1, 2.2, 1.7, 1.36, 1.12, 0.94, 0.79], final: 3.6, drive: 'RWD', mu: 1.3, cg: 0.4, wf: 0.42, brake: 1.3, lock: 0.52,
+    cda: 0.55, down: 0.9, sound: 'v10', desc: 'Mid-engined V10 that screams to 8,700 rpm.' },
+};
+export const CAR_ORDER = ['meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'solenne', 'aurelle', 'vanta'];
+export const TRAFFIC_TYPES = ['meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'solenne', 'aurelle', 'wren', 'meridian', 'atlas', 'mote'];
+export const PAINTS = ['#0d2a5c', '#0a0a0c', '#e8e8e6', '#9aa0a6', '#7a0d12', '#d9a00a', '#0f4d47', '#d2491a', '#2d3a2a', '#5b2a6e', '#1f6fb2', '#c9c1ad'];
+export const RIMS = ['#2a2c30', '#c8cacc', '#0a0a0a', '#8a6a3a', '#b01818', '#e8e8e8'];
+export const LEATHERS = ['#5a2410', '#0e0d0d', '#6e1212', '#c8b89a', '#28344a'];
+export const UPGRADES = {
+  engine: { label: 'Engine tune', steps: [0, 0.12, 0.24, 0.36], cost: [0, 2500, 6000, 12000] },
+  tyres: { label: 'Sport tyres', steps: [0, 0.07, 0.14], cost: [0, 1500, 4000] },
+  brakes: { label: 'Big brakes', steps: [0, 0.15, 0.3], cost: [0, 1200, 3500] },
+  weight: { label: 'Weight reduction', steps: [0, 0.05, 0.1], cost: [0, 2000, 6000] },
+};

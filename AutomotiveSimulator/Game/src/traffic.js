@@ -1,0 +1,128 @@
+// AI traffic: lane following on the road grid, turns through intersections, obeys lights and keeps gaps.
+import * as THREE from 'three';
+import { N, nodePos } from './city.js';
+
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const right = d => [-d[1], d[0]];
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+export class Traffic {
+  constructor(city, makeCar, types, count, rnd) {
+    this.city = city; this.R = rnd; this.cars = [];
+    for (let k = 0; k < count; k++) {
+      const v = makeCar(types[k % types.length]);
+      const ai = { v, i: 0, j: 0, d: [1, 0], off: 1.75, s: 0, len: 1, speed: 0, cruise: 10 + rnd() * 5, phase: 'road', next: null, wait: 0, horn: 0, x: 0, z: 0, h: 0, spin: 0 };
+      this.place(ai, true);
+      this.cars.push(ai);
+    }
+  }
+  valid(i, j, d) { const a = i + d[0], b = j + d[1]; return a >= 0 && b >= 0 && a <= N && b <= N; }
+  pickNext(i, j, d) {
+    const opts = DIRS.filter(e => this.valid(i, j, e) && !(e[0] === -d[0] && e[1] === -d[1]));
+    if (!opts.length) return [-d[0], -d[1]];
+    const st = opts.find(e => same(e, d));
+    if (st && this.R() < 0.5) return st;
+    return opts[Math.floor(this.R() * opts.length)];
+  }
+  laneFor(d, d2) {
+    const r = right(d);
+    if (same(d2, r)) return 5.25;
+    if (d2[0] === -r[0] && d2[1] === -r[1]) return 1.75;
+    return this.R() < 0.5 ? 1.75 : 5.25;
+  }
+  place(ai, randomS) {
+    do { ai.i = Math.floor(this.R() * (N + 1)); ai.j = Math.floor(this.R() * (N + 1)); ai.d = DIRS[Math.floor(this.R() * 4)]; } while (!this.valid(ai.i, ai.j, ai.d));
+    this.startSeg(ai, ai.i, ai.j, ai.d, null);
+    if (randomS) ai.s = this.R() * ai.len * 0.8;
+    ai.speed = ai.cruise * 0.7;
+  }
+  startSeg(ai, i, j, d, off) {
+    ai.i = i; ai.j = j; ai.d = d; ai.phase = 'road';
+    const bi = i + d[0], bj = j + d[1];
+    ai.next = this.pickNext(bi, bj, d);
+    ai.off = off ?? this.laneFor(d, ai.next);
+    const r = right(d), A = nodePos(i, j), B = nodePos(bi, bj);
+    ai.S = new THREE.Vector3(A.x + d[0] * 7 + r[0] * ai.off, 0, A.z + d[1] * 7 + r[1] * ai.off);
+    ai.E = new THREE.Vector3(B.x - d[0] * 8 + r[0] * ai.off, 0, B.z - d[1] * 8 + r[1] * ai.off);
+    ai.len = ai.S.distanceTo(ai.E); ai.s = 0; ai.committed = false;
+  }
+  startTurn(ai) {
+    const d = ai.d, d2 = ai.next, bi = ai.i + d[0], bj = ai.j + d[1];
+    const d3 = this.pickNext(bi + d2[0], bj + d2[1], d2);
+    const off2 = this.laneFor(d2, d3);
+    const B = nodePos(bi, bj), r2 = right(d2);
+    const X = new THREE.Vector3(B.x + d2[0] * 7 + r2[0] * off2, 0, B.z + d2[1] * 7 + r2[1] * off2);
+    const E = ai.E;
+    let C;
+    if (same(d, d2)) C = E.clone().lerp(X, 0.5);
+    else if (d2[0] === -d[0] && d2[1] === -d[1]) C = new THREE.Vector3(B.x + d[0] * 6, 0, B.z + d[1] * 6);
+    else { const t = (X.x - E.x) * d[0] + (X.z - E.z) * d[1]; C = new THREE.Vector3(E.x + d[0] * t, 0, E.z + d[1] * t); }
+    ai.curve = new THREE.QuadraticBezierCurve3(E.clone(), C, X);
+    ai.clen = ai.curve.getLength(); ai.phase = 'turn'; ai.t = 0;
+    ai.plan = { bi, bj, d2, off2, d3 };
+  }
+  update(dt, player, others) {
+    const st = this.city.state;
+    const all = this.cars.map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
+    for (const ai of this.cars) {
+      // leader search
+      const hx = Math.cos(ai.h), hz = -Math.sin(ai.h);
+      let gap = 99;
+      for (const o of all) {
+        if (o.ref === ai) continue;
+        const rx = o.x - ai.x, rz = o.z - ai.z;
+        const ahead = rx * hx + rz * hz; if (ahead <= 0 || ahead > 30) continue;
+        const lat = Math.abs(rx * hz - rz * hx);
+        if (lat < (ai.phase === 'turn' ? 2.6 : 2.0)) gap = Math.min(gap, ahead - 5);
+      }
+      let target = ai.phase === 'turn' ? (same(ai.d, ai.next) ? ai.cruise : 6.5) : ai.cruise;
+      if (ai.phase === 'road') {
+        const toStop = ai.len - ai.s;
+        const light = st[ai.d[0] !== 0 ? 'A' : 'B'];
+        if (!ai.committed && toStop < 45) {
+          if (light === 'Green') { if (toStop < 3) ai.committed = true; }
+          else if (light === 'Amber' && toStop < ai.speed * ai.speed / 8 + 1) ai.committed = true;
+          else target = Math.min(target, Math.sqrt(Math.max(0, 2 * 4.5 * (toStop - 0.5))));
+        }
+        if (!ai.committed && light !== 'Green' && toStop < 0.6) target = 0;
+      }
+      target = Math.min(target, Math.max(0, gap * 0.9));
+      if (ai.wait > 0) { ai.wait -= dt; target = 0; }
+      const acc = target > ai.speed ? 2.6 : -7;
+      ai.speed = Math.max(0, ai.speed + Math.sign(target - ai.speed) * Math.min(Math.abs(target - ai.speed), Math.abs(acc) * dt));
+      ai.braking = target < ai.speed - 0.5 || ai.speed < 0.3;
+      // advance
+      if (ai.phase === 'road') {
+        ai.s += ai.speed * dt;
+        if (ai.s >= ai.len) {
+          if (ai.committed || st[ai.d[0] !== 0 ? 'A' : 'B'] === 'Green') this.startTurn(ai); else ai.s = ai.len;
+        }
+        if (ai.phase === 'road') {
+          const p = ai.S.clone().lerp(ai.E, Math.min(1, ai.s / ai.len));
+          ai.x = p.x; ai.z = p.z; ai.h = Math.atan2(-ai.d[1], ai.d[0]);
+        }
+      }
+      if (ai.phase === 'turn') {
+        ai.t += ai.speed * dt / ai.clen;
+        if (ai.t >= 1) {
+          const pl = ai.plan;
+          this.startSeg(ai, pl.bi, pl.bj, pl.d2, pl.off2);
+          ai.next = pl.d3;
+          const p = ai.S; ai.x = p.x; ai.z = p.z; ai.h = Math.atan2(-pl.d2[1], pl.d2[0]);
+        } else {
+          const p = ai.curve.getPoint(ai.t), tg = ai.curve.getTangent(ai.t);
+          ai.x = p.x; ai.z = p.z; ai.h = Math.atan2(-tg.z, tg.x);
+        }
+      }
+      // visuals
+      const v = ai.v;
+      v.root.position.set(ai.x, this.city.groundY(ai.x, ai.z) > 0 ? 0.15 : 0, ai.z);
+      v.root.rotation.y = ai.h;
+      ai.spin += ai.speed * dt / v.r;
+      v.wheelSpin(ai.spin, ai.phase === 'turn' && !same(ai.d, ai.next) ? (same(ai.next, right(ai.d)) ? -0.35 : 0.35) : 0);
+      v.setBrake(ai.braking);
+      const far = Math.hypot(ai.x - player.x, ai.z - player.z) > 320;
+      v.root.visible = !far;
+    }
+  }
+}
