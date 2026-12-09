@@ -47,7 +47,8 @@ export class Audio {
     e.vol = C.createGain(); e.vol.gain.value = 0;
     e.saw.connect(e.sawG); e.sq.connect(e.sqG); e.sub.connect(e.subG);
     [e.sawG, e.sqG, e.subG].forEach(n => n.connect(e.shaper));
-    e.shaper.connect(e.lp); e.lp.connect(e.am); e.am.connect(e.vol); e.vol.connect(this.out);
+    e.bass = C.createBiquadFilter(); e.bass.type = 'lowshelf'; e.bass.frequency.value = 160; e.bass.gain.value = 9;
+    e.shaper.connect(e.lp); e.lp.connect(e.bass); e.bass.connect(e.am); e.am.connect(e.vol); e.vol.connect(this.out);
     e.turbo = noise('bandpass', 3000, 8, 0);
     e.clat = noise('highpass', 2500, 1, 0);
     [e.saw, e.sq, e.sub, e.lfo].forEach(o => o.start());
@@ -70,11 +71,11 @@ export class Audio {
       set(e.turbo.ga.gain, 0); set(e.clat.ga.gain, 0);
     } else {
       const fire = veh.rpm / 60 * p.cyl / 2;
-      set(e.saw.frequency, fire, 0.02); set(e.sq.frequency, fire * 0.5, 0.02); set(e.sub.frequency, fire * 0.25, 0.02);
-      set(e.sawG.gain, p.saw); set(e.sqG.gain, p.sq * (1 - thr * 0.3)); set(e.subG.gain, 0.35);
-      set(e.lp.frequency, (250 + fire * 2.2 + thr * 1800) * p.cut, 0.03);
+      set(e.saw.frequency, fire * 0.5, 0.02); set(e.sq.frequency, fire * 0.25, 0.02); set(e.sub.frequency, Math.max(28, fire * 0.25), 0.02);
+      set(e.sawG.gain, p.saw); set(e.sqG.gain, p.sq * (1 - thr * 0.3)); set(e.subG.gain, 0.7);
+      set(e.lp.frequency, (160 + fire * 1.3 + thr * 900) * p.cut, 0.03);
       set(e.lfo.frequency, veh.rpm / 120, 0.02);
-      const burb = p.burble * (1 - thr) * (veh.rpm < s.redline * 0.6 ? 1 : 0.4);
+      const burb = (p.burble + 0.12) * (1 - thr * 0.7) * (veh.rpm < s.redline * 0.6 ? 1 : 0.4);
       e.am.gain.value = 1 - burb; set(e.lfoG.gain, burb);
       set(e.vol.gain, active ? p.gain * (0.10 + 0.22 * thr + 0.06 * veh.rpm / s.redline) : 0, 0.03);
       set(e.turbo.ga.gain, active && p.turbo ? p.turbo * thr * Math.min(1, veh.rpm / s.redline) * 0.12 : 0);

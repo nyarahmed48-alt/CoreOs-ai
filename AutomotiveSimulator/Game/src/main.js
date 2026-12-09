@@ -297,9 +297,9 @@ function readInput(dt) {
 }
 
 // ------------------------------------------------------------------ camera
-let camMode = 0; const CAMS = ['Chase', 'Far chase', 'Cockpit', 'Bonnet'];
+let camMode = S.cam ?? 2; const CAMS = ['Chase', 'Far chase', 'Cockpit', 'Bonnet'];
 let camSnap = true; const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-function cycleCam() { camMode = (camMode + 1) % CAMS.length; camT = 0; toast(CAMS[camMode] + ' camera', 0.8); }
+function cycleCam() { camMode = (camMode + 1) % CAMS.length; S.cam = camMode; persist(); camT = 0; toast(CAMS[camMode] + ' camera', 0.8); }
 let camT = 1;
 function updateCamera(dt) {
   const ud = player.userData, g = ud.geo;
@@ -317,9 +317,10 @@ function updateCamera(dt) {
     fov = 58 + Math.min(14, pv.speed * 0.25);
   } else {
     player.updateMatrixWorld(true);
-    const local = camMode === 2 ? (ud.sock ? ud.sock.position.clone() : new THREE.Vector3(0, 1.2, 0.38)) : new THREE.Vector3(g.a + g.cgx - 0.6, g.roof + 0.05, 0);
+    const local = camMode === 2 ? (ud.sock ? ud.sock.position.clone().add(new THREE.Vector3(-0.05, 0.06, 0)) : new THREE.Vector3(0, 1.2, 0.38)) : new THREE.Vector3(g.a + g.cgx - 0.6, g.roof + 0.05, 0);
     pos = local.applyMatrix4(camMode === 2 ? ud.body.matrixWorld : ud.off.matrixWorld);
-    const fwd = fy.clone(); fwd.y = -0.08 - look.pitch * 0.5;
+    const fwd = fy.clone(); fwd.y = -0.06 - look.pitch * 0.5;
+    if (camMode === 2) fwd.applyAxisAngle(new THREE.Vector3(0, 1, 0), pv.steer * 0.12);
     tgt = pos.clone().addScaledVector(fwd, 10);
     fov = camMode === 2 ? 72 : 68;
   }
@@ -698,6 +699,7 @@ function updateHUD(dt) {
 }
 
 // ------------------------------------------------------------------ main loop
+const steerSvg = document.querySelector('#ctl-steer svg');
 let last = performance.now(), hornT = 5, saveT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -726,9 +728,10 @@ function frame(now) {
     if (k[0] === 'F') p.rotation.y = pv.steer * lock;
     if (p.wheel) { q.setFromAxisAngle(Z, -pv.spin); p.wheel.quaternion.copy(q).multiply(p.base); }
   }
-  if (ud.sw) { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pv.steer * 2.2); ud.sw.quaternion.copy(ud.swBase).multiply(q); }
+  if (ud.sw) { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pv.steer * lock * 14); ud.sw.quaternion.copy(ud.swBase).multiply(q); }
   const braking = pv.brake > 0.1 || (pv.mode === 'R' && pv.throttle > 0);
   (ud.mats['M_Light_Brake'] || []).forEach(m => { m.emissiveIntensity = braking ? 4 : 0.15; });
+  if (steerSvg) steerSvg.style.transform = `rotate(${-pv.steer * 160}deg)`;
   updateCamera(dt);
   if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.02, dt); }
   sun.position.set(pv.x, 0, pv.z).addScaledVector(sunDir, 200); sun.target.position.set(pv.x, 0, pv.z);
