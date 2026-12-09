@@ -117,7 +117,15 @@ function makePlayerCar(id) {
   }
   const sw = body.children.find(c => /_SteeringWheel$/.test(c.name));
   const sock = body.children.find(c => /SOCKET_Camera_FirstPerson/.test(c.name));
-  car.userData = { id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
+  const dash = {};
+  for (const [key, w, h] of [['Cluster', 1024, 320], ['Infotainment', 800, 450]]) {
+    const list = mats['M_Screen_' + key]; if (!list) continue;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+    list.forEach(m => { m.map = tex; m.emissiveMap = tex; m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 1; m.color.set(0); m.needsUpdate = true; });
+    dash[key] = { cv, x: cv.getContext('2d'), tex };
+  }
+  car.userData = { dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
   scene.add(car);
   return car;
 }
@@ -655,7 +663,7 @@ function openFuel() {
 }
 
 // ------------------------------------------------------------------ controls layout
-const DEF_LAYOUT = { steer: [3, 64], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70] };
+const DEF_LAYOUT = { steer: [2, 54], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70] };
 let editMode = false;
 function applySettings() {
   const isSlider = S.steer === 'slider', isBtn = S.steer === 'buttons';
@@ -704,6 +712,53 @@ function updateHUD(dt) {
 
 // ------------------------------------------------------------------ main loop
 const steerSvg = document.querySelector('#ctl-steer svg');
+let dashT = 0;
+function drawDash(dt) {
+  const d = player.userData.dash; dashT -= dt; if (dashT > 0 || (!d.Cluster && !d.Infotainment)) return; dashT = 0.1;
+  const sp = pv.spec, mph = S.units === 'mph', v = Math.round(pv.speed * 3.6 * (mph ? 0.621 : 1));
+  if (d.Cluster) {
+    const { x, cv } = d.Cluster, W = cv.width, H = cv.height;
+    x.fillStyle = '#05070a'; x.fillRect(0, 0, W, H);
+    const gauge = (cx, frac, label, val, col) => {
+      x.lineWidth = 18; x.lineCap = 'round';
+      x.strokeStyle = '#1c232c'; x.beginPath(); x.arc(cx, H * 0.58, 120, Math.PI * 0.8, Math.PI * 2.2); x.stroke();
+      x.strokeStyle = col; x.beginPath(); x.arc(cx, H * 0.58, 120, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(frac, 0, 1))); x.stroke();
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 76px sans-serif'; x.fillText(val, cx, H * 0.62);
+      x.fillStyle = '#8a97a8'; x.font = '26px sans-serif'; x.fillText(label, cx, H * 0.62 + 40);
+    };
+    gauge(W * 0.2, pv.speed * 3.6 / 260, mph ? 'mph' : 'km/h', v, '#4ea8ff');
+    const ev = sp.sound === 'ev';
+    gauge(W * 0.8, ev ? Math.abs(pv.throttle) : pv.rpm / sp.redline, ev ? 'kW' : 'rpm x1000', ev ? Math.round(Math.abs(pv.throttle) * sp.kw) : (pv.rpm / 1000).toFixed(1), pv.rpm > sp.redline * 0.9 ? '#ff4a3d' : '#ffb21a');
+    x.textAlign = 'center'; x.fillStyle = '#ffb21a'; x.font = 'bold 110px sans-serif';
+    x.fillText(pv.mode === 'R' ? 'R' : pv.mode === 'N' ? 'N' : sp.gears.length > 1 ? (pv.manual ? 'M' : 'D') + pv.gear : 'D', W / 2, H * 0.55);
+    x.fillStyle = '#1c232c'; x.fillRect(W * 0.38, H * 0.72, W * 0.24, 16);
+    x.fillStyle = pv.fuel < 0.15 ? '#ff4a3d' : '#3ddc84'; x.fillRect(W * 0.38, H * 0.72, W * 0.24 * pv.fuel, 16);
+    x.fillStyle = '#8a97a8'; x.font = '24px sans-serif'; x.fillText((ev ? 'Battery ' : 'Fuel ') + Math.round(pv.fuel * 100) + '%', W / 2, H * 0.72 + 48);
+    if (pv.hand > 0) { x.fillStyle = '#ff4a3d'; x.font = 'bold 30px sans-serif'; x.fillText('(P) BRAKE', W / 2, 50); }
+    if (pv.damage > 0.3) { x.fillStyle = '#ffb21a'; x.font = 'bold 26px sans-serif'; x.fillText('CHECK ENGINE', W / 2, 90); }
+    d.Cluster.tex.needsUpdate = true;
+  }
+  if (d.Infotainment) {
+    const { x, cv } = d.Infotainment, W = cv.width, H = cv.height;
+    x.save(); x.fillStyle = '#0b0f14'; x.fillRect(0, 0, W, H);
+    x.drawImage(mm, 0, 0, mm.width, mm.height, 0, 0, H, H);
+    x.fillStyle = '#e8edf3'; x.textAlign = 'left'; x.font = 'bold 34px sans-serif';
+    const t = taxiOn ? (job ? 'Drop off ' + job.name : offer ? 'Pick up ' + offer.name : 'Taxi') : 'Free roam';
+    x.fillText(t, H + 24, 60);
+    x.font = '28px sans-serif'; x.fillStyle = '#8a97a8';
+    const dist = gpsTarget ? Math.round(Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z)) + ' m' : 'No route';
+    x.fillText(dist, H + 24, 110);
+    if (job) { x.fillStyle = '#ffb21a'; x.fillText(fmt(job.fare), H + 24, 160); }
+    x.fillStyle = '#fff'; x.font = 'bold 110px sans-serif'; x.fillText(v, W - 30 - x.measureText(v).width, 150);
+    x.fillStyle = '#ffb21a'; x.font = 'bold 54px sans-serif';
+    x.fillText((pv.mode === 'R' ? 'R' : sp.gears.length > 1 ? 'D' + pv.gear : 'D') + '  ' + (mph ? 'mph' : 'km/h'), H + 24, 215);
+    x.fillStyle = '#8a97a8'; x.fillText(S.sandbox ? 'Balance ∞' : 'Balance ' + fmt(save.money), H + 24, H - 70);
+    x.fillText('★ ' + save.rep.toFixed(1), H + 24, H - 30);
+    const now = new Date(); x.textAlign = 'right'; x.fillStyle = '#e8edf3'; x.font = 'bold 30px sans-serif';
+    x.fillText(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), W - 20, 44);
+    x.restore(); d.Infotainment.tex.needsUpdate = true;
+  }
+}
 let last = performance.now(), hornT = 5, saveT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -742,7 +797,8 @@ function frame(now) {
   audio.update(pv, dt, !paused);
   hornT -= dt; if (hornT < 0) { hornT = 6 + Math.random() * 14; audio.distantHorn(); }
   saveT += dt; if (saveT > 10) { saveT = 0; save.fuel[save.current] = pv.fuel; persist(); }
-  updateHUD(dt); drawMinimap();
+  $('cluster').style.display = camMode === 2 ? 'none' : '';
+  updateHUD(dt); drawMinimap(); drawDash(dt);
   renderer.render(scene, camera);
 }
 
