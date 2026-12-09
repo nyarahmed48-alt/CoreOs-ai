@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const money = () => (save.set.sandbox ? '∞' : fmt(save.money));
 const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
 let seed = 4242; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
@@ -22,6 +23,8 @@ if (!save) save = { money: 2500, owned: ['meridian'], current: 'meridian', custo
 save.set = { ...DEF_SET, ...save.set };
 const S = save.set;
 if (S.quality < 0) S.quality = /Android|iPad|iPhone|Mobile/.test(navigator.userAgent) ? 1 : 2;
+const afford = c => S.sandbox || save.money >= c;
+const spend = c => { if (!S.sandbox) save.money -= c; };
 const persist = () => { try { localStorage.setItem('mcd_save_v1', JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const custom = id => (save.custom[id] ||= { paint: null, rim: null, tint: 1, leather: null, ride: 0, night: false, up: { engine: 0, tyres: 0, brakes: 0, weight: 0 } });
 
@@ -563,7 +566,7 @@ $('ov').addEventListener('click', e => {
     gps: () => { const z = city.zones[v]; gpsTarget = new THREE.Vector3(z.x, 0, z.z); gpsName = z.label; closeCard(); },
     settings: openSettings, mycars: openMyCars, menu: openMenu,
     drive: () => { spawnPlayer(v); closeCard(); },
-    buy: () => { const c = CARS[v]; if (save.money >= c.price) { save.money -= c.price; save.owned.push(v); persist(); audio.chime(); spawnPlayer(v); openDealer(); } },
+    buy: () => { const c = CARS[v]; if (afford(c.price)) { spend(c.price); save.owned.push(v); persist(); audio.chime(); spawnPlayer(v); openDealer(); } },
     paint: () => { custom(save.current).paint = v; applyCustom(player); persist(); openGarage('paint'); },
     rim: () => { custom(save.current).rim = v; applyCustom(player); persist(); openGarage('paint'); },
     leather: () => { custom(save.current).leather = v; applyCustom(player); persist(); openGarage('paint'); },
@@ -571,10 +574,11 @@ $('ov').addEventListener('click', e => {
     ride: () => { custom(save.current).ride = +v; applyCustom(player); persist(); openGarage('paint'); },
     night: () => { const c = custom(save.current); c.night = !c.night; applyCustom(player); persist(); openGarage('paint'); },
     up: () => { const c = custom(save.current), u = UPGRADES[v], lvl = c.up[v] + 1, cost = u.cost[lvl];
-      if (lvl < u.steps.length && save.money >= cost) { save.money -= cost; c.up[v] = lvl; applyCustom(player); persist(); audio.chime(); } openGarage('perf'); },
-    repair: () => { const cost = Math.round(pv.damage * 1500); if (save.money >= cost) { save.money -= cost; pv.damage = 0; custom(save.current).damage = 0; persist(); } openGarage('perf'); },
-    fuel: () => { const need = 1 - pv.fuel, cost = Math.round(need * 90); if (save.money >= cost) { save.money -= cost; pv.fuel = 1; persist(); audio.chime(); } closeCard(); },
-    tow: () => { save.money = Math.max(0, save.money - 150); const z = city.zones.gas1; Object.assign(pv, { x: z.x, z: z.z + 20, vx: 0, vz: 0, r: 0, h: 0 }); pv.fuel = Math.max(pv.fuel, 0.15); camSnap = true; closeCard(); },
+      if (lvl < u.steps.length && afford(cost)) { spend(cost); c.up[v] = lvl; applyCustom(player); persist(); audio.chime(); } openGarage('perf'); },
+    repair: () => { const cost = Math.round(pv.damage * 1500); if (afford(cost)) { spend(cost); pv.damage = 0; custom(save.current).damage = 0; persist(); } openGarage('perf'); },
+    fuel: () => { const need = 1 - pv.fuel, cost = Math.round(need * 90); if (afford(cost)) { spend(cost); pv.fuel = 1; persist(); audio.chime(); } closeCard(); },
+    tow: () => { spend(Math.min(150, save.money)); const z = city.zones.gas1; Object.assign(pv, { x: z.x, z: z.z + 20, vx: 0, vz: 0, r: 0, h: 0 }); pv.fuel = Math.max(pv.fuel, 0.15); camSnap = true; closeCard(); },
+    sandbox: () => { S.sandbox = !S.sandbox; persist(); toast(S.sandbox ? 'Sandbox: infinite money' : 'Career mode', 1.2); openMenu(); },
     layout: () => { closeCard(); setEdit(true); },
     reset: () => { localStorage.removeItem('mcd_save_v1'); location.reload(); },
   }[a] || (() => {}))();
@@ -591,7 +595,7 @@ function openMenu() {
   const gps = Object.entries(city.zones).filter(([k]) => !k.startsWith('park2') && k !== 'gas2').map(([k, z]) => `<button class="b" data-a="gps" data-v="${k}">${z.label}</button>`).join('');
   showCard(`<h2>Paused</h2><p>${CARS[save.current].name} · ${save.trips} trips · ${fmt(save.earned)} earned · rating ${save.rep.toFixed(2)}</p>
     <div class="row"><button class="b pri" data-a="resume">Resume</button><button class="b" data-a="taxi">${taxiOn ? 'End taxi shift' : 'Start taxi shift'}</button>
-    <button class="b" data-a="mycars">My cars</button><button class="b" data-a="settings">Settings</button>${pv.fuel < 0.02 ? '<button class="b" data-a="tow">Call a tow ($150)</button>' : ''}</div>
+    <button class="b" data-a="mycars">My cars</button><button class="b" data-a="settings">Settings</button><button class="b ${S.sandbox ? 'pri' : ''}" data-a="sandbox">Sandbox ${S.sandbox ? 'ON' : 'OFF'}</button>${pv.fuel < 0.02 ? '<button class="b" data-a="tow">Call a tow ($150)</button>' : ''}</div>
     <h3>Set GPS</h3><div class="row">${gps}</div>
     <h3>Controls</h3><p>Touch: steer with the wheel (or slider), right thumb on GAS/BRAKE. Hold BRAKE when stopped to reverse. Drag the view to look around.<br>
     Keyboard: arrows/WASD drive · Space handbrake · C camera · H horn · E enter garage/dealer · R reverse · M menu.</p>`);
@@ -610,7 +614,7 @@ function openSettings() {
     <label>Volume</label>${rng('volume', 0, 1, 0.05)}
     <label>Control opacity</label>${rng('opacity', 0.2, 1, 0.05)}
     <label>Control size</label>${rng('scale', 0.7, 1.4, 0.05)}
-    <label>Sandbox (all cars free)</label><input type="checkbox" data-s="sandbox" ${S.sandbox ? 'checked' : ''} style="width:28px;height:28px">
+    <label>Sandbox (infinite money, all cars)</label><input type="checkbox" data-s="sandbox" ${S.sandbox ? 'checked' : ''} style="width:28px;height:28px">
   </div><div class="row" style="margin-top:16px"><button class="b" data-a="layout">Move controls</button><button class="b" data-a="menu">Back</button><button class="b" data-a="reset">Reset progress</button></div>`);
 }
 function carCard(id, btns) {
@@ -619,9 +623,9 @@ function carCard(id, btns) {
 }
 function openDealer() {
   paused = true;
-  showCard(`<h2>Veyra Motors dealership</h2><p>Balance <b class="num" style="color:var(--amber)">${fmt(save.money)}</b>. Every brand in town is sold here.</p><div class="grid">${CAR_ORDER.map(id => {
+  showCard(`<h2>Veyra Motors dealership</h2><p>Balance <b class="num" style="color:var(--amber)">${money()}</b>. Every brand in town is sold here.</p><div class="grid">${CAR_ORDER.map(id => {
     const own = save.owned.includes(id) || S.sandbox, c = CARS[id];
-    return carCard(id, own ? `<button class="b pri" data-a="drive" data-v="${id}">${save.current === id ? 'Driving' : 'Drive'}</button>` : `<button class="b ${save.money >= c.price ? 'pri' : ''}" data-a="buy" data-v="${id}" ${save.money >= c.price ? '' : 'disabled'}>Buy ${fmt(c.price)}</button>`);
+    return carCard(id, own ? `<button class="b pri" data-a="drive" data-v="${id}">${save.current === id ? 'Driving' : 'Drive'}</button>` : `<button class="b ${afford(c.price) ? 'pri' : ''}" data-a="buy" data-v="${id}" ${afford(c.price) ? '' : 'disabled'}>Buy ${S.sandbox ? 'free' : fmt(c.price)}</button>`);
   }).join('')}</div><div class="row" style="margin-top:14px"><button class="b" data-a="close">Leave</button></div>`);
 }
 function openMyCars() {
@@ -634,8 +638,8 @@ function openGarage(tab = 'paint') {
   paused = true; const c = custom(save.current);
   const sw = (a, list, cur) => list.map(x => `<div class="sw ${cur === x ? 'sel' : ''}" style="background:${x}" data-a="${a}" data-v="${x}" role="button" aria-label="${x}"></div>`).join('');
   const perf = Object.entries(UPGRADES).map(([k, u]) => { const lvl = c.up[k], nxt = lvl + 1 < u.steps.length;
-    return `<label>${u.label} ${'●'.repeat(lvl)}${'○'.repeat(u.steps.length - 1 - lvl)}</label><div>${nxt ? `<button class="b" data-a="up" data-v="${k}" ${save.money >= u.cost[lvl + 1] ? '' : 'disabled'}>Upgrade ${fmt(u.cost[lvl + 1])}</button>` : 'Maxed'}</div>`; }).join('');
-  showCard(`<h2>Torque &amp; Tint</h2><p>${CARS[save.current].name} · balance <b class="num" style="color:var(--amber)">${fmt(save.money)}</b> · paint and styling are free</p>
+    return `<label>${u.label} ${'●'.repeat(lvl)}${'○'.repeat(u.steps.length - 1 - lvl)}</label><div>${nxt ? `<button class="b" data-a="up" data-v="${k}" ${afford(u.cost[lvl + 1]) ? '' : 'disabled'}>Upgrade ${S.sandbox ? 'free' : fmt(u.cost[lvl + 1])}</button>` : 'Maxed'}</div>`; }).join('');
+  showCard(`<h2>Torque &amp; Tint</h2><p>${CARS[save.current].name} · balance <b class="num" style="color:var(--amber)">${money()}</b> · paint and styling are free</p>
         <h3>Paint</h3><div class="row">${sw('paint', PAINTS, c.paint)}</div>
     <h3>Wheels</h3><div class="row">${sw('rim', RIMS, c.rim)}</div>
     <h3>Interior leather</h3><div class="row">${sw('leather', LEATHERS, c.leather)}</div>
@@ -691,7 +695,7 @@ function updateHUD(dt) {
   $('rpmT').textContent = pv.spec.sound === 'ev' ? Math.round(Math.abs(pv.throttle) * pv.spec.kw) + ' kW' : Math.round(pv.rpm / 100) * 100;
   $('fuelB').style.width = pv.fuel * 100 + '%'; $('fuelL').textContent = pv.spec.sound === 'ev' ? 'Battery' : 'Fuel';
   $('dmgT').textContent = `Damage ${Math.round(pv.damage * 100)}%`;
-  $('money').textContent = fmt(save.money);
+  $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
   const m = $('mode'); m.textContent = taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn ? 'taxi' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
