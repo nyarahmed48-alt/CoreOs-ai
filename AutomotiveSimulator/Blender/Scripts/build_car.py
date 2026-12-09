@@ -22,6 +22,7 @@ CAR = os.environ.get("SIM_CAR", "solenne")
 GAME = os.environ.get("SIM_GAME", "0") == "1"
 S = SPECS[CAR]
 HERO = CAR == "solenne" and not GAME
+HOOD = HERO or os.environ.get("SIM_HOOD", "0") == "1"
 P = "VEH_" + S["model"]
 SAMPLES = int(os.environ.get("SIM_SAMPLES", "40"))
 UP = Vector((0, 0, 1))
@@ -354,14 +355,19 @@ if S["bed"]:
     bx0, bx1, bz = S["bed"]
     cuts.append(cutter("CUT_Bed", lambda mb, m: mb.box((bx1 - bx0, 2*(hw(-1.5) - 0.07), 1.0), loc=((bx0 + bx1)/2, 0, bz + 0.5), m=m), M["bed"]))
 
-if HERO:
-    HOOD_X0, HOOD_X1, HOOD_Z0, HOOD_Z1 = 0.98, 2.16, 0.892, 0.745
+if HOOD:
+    if HERO: HOOD_X0, HOOD_X1, HOOD_Z0, HOOD_Z1 = 0.98, 2.16, 0.892, 0.745
+    else:
+        HOOD_X0 = GH1 - 0.02; HOOD_X1 = S["ZT"][-3][0] + 0.06
+        HOOD_Z0 = zt(HOOD_X0) - 0.04; HOOD_Z1 = zt(HOOD_X1) - 0.05
+    BAY_L = HOOD_X1 - HOOD_X0 - 0.06; BAY_X = (HOOD_X0 + HOOD_X1) / 2 + 0.03
+    BAY_W = min(1.16 * SY, 2 * hw(BAY_X) - 0.42)
     hood_ang = math.atan2(HOOD_Z0 - HOOD_Z1, HOOD_X1 - HOOD_X0)
     def hoodbox(mb, m):
         mtx = Matrix.Translation((HOOD_X0, 0, HOOD_Z0)) @ Matrix.Rotation(hood_ang, 4, 'Y')
         mb.box((HOOD_X1 - HOOD_X0, 1.58, 0.6), loc=((HOOD_X1 - HOOD_X0)/2, 0, 0.3), m=m, matrix=mtx)
     cut_hood = cutter("CUT_Hood", hoodbox, M["bay"])
-    cut_bay = cutter("CUT_Bay", lambda mb, m: mb.box((1.12, 1.16, 1.0), loc=(1.58, 0, 0.28 + 0.5), m=m), M["bay"])
+    cut_bay = cutter("CUT_Bay", lambda mb, m: mb.box((BAY_L, BAY_W, 1.0), loc=(BAY_X, 0, (0.28 if HERO else FLOOR - 0.07) + 0.5), m=m), M["bay"])
     cuts += [cut_hood, cut_bay]
     hood = bpy.data.objects.new(P + "_Hood", body.data); C_EXT.objects.link(hood)
     hood.modifiers.new("Sub", 'SUBSURF').levels = 2
@@ -436,7 +442,7 @@ def make_bvh(objs):
         me = o.data.copy(); me.transform(o.matrix_world); bm.from_mesh(me); bpy.data.meshes.remove(me)
     return BVHTree.FromBMesh(bm)
 
-BVH = make_bvh([body, hood] if HERO else [body])
+BVH = make_bvh([body, hood] if HOOD else [body])
 BVH_GH = make_bvh([greenhouse])
 
 def hit(origin, direction, bvh=None):
@@ -857,27 +863,33 @@ def build_engine():
     parts["ENG_VX8_Accessories"] = (a, ())
     return parts
 
-if HERO:
+if HOOD:
     eng_root = bpy.data.objects.new("ENG_VX8_Root", None)
-    C_ENG.objects.link(eng_root); eng_root.location = (1.52, 0, 0.30); eng_root.empty_display_size = 0.3
+    C_ENG.objects.link(eng_root); eng_root.empty_display_size = 0.3
+    if HERO: eng_root.location = (1.52, 0, 0.30)
+    else:
+        ez = FLOOR - 0.05; room = min(HOOD_Z0, HOOD_Z1) - 0.05 - ez
+        es = max(0.45, min(1.0, room / 0.5, (BAY_L - 0.1) / 0.72, (BAY_W - 0.1) / 0.8))
+        eng_root.location = (BAY_X - 0.04, 0, ez); eng_root.scale = (es, es, es)
     for nm, (mb, mods) in build_engine().items():
-        o = mb.obj(nm, C_ENG, mods=mods); o.parent = eng_root
+        o = mb.obj(nm, C_ENG, mods=mods if HERO else ()); o.parent = eng_root
 
-    bay = MB()  # bay ancillaries, in car space
-    bay.box((0.06, 1.10, 0.42), loc=(2.12, 0, 0.52), m=M["radiator"])
-    for y in (-0.25, 0.25):
-        bay.cyl(0.19, 0.04, loc=(2.07, y, 0.52), rot=(0, math.pi/2, 0), m=M["satin_black"], segs=32)
-    for s in (1, -1):
-        bay.cyl(0.07, 0.30, loc=(AXLE_F, s*0.56, 0.60), m=M["bay"], segs=24)          # strut towers
-        bay.cyl(0.03, 0.02, loc=(AXLE_F, s*0.56, 0.755), m=M["eng_red"], segs=16)
-        bay.box((0.04, 0.04, 0.05), loc=(AXLE_F + 0.07, s*0.56, 0.75), m=M["eng_alu"])
-    bay.cyl(0.06, 0.13, loc=(1.95, 0.42, 0.62), m=M["coolant"], segs=24)            # coolant reservoir
-    bay.cyl(0.035, 0.03, loc=(1.95, 0.42, 0.70), m=M["satin_black"], segs=24)
-    bay.box((0.18, 0.13, 0.12), loc=(1.15, -0.45, 0.60), m=M["satin_black"])         # battery
-    bay.box((0.25, 0.22, 0.12), loc=(1.92, -0.38, 0.66), m=M["satin_black"])         # airbox
-    bay.pipe([(1.85, -0.38, 0.66), (1.95, -0.30, 0.64), (1.92, -0.20, 0.72)], 0.04, M["hose"])
-    bay.box((0.08, 1.4, 0.06), loc=(1.04, 0, 0.82), m=M["bay"])                     # cowl panel
-    bay.obj("ENG_Bay_Ancillaries", C_ENG, mods=soft(0.006, 2))
+    if HERO:
+        bay = MB()  # bay ancillaries, in car space
+        bay.box((0.06, 1.10, 0.42), loc=(2.12, 0, 0.52), m=M["radiator"])
+        for y in (-0.25, 0.25):
+            bay.cyl(0.19, 0.04, loc=(2.07, y, 0.52), rot=(0, math.pi/2, 0), m=M["satin_black"], segs=32)
+        for s in (1, -1):
+            bay.cyl(0.07, 0.30, loc=(AXLE_F, s*0.56, 0.60), m=M["bay"], segs=24)          # strut towers
+            bay.cyl(0.03, 0.02, loc=(AXLE_F, s*0.56, 0.755), m=M["eng_red"], segs=16)
+            bay.box((0.04, 0.04, 0.05), loc=(AXLE_F + 0.07, s*0.56, 0.75), m=M["eng_alu"])
+        bay.cyl(0.06, 0.13, loc=(1.95, 0.42, 0.62), m=M["coolant"], segs=24)            # coolant reservoir
+        bay.cyl(0.035, 0.03, loc=(1.95, 0.42, 0.70), m=M["satin_black"], segs=24)
+        bay.box((0.18, 0.13, 0.12), loc=(1.15, -0.45, 0.60), m=M["satin_black"])         # battery
+        bay.box((0.25, 0.22, 0.12), loc=(1.92, -0.38, 0.66), m=M["satin_black"])         # airbox
+        bay.pipe([(1.85, -0.38, 0.66), (1.95, -0.30, 0.64), (1.92, -0.20, 0.72)], 0.04, M["hose"])
+        bay.box((0.08, 1.4, 0.06), loc=(1.04, 0, 0.82), m=M["bay"])                     # cowl panel
+        bay.obj("ENG_Bay_Ancillaries", C_ENG, mods=soft(0.006, 2))
 
     # ----------------------------------------------------------------------------- hood hinge + sockets
     hinge_pt = Vector((HOOD_X0, 0, HOOD_Z0 + 0.04))

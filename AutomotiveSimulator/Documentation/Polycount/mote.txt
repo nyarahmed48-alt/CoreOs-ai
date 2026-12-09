@@ -1,7 +1,11 @@
-Kestrel Mote (game build) triangles: 53,004
-   10,336  VEH_Mote_Body
+Kestrel Mote (game build) triangles: 83,956
+   13,968  ENG_VX8_ExhaustTurbo
+    9,692  VEH_Mote_Body
+    8,800  ENG_VX8_Intake
     8,164  VEH_Mote_ExteriorTrim
     6,480  VEH_Mote_Interior
+    4,464  ENG_VX8_Accessories
+    3,844  VEH_Mote_Hood
     3,656  VEH_Mote_Glass
     2,600  VEH_Mote_Wheel_FL
     2,600  VEH_Mote_Wheel_FR
@@ -15,5 +19,6 @@ Kestrel Mote (game build) triangles: 53,004
     1,688  VEH_Mote_Brake_RL
     1,688  VEH_Mote_Brake_RR
       748  VEH_Mote_Seats
+      520  ENG_VX8_Block
         2  VEH_Mote_Screen_Cluster
         2  VEH_Mote_Screen_Infotainment

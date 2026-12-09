@@ -30,10 +30,11 @@ const custom = id => (save.custom[id] ||= { paint: null, rim: null, tint: 1, lea
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality >= 2, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality >= 1, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.3, 1.75][S.quality]));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
-renderer.shadowMap.enabled = S.quality > 0; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = S.quality > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2500);
 const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
@@ -50,9 +51,9 @@ sky2.material.uniforms.sunPosition.value.copy(sunDir); envScene.add(sky2);
 const ground2 = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x404448 })); ground2.position.y = -2; envScene.add(ground2);
 scene.environment = pmrem.fromScene(envScene, 0.02).texture;
 scene.fog = new THREE.Fog(0xb9c7d4, 120, [380, 600, 900][S.quality]);
-const hemi = new THREE.HemisphereLight(0xcfe2ff, 0x4a4436, 0.55); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xcfe2ff, 0x4a4436, 0.45); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.copy(sunDir).multiplyScalar(200);
-sun.castShadow = S.quality > 0; sun.shadow.mapSize.set(S.quality > 1 ? 2048 : 1024, S.quality > 1 ? 2048 : 1024);
+sun.castShadow = S.quality > 0; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3;
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 450 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 
@@ -115,7 +116,18 @@ function makePlayerCar(id) {
       if (m[1] === 'Wheel') { pivots[k].wheel = c; pivots[k].base = c.quaternion.clone(); }
     } else body.add(c);
   }
+  const hood = body.children.find(c => /_Hood$/.test(c.name)) || null;  // origin sits on the hinge
+  const engine = body.children.find(c => /^ENG_.*Root$/.test(c.name)); if (engine) engine.visible = false;
+  car.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(body.children.find(c => /_Body$/.test(c.name))).translate(new THREE.Vector3(geo.cgx, 0, 0));
+  const blinkMat = new THREE.MeshStandardMaterial({ color: 0x553300, emissive: 0xff9a00, emissiveIntensity: 0 });
+  const blinkGeo = new THREE.BoxGeometry(0.07, 0.05, 0.1);
+  const lamps = { L: [], R: [] };
+  for (const [fx, fy] of [[bb.max.x - 0.08, bb.min.y + (bb.max.y - bb.min.y) * 0.42], [bb.min.x + 0.08, bb.min.y + (bb.max.y - bb.min.y) * 0.5]])
+    for (const [k, sz] of [['L', -1], ['R', 1]]) {
+      const m = new THREE.Mesh(blinkGeo, blinkMat); m.position.set(fx, fy, sz * (bb.max.z - 0.12)); body.add(m); lamps[k].push(m);
+    }
   const sw = body.children.find(c => /_SteeringWheel$/.test(c.name));
+  const lampSets = lamps;
   const sock = body.children.find(c => /SOCKET_Camera_FirstPerson/.test(c.name));
   const dash = {};
   for (const [key, w, h] of [['Cluster', 1024, 320], ['Infotainment', 800, 450]]) {
@@ -125,7 +137,7 @@ function makePlayerCar(id) {
     list.forEach(m => { m.map = tex; m.emissiveMap = tex; m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 1; m.color.set(0); m.needsUpdate = true; });
     dash[key] = { cv, x: cv.getContext('2d'), tex };
   }
-  car.userData = { dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
+  car.userData = { hood, engine, blinkMat, hoodA: 0, lampSets, dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
   scene.add(car);
   return car;
 }
@@ -155,7 +167,7 @@ function aiTemplate(id) {
     if (!o.isMesh) return;
     let p = o; while (p.parent && p.parent !== root) p = p.parent;
     const nm = p.name;
-    if (/_(Wheel|Brake)_|_Interior$|_Seats$|_SteeringWheel$|_Screen_/.test(nm)) return;
+    if (/_(Wheel|Brake)_|_Interior$|_Seats$|_SteeringWheel$|_Screen_|^ENG_/.test(nm)) return;
     const mn = o.material.name || '';
     const mtx = o.matrixWorld.clone();
     if (/Paint_/.test(mn)) buckets.paint.push([o.geometry, o.material, mtx]);
@@ -228,13 +240,34 @@ function spawnPlayer(id, at) {
   camSnap = true;
 }
 
+// ------------------------------------------------------------------ blinkers & hood
+let blink = 0, blinkT = 0, blinkOn = false, blinkH0 = 0, hoodOpen = false; // blink: -1 left, 1 right, 2 hazard
+function setBlink(b) { blink = blink === b ? 0 : b; blinkH0 = pv.h; blinkT = 0; blinkOn = false; audio.click(); }
+function toggleHood() {
+  if (!player.userData.hood) return;
+  if (!hoodOpen && pv.speed > 1.5) { toast('Stop the car to open the hood', 1.2); return; }
+  hoodOpen = !hoodOpen; if (hoodOpen) { player.userData.engine && (player.userData.engine.visible = true); toast('Drag to look around the engine', 1.6); }
+}
+function updateBlink(dt) {
+  if (blink === -1 || blink === 1) {
+    let dh = pv.h - blinkH0; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    if (Math.abs(dh) > 1.1 && Math.abs(pv.steer) < 0.15) blink = 0;       // auto-cancel after the turn
+  }
+  blinkT -= dt; if (blink && blinkT <= 0) { blinkT = 0.38; blinkOn = !blinkOn; audio.click(); }
+  if (!blink) blinkOn = false;
+  const L = blinkOn && (blink === -1 || blink === 2), R = blinkOn && (blink === 1 || blink === 2);
+  const ud = player.userData;
+  $('blinkHUD').textContent = (L ? '◀' : '\u2003') + (R ? '▶' : '\u2003');
+  ctl('bl').classList.toggle('lit', L); ctl('br').classList.toggle('lit', R);
+  return { L, R };
+}
 // ------------------------------------------------------------------ input
 const input = { steer: 0, gas: 0, brake: 0, hand: 0, keys: {}, steerTouch: null, gasT: 0, brakeT: 0 };
 addEventListener('keydown', e => {
   input.keys[e.code] = true;
   if (e.code === 'KeyC') cycleCam(); if (e.code === 'KeyH') audio.hornOn(true);
   if (e.code === 'KeyE' || e.code === 'Enter') doAction(); if (e.code === 'Escape' || e.code === 'KeyM') toggleMenu();
-  if (e.code === 'KeyR') toggleGear(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
+  if (e.code === 'KeyR') toggleGear(); if (e.code === 'Digit1' || e.code === 'BracketLeft') setBlink(-1); if (e.code === 'Digit2' || e.code === 'BracketRight') setBlink(1); if (e.code === 'Digit3') setBlink(2); if (e.code === 'KeyO') toggleHood(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
 });
 addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyH') audio.hornOn(false); });
 
@@ -256,6 +289,7 @@ bindHold('gear', () => toggleGear());
 bindHold('up', () => shift(1)); bindHold('down', () => shift(-1));
 bindHold('menu', () => toggleMenu());
 bindHold('act', () => doAction());
+bindHold('bl', () => setBlink(-1)); bindHold('br', () => setBlink(1)); bindHold('hood', () => toggleHood());
 // steering wheel / slider
 {
   const el = ctl('steer'); let id = null, a0 = 0, x0 = 0, base = 0;
@@ -319,6 +353,16 @@ function updateCamera(dt) {
   const yaw = look.yaw + (pv.mode === 'R' && camMode < 2 && pv.speed > 1 ? Math.PI : 0);
   const fy = f.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   let pos, tgt, fov = 60;
+  if (ud.hood && ud.hoodA > 0.05 && hoodOpen) {
+    player.updateMatrixWorld(true);
+    const ep = new THREE.Vector3(); (ud.engine || ud.hood).getWorldPosition(ep);
+    const yawE = look.yaw * 1.5;
+    const dir = f.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yawE);
+    pos = ep.clone().addScaledVector(dir, 3.0); pos.y += 2.1 + look.pitch * 2; tgt = ep.clone(); tgt.y += 0.15;
+    const k = 1 - Math.exp(-dt * 8); camPos.lerp(pos, k); camLook.lerp(tgt, k);
+    camera.position.copy(camPos); camera.lookAt(camLook); camera.fov += (55 - camera.fov) * k; camera.updateProjectionMatrix();
+    return;
+  }
   const base = new THREE.Vector3(pv.x, player.position.y, pv.z);
   if (camMode < 2) {
     const d = (camMode === 0 ? S.camDist : S.camDist * 1.6) * (0.85 + g.halfL / 5);
@@ -606,7 +650,7 @@ function openMenu() {
     <button class="b" data-a="mycars">My cars</button><button class="b" data-a="settings">Settings</button><button class="b ${S.sandbox ? 'pri' : ''}" data-a="sandbox">Sandbox ${S.sandbox ? 'ON' : 'OFF'}</button>${pv.fuel < 0.02 ? '<button class="b" data-a="tow">Call a tow ($150)</button>' : ''}</div>
     <h3>Set GPS</h3><div class="row">${gps}</div>
     <h3>Controls</h3><p>Touch: steer with the wheel (or slider), right thumb on GAS/BRAKE. Hold BRAKE when stopped to reverse. Drag the view to look around.<br>
-    Keyboard: arrows/WASD drive · Space handbrake · C camera · H horn · E enter garage/dealer · R reverse · M menu.</p>`);
+    Keyboard: arrows/WASD drive · Space handbrake · C camera · H horn · 1/2 blinkers · 3 hazards · O hood · E enter garage/dealer · R reverse · M menu.</p>`);
 }
 function openSettings() {
   const sel = (k, opts) => `<select data-s="${k}">${opts.map(([v, l]) => `<option value="${v}" ${S[k] == v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -663,7 +707,7 @@ function openFuel() {
 }
 
 // ------------------------------------------------------------------ controls layout
-const DEF_LAYOUT = { steer: [2, 54], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70] };
+const DEF_LAYOUT = { steer: [2, 54], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70], bl: [29, 87], br: [66, 87], hood: [19, 42] };
 let editMode = false;
 function applySettings() {
   const isSlider = S.steer === 'slider', isBtn = S.steer === 'buttons';
@@ -712,6 +756,8 @@ function updateHUD(dt) {
 
 // ------------------------------------------------------------------ main loop
 const steerSvg = document.querySelector('#ctl-steer svg');
+const litMat = new THREE.MeshStandardMaterial({ color: 0xffb000, emissive: 0xff9a00, emissiveIntensity: 4 });
+const offMat = new THREE.MeshStandardMaterial({ color: 0x664411, roughness: 0.3, metalness: 0.2 });
 let dashT = 0;
 function drawDash(dt) {
   const d = player.userData.dash; dashT -= dt; if (dashT > 0 || (!d.Cluster && !d.Infotainment)) return; dashT = 0.1;
@@ -734,6 +780,7 @@ function drawDash(dt) {
     x.fillStyle = '#1c232c'; x.fillRect(W * 0.38, H * 0.72, W * 0.24, 16);
     x.fillStyle = pv.fuel < 0.15 ? '#ff4a3d' : '#3ddc84'; x.fillRect(W * 0.38, H * 0.72, W * 0.24 * pv.fuel, 16);
     x.fillStyle = '#8a97a8'; x.font = '24px sans-serif'; x.fillText((ev ? 'Battery ' : 'Fuel ') + Math.round(pv.fuel * 100) + '%', W / 2, H * 0.72 + 48);
+    if (blinkOn) { x.fillStyle = '#3ddc84'; x.font = 'bold 60px sans-serif'; if (blink === -1 || blink === 2) x.fillText('◀', W * 0.38, 70); if (blink === 1 || blink === 2) x.fillText('▶', W * 0.62, 70); }
     if (pv.hand > 0) { x.fillStyle = '#ff4a3d'; x.font = 'bold 30px sans-serif'; x.fillText('(P) BRAKE', W / 2, 50); }
     if (pv.damage > 0.3) { x.fillStyle = '#ffb21a'; x.font = 'bold 26px sans-serif'; x.fillText('CHECK ENGINE', W / 2, 90); }
     d.Cluster.tex.needsUpdate = true;
@@ -788,6 +835,14 @@ function frame(now) {
     if (p.wheel) { q.setFromAxisAngle(Z, -pv.spin); p.wheel.quaternion.copy(q).multiply(p.base); }
   }
   if (ud.sw) { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pv.steer * lock * 14); ud.sw.quaternion.copy(ud.swBase).multiply(q); }
+  const bk = updateBlink(dt);
+  ud.lampSets.L.forEach(m => { m.material = bk.L ? litMat : offMat; }); ud.lampSets.R.forEach(m => { m.material = bk.R ? litMat : offMat; });
+  if (ud.hood) {
+    ud.hoodA += ((hoodOpen ? 1 : 0) - ud.hoodA) * Math.min(1, dt * 3);
+    ud.hood.rotation.z = ud.hoodA * 1.05;
+    if (!hoodOpen && ud.hoodA < 0.01 && ud.engine) ud.engine.visible = false;
+    if (hoodOpen && pv.speed > 3) hoodOpen = false;
+  }
   const braking = pv.brake > 0.1 || (pv.mode === 'R' && pv.throttle > 0);
   (ud.mats['M_Light_Brake'] || []).forEach(m => { m.emissiveIntensity = braking ? 4 : 0.15; });
   if (steerSvg) steerSvg.style.transform = `rotate(${-pv.steer * 160}deg)`;
@@ -828,4 +883,4 @@ function frame(now) {
   };
   requestAnimationFrame(frame);
 })();
-window.__game = { get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; } };
+window.__game = { get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; } };

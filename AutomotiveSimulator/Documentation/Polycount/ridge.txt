@@ -1,7 +1,10 @@
-Brannock Ridge (game build) triangles: 60,326
+Brannock Ridge (game build) triangles: 89,286
+   13,968  ENG_VX8_ExhaustTurbo
    12,900  VEH_Ridge_ExteriorTrim
-   10,226  VEH_Ridge_Body
+   10,080  VEH_Ridge_Body
+    8,800  ENG_VX8_Intake
     6,480  VEH_Ridge_Interior
+    4,464  ENG_VX8_Accessories
     3,384  VEH_Ridge_Glass
     2,592  VEH_Ridge_Wheel_FL
     2,592  VEH_Ridge_Wheel_FR
@@ -14,6 +17,8 @@ Brannock Ridge (game build) triangles: 60,326
     2,384  VEH_Ridge_Brake_RL
     2,384  VEH_Ridge_Brake_RR
     1,820  VEH_Ridge_Greenhouse
+    1,354  VEH_Ridge_Hood
       748  VEH_Ridge_Seats
+      520  ENG_VX8_Block
         2  VEH_Ridge_Screen_Cluster
         2  VEH_Ridge_Screen_Infotainment
