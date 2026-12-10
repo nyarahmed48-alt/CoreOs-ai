@@ -355,3 +355,9 @@
   - Offline vs Vigil: same small steer input gives 20.3 vs 12.6 °/s yaw; body roll about 9.3° vs 1.0°; bump pitch 2.9° vs 2.0° and keeps bouncing.
 - **Thicker speed bumps**: physics hump 0.5 m → 0.9 m long, 10 → 12 cm high; props scaled 1.9× along the road and 1.75× taller.
 - Published version 1796939196-af62.
+
+## Session 7o — Bastion retune
+- Nyar wanted it sensitive to bumps, not to steering. Steering is back to normal: no `steerGain`/`lockKeep`; arb 1.0, soft 1.0.
+- New `bumpAmp` 2.4: the road profile under its wheels is amplified. With damp 0.12 it keeps bouncing.
+- Offline vs Vigil: bump heave 13.6 cm vs 4.4, pitch 7.4° vs 2.0°; yaw 13.0 vs 12.6 °/s; roll 1.9° vs 1.0°.
+- Published version 1796939357-534d.

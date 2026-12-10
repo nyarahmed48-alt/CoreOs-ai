@@ -195,7 +195,8 @@ export class Vehicle {
     const fx = Math.cos(this.h), fz = -Math.sin(this.h), rx = -fz, rz = fx, yw = g.halfW * 0.82;
     const cx = [g.a, g.a, -g.b, -g.b], cy = [-yw, yw, -yw, yw];
     const rd = [0, 0, 0, 0];
-    for (let i = 0; i < 4; i++) rd[i] = road(this.x + fx * cx[i] + rx * cy[i], this.z + fz * cx[i] + rz * cy[i]);
+    const amp = this.spec.bumpAmp || 1;   // stiff-legged cars feel the road harder
+    for (let i = 0; i < 4; i++) rd[i] = amp * road(this.x + fx * cx[i] + rx * cy[i], this.z + fz * cx[i] + rz * cy[i]);
     const vr = s.wl ? rd.map((v, i) => (v - s.wl[i]) / Math.max(dt, 1e-3)) : [0, 0, 0, 0];
     s.wl = rd; s.w = rd;
     const n = 3, h = dt / n;
