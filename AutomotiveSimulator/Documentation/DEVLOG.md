@@ -297,3 +297,6 @@
 ### Session 7d — junction panel
 - Tapping a side now gives it GO and stops the others in one tap. A centre NEXT button sends the busiest side, the busiest waiting side pulses, and ALL STOP sits in the corner. The panel is smaller and sits bottom-right.
 - Fix: the panel stayed on screen after the junction cleared (the CSS !important beat the hide) and covered RESET SIGNALS.
+
+### Session 7e — busier traffic direction
+- Directing traffic at a breakdown now fills BOTH lanes on each side, packed close (10 cars behind, 8 oncoming), and tops up every 6 s while fewer than 8 are waiting (it used to be 4+4, refilled every 25 s).

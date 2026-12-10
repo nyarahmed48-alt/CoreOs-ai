@@ -1615,8 +1615,8 @@ function updateIncident(dt) {
   }
   else if (k === 'direct') {
     if (foot && footDist(I.x, I.z) < 45) {
-      if (!I.flow) { I.flow = { with: 'stop', against: 'go' }; feedScene(I, 4, 4); I.feedT = 0; }
-      if ((I.feedT += dt) > 25 && (I.qWith || 0) + (I.qAg || 0) < 3) { I.feedT = 0; feedScene(I, 2, 2); }
+      if (!I.flow) { I.flow = { with: 'stop', against: 'go' }; feedScene(I, 10, 8); I.feedT = 0; }
+      if ((I.feedT += dt) > 6 && (I.qWith || 0) + (I.qAg || 0) < 8) { I.feedT = 0; feedScene(I, 6, 5); }
       const need = I.backup ? 5 : 7; I.prog = Math.min(1, ((I.passed || 0) / need) * 0.7 + Math.min(1, (I.agPassed || 0) / 3) * 0.3);
       if (directDone(I) || (I.stepT > 160 && (I.passed || 0) >= 2)) { I.flow = { with: 'go', against: 'go' }; nextStep(); I.flow = null; toast('Traffic is flowing again. Collect the cones.', 2); }
     } else if ((I.footNag = (I.footNag || 0) - dt) <= 0 && d < 60) { I.footNag = 8; toast('Get out (🚪 OUT) and walk to the scene to direct traffic', 1.8); }
@@ -2055,8 +2055,10 @@ function updateFlow(dt) {
 function feedScene(I, nWith, nAg) {
   if (!traffic.spawnNear || !I.ai) return;
   const pool = traffic.cars.filter(a => !a.asleep && !a.stalled && !a.rogue && !a.pulled && !a.towedBy && !(work && work.a === a) && Math.hypot(a.x - pv.x, a.z - pv.z) > 160 && Math.hypot(a.x - I.x, a.z - I.z) > 160);
-  for (let k = 0, b = 44; k < nWith && pool.length; k++, b += 8.5) traffic.spawnNear(pool[pool.length - 1], I.ai, b, false) && pool.pop();
-  for (let k = 0, b = 70; k < nAg && pool.length; k++, b += 24) traffic.spawnNear(pool[pool.length - 1], I.ai, b, true) && pool.pop();
+  // fill BOTH lanes on each side, packed close, starting behind whatever is already queued
+  const other = I.ai.off > 3 ? 1.75 : 5.25, wb = 44 + Math.ceil((I.qWith || 0) / 2) * 8.5, ab = 40 + Math.ceil((I.qAg || 0) / 2) * 9;
+  for (let k = 0; k < nWith && pool.length; k++) traffic.spawnNear(pool[pool.length - 1], I.ai, wb + Math.floor(k / 2) * 8.5, false, k % 2 ? other : I.ai.off) && pool.pop();
+  for (let k = 0; k < nAg && pool.length; k++) traffic.spawnNear(pool[pool.length - 1], I.ai, ab + Math.floor(k / 2) * 9, true, k % 2 ? 5.25 : 1.75) && pool.pop();
 }
 function directDone(I) { return (I.passed || 0) >= (I.backup ? 5 : 7) && (I.agPassed || 0) >= 3; }
 

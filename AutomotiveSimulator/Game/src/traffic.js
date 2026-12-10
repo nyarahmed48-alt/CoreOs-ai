@@ -49,15 +49,15 @@ export class Traffic {
     ai.blink = same(ai.next, r) ? 1 : (ai.next[0] === -r[0] && ai.next[1] === -r[1]) ? -1 : 0;
   }
   // drop a car onto the road near a reference car: behind it in its lane, or on the opposite side approaching
-  spawnNear(ai, ref, back, opposite) {
+  spawnNear(ai, ref, back, opposite, lane) {
     const d = opposite ? [-ref.d[0], -ref.d[1]] : ref.d;
     let i = opposite ? ref.i + ref.d[0] : ref.i, j = opposite ? ref.j + ref.d[1] : ref.j;
     const sRef = opposite ? 34 - ref.s : ref.s;            // where the scene is along this segment
     let sv = sRef - back;
     if (sv < 0) {                                          // spill back onto the previous block, heading straight on
       i -= d[0]; j -= d[1]; if (!this.valid(i, j, d)) return false;
-      this.startSeg(ai, i, j, d, opposite ? 1.75 : ref.off); ai.next = d; ai.blink = 0; sv = ai.len + sv - 15; if (sv < 0) return false;
-    } else this.startSeg(ai, i, j, d, opposite ? 1.75 : ref.off);
+      this.startSeg(ai, i, j, d, lane ?? (opposite ? 1.75 : ref.off)); ai.next = d; ai.blink = 0; sv = ai.len + sv - 15; if (sv < 0) return false;
+    } else this.startSeg(ai, i, j, d, lane ?? (opposite ? 1.75 : ref.off));
     ai.s = Math.min(sv, ai.len - 1); ai.speed = opposite ? ai.cruise * 0.6 : 0; ai.wait = 0; return true;
   }
   startTurn(ai) {
