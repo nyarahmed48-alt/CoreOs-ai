@@ -406,7 +406,7 @@ addEventListener('keydown', e => {
   input.keys[e.code] = true;
   if (e.code === 'KeyC') cycleCam(); if (e.code === 'KeyH') audio.hornOn(true);
   if (e.code === 'KeyE' || e.code === 'Enter') doAction(); if (e.code === 'Escape' || e.code === 'KeyM') toggleMenu();
-  if (e.code === 'KeyR') toggleGear(); if (e.code === 'Digit1' || e.code === 'BracketLeft') setBlink(-1); if (e.code === 'Digit2' || e.code === 'BracketRight') setBlink(1); if (e.code === 'Digit3') setBlink(2); if (e.code === 'KeyO') toggleHood(); if (e.code === 'KeyN') radioNext(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
+  if (e.code === 'KeyR') toggleGear(); if (e.code === 'Digit1' || e.code === 'BracketLeft') setBlink(-1); if (e.code === 'Digit2' || e.code === 'BracketRight') setBlink(1); if (e.code === 'Digit3') setBlink(2); if (e.code === 'KeyO') toggleHood(); if (e.code === 'KeyN') radioNext(); if (e.code === 'KeyB') toggleRadioPanel(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
   if (e.code === 'KeyK') toggleCruise(); if (e.code === 'KeyV') cycleWiper(); if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyL') toggleSiren(); if (e.code === 'KeyG') setBlink(2);
 });
 addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyH') audio.hornOn(false); });
@@ -429,7 +429,7 @@ bindHold('gear', () => toggleGear());
 bindHold('up', () => shift(1)); bindHold('down', () => shift(-1));
 bindHold('menu', () => toggleMenu());
 bindHold('act', () => doAction());
-bindHold('radio', () => radioNext()); bindHold('haz', () => setBlink(2)); bindHold('cruise', () => toggleCruise()); bindHold('wipe', () => cycleWiper()); bindHold('phone', () => togglePhone()); bindHold('siren', () => toggleSiren()); bindHold('bl', () => setBlink(-1)); bindHold('br', () => setBlink(1)); bindHold('hood', () => toggleHood());
+bindHold('radio', () => duty ? toggleRadioPanel() : radioNext()); bindHold('haz', () => setBlink(2)); bindHold('cruise', () => toggleCruise()); bindHold('wipe', () => cycleWiper()); bindHold('phone', () => togglePhone()); bindHold('siren', () => toggleSiren()); bindHold('bl', () => setBlink(-1)); bindHold('br', () => setBlink(1)); bindHold('hood', () => toggleHood());
 // steering wheel / slider
 {
   const el = ctl('steer'); let id = null, a0 = 0, x0 = 0, base = 0;
@@ -721,12 +721,15 @@ function updatePlaces() {
   near = null;
   for (const [k, z] of Object.entries(city.zones)) if (Math.hypot(pv.x - z.x, pv.z - z.z) < z.r) near = k;
   const act = ctl('act');
-  const label = near && pv.speed < 2 ? (near === 'garage' ? 'GARAGE' : near === 'dealer' ? 'DEALER' : near.startsWith('gas') ? 'REFUEL' : near === 'taxi' ? 'MY CARS' : null) : null;
+  const dl = incidentActLabel() || medicActLabel();
+  const label = dl || (near && pv.speed < 2 ? (near === 'garage' ? 'GARAGE' : near === 'dealer' ? 'DEALER' : near.startsWith('gas') ? 'REFUEL' : near === 'taxi' ? 'MY CARS' : null) : null);
   act.style.display = label ? 'grid' : 'none'; if (label) act.textContent = label;
   if (gpsTarget && !job && !offer && Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z) < 20) { gpsTarget = null; toast('You have arrived', 1); }
 }
 function doAction() {
   if (overlay) return;
+  if (incidentActLabel()) { incidentAct(); return; }
+  if (medicActLabel()) { med.hold = 1; med.prog = 0; return; }
   if (!near || pv.speed > 2) return;
   if (near === 'garage') openGarage(); else if (near === 'dealer') openDealer(); else if (near.startsWith('gas')) openFuel(); else if (near === 'taxi') openMyCars();
 }
@@ -739,7 +742,7 @@ function buildMinimap() {
   x.scale(s, s); x.translate(-B.minX, -B.minZ);
   if (city.grid) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { x.fillStyle = '#4b5058'; x.fillRect(i * P + 7, j * P + 7, 50, 50); }
   if (city.id === 'coast') { x.fillStyle = '#1d4f6e'; x.fillRect(B.minX, B.maxZ - 60, B.maxX - B.minX, 200); }
-  for (const z of Object.values(city.zones)) { x.fillStyle = z.kit === 'LOT_Park' ? '#3f6b35' : '#7a5a1a'; x.fillRect(z.x - 18, z.z - 18, 36, 36); }
+  for (const z of Object.values(city.zones)) { x.fillStyle = z.color || (z.kit === 'LOT_Park' ? '#3f6b35' : '#7a5a1a'); x.fillRect(z.x - 18, z.z - 18, 36, 36); }
   x.lineCap = 'round'; x.lineJoin = 'round';
   for (const l of city.mapLines()) {
     x.strokeStyle = l.hw ? '#f0c060' : '#e8e8e8'; x.lineWidth = Math.max(6, l.w * 0.55); x.beginPath();
@@ -929,7 +932,7 @@ function updateHUD(dt) {
   $('dmgT').innerHTML = (w ? w + ' · ' : '') + `Damage ${Math.round(pv.damage * 100)}%`;
   $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
-  const m = $('mode'); m.textContent = duty ? 'Police on duty' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
+  const m = $('mode'); m.textContent = duty === 'police' ? 'Police on duty' : duty === 'medic' ? 'Paramedic on duty' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (pv.fuel <= 0 && !overlay && !paused) { toast('Out of fuel — open the menu to call a tow', 2); }
 }
@@ -1016,7 +1019,7 @@ function drawDash(dt) {
     // info panel
     const px = port ? 20 : ms + 22, pw = (port ? W : W - ms) - 40; let py = port ? my + ms + 46 : 92;
     const line = (txt, font, col, gap) => { x.font = font; x.fillStyle = col; x.fillText(txt, px, py, pw); py += gap; };
-    const t = duty ? (incident ? '🚨 ' + incident.kind : 'Patrol · awaiting dispatch') : city.track ? 'Track day' : taxiOn ? (job ? 'Drop off ' + job.name : offer ? 'Pick up ' + offer.name : 'Taxi') : incident ? '⚠ Jam ahead' : 'Free roam';
+    const t = duty === 'medic' ? (med ? (med.stage === 'hosp' ? '🏥 To hospital' : '🚑 ' + med.kind) : 'EMS · awaiting call') : duty ? (incident ? '🚨 ' + incident.kind : 'Patrol · awaiting dispatch') : city.track ? 'Track day' : taxiOn ? (job ? 'Drop off ' + job.name : offer ? 'Pick up ' + offer.name : 'Taxi') : incident ? '⚠ Jam ahead' : 'Free roam';
     line(t, 'bold 30px sans-serif', '#e8edf3', 36);
     line(gpsTarget ? Math.round(Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z)) + ' m to go' : 'No route set', '22px sans-serif', '#8a97a8', job ? 32 : 0);
     if (job) line('Fare ' + fmt(job.fare), 'bold 24px sans-serif', '#ffb21a', 0);
@@ -1206,13 +1209,13 @@ function renderPhone() {
     body = back + `<h4>Emergency services</h4>` + [['police', '👮 Police', '911'], ['traffic', '🚓 Traffic police', 'Clears jams and accidents'], ['dot', '🚧 Highway service (DOT)', 'Cones, debris, stalled cars'],
       ['tow', '🛻 Tow truck', 'Removes broken-down cars'], ['medic', '🚑 Ambulance', 'Medical emergency'], ['fire', '🚒 Fire department', 'Fires and crashes']]
       .map(([k, n, d]) => `<button class="ph-row" data-call="${k}"><b>${n}</b><small>${d}</small><i>📞</i></button>`).join('')
-      + (responders.length ? `<div class="ph-card">${responders.map(r => `${r.label}: ${r.eta > 0 ? 'ETA ' + Math.ceil(r.eta) + ' s' : r.state === 'scene' ? 'on scene' : 'returning'}`).join('<br>')}</div>` : '');
+      + (responders.length ? `<div class="ph-card">${responders.map(r => `${r.cs} (${r.label}): ${r.state === 'scene' ? 'on scene' : r.state === 'leave' ? 'leaving' : 'ETA ' + Math.ceil(r.eta) + ' s'}`).join('<br>')}</div>` : '');
   } else if (phoneApp === 'weather') {
     body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%</div>` +
       [['auto', 'Automatic'], ['clear', '☀ Clear'], ['rain', '🌧 Rain'], ['storm', '⛈ Storm']].map(([k, n]) => `<button class="ph-row ${S.weather === k ? 'sel' : ''}" data-w="${k}"><b>${n}</b></button>`).join('');
   } else if (phoneApp === 'mode') {
-    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['police', '👮 Traffic police officer', 'Get deployed to jams and accidents in a patrol car']]
-      .map(([k, n, d]) => `<button class="ph-row ${(k === 'police' && duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" data-m="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
+    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['police', '👮 Traffic police officer', 'Get deployed to jams and accidents in a patrol car'], ['medic', '🚑 Paramedic', 'Answer medical calls and rush patients to hospital']]
+      .map(([k, n, d]) => `<button class="ph-row ${(k === duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" data-m="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
   } else if (phoneApp === 'radio') {
     body = back + `<h4>Radio</h4><div class="ph-card">♪ ${radio.name}</div><button class="ph-row" data-r="1"><b>Next station ▶</b></button>`;
   } else if (phoneApp === 'time') {
@@ -1235,86 +1238,493 @@ phone.addEventListener('click', e => {
   if (d.map) { if ((save.map || 'city') !== d.map) { save.map = d.map; save.fuel[save.current] = pv.fuel; persist(); location.reload(); return; } }
   renderPhone();
 });
-// ------------------------------------------------------------------ incidents, jams and emergency services
+// ------------------------------------------------------------------ incidents, emergency units (drive in on real roads), police radio, paramedic job
 let incident = null, incT = 75; const responders = [];
-const CALL = { police: ['police', 'Police unit'], traffic: ['police', 'Traffic police'], dot: ['dot', 'Highway service'], tow: ['tow', 'Tow truck'], medic: ['medic', 'Ambulance'], fire: ['fire', 'Fire unit'] };
-function jamCount() { if (!incident) return 0; return traffic.cars.filter(a => a !== incident.ai && a.speed < 1 && Math.hypot(a.x - incident.x, a.z - incident.z) < 110).length; }
-function addCones(x, z, h) {
-  const out = [], src = MODELS.props && MODELS.props.scene.getObjectByName('PROP_Cone'); if (!src) return out;
-  const fx = Math.cos(h), fz = -Math.sin(h);
-  for (const [d, o] of [[5, 0.3], [8, 0.9], [11, 1.5]]) { const c = src.clone(); c.position.set(x - fx * d + fz * o, 0, z - fz * d - fx * o); scene.add(c); out.push(c); }
-  return out;
-}
-function spawnIncident() {
-  const list = traffic.cars.filter(a => (a.phase === 'road') && !a.stalled && Math.hypot(a.x - pv.x, a.z - pv.z) > 80 && Math.hypot(a.x - pv.x, a.z - pv.z) < (duty ? 700 : 450));
-  if (!list.length) return;
-  const ai = list[Math.floor(rnd() * list.length)]; ai.stalled = true;
-  incident = { ai, x: ai.x, z: ai.z, h: ai.h, kind: rnd() < 0.55 ? 'Broken-down car' : 'Minor collision', cones: addCones(ai.x, ai.z, ai.h), t: 0, clear: 0 };
-  if (duty) { gpsTarget = new THREE.Vector3(ai.x, 0, ai.z); toast('🚨 Dispatch: ' + incident.kind + ' causing a jam. Follow the GPS, lights on (L).', 3.2); audio.chime(); }
-  else toast('⚠ Traffic alert: ' + incident.kind.toLowerCase() + ' ahead. Call it in on your phone (P).', 2.6);
-}
-function resolveIncident(byPlayer) {
-  if (!incident) return;
-  const ai = incident.ai; ai.stalled = false; traffic.place && traffic.place(ai);
-  incident.cones.forEach(c => scene.remove(c));
-  responders.forEach(r => { if (r.state === 'scene') { r.state = 'leave'; r.t = 8; } });
-  if (byPlayer) {
-    const pay = 280 + Math.round(jamCount() * 40 + rnd() * 200);
-    if (!S.sandbox) save.money += pay; save.rep = Math.min(5, save.rep + 0.05); persist(); audio.chime();
-    toast(`✔ Scene cleared, traffic moving. Paid ${fmt(pay)}`, 2.5);
-  } else toast('✔ Road cleared. Traffic is moving again.', 2);
-  incident = null; incT = duty ? 35 + rnd() * 35 : 90 + rnd() * 80; gpsTarget = null;
-}
-function callService(k) {
-  const [svc, label] = CALL[k], id = SERVICE[svc];
-  audio.click();
-  const target = incident && ['police', 'traffic', 'dot', 'tow'].includes(k) ? incident : null;
-  const eta = 12 + rnd() * 14;
-  responders.push({ svc, id, label, eta, state: 'enroute', target, t: 0, ai: null });
-  ensureModel(id).catch(() => {});
-  toast(`📞 ${label} dispatched, ETA ${Math.ceil(eta)} s`, 1.8);
-}
-function spawnResponder(r) {
-  if (!MODELS[r.id]) { r.eta = 1; return; }
-  const v = makeAICar(r.id); let x, z, h;
-  if (r.target) { const fx = Math.cos(r.target.h), fz = -Math.sin(r.target.h); h = r.target.h; x = r.target.x + fx * 11 + fz * 0.8; z = r.target.z + fz * 11 - fx * 0.8; }
-  else { const fx = Math.cos(pv.h), fz = -Math.sin(pv.h); h = pv.h + Math.PI; x = pv.x + fx * 22 + fz * 4; z = pv.z + fz * 22 - fx * 4; }
-  v.root.position.set(x, 0, z); v.root.rotation.y = h; r.ai = v; r.state = 'scene'; r.t = r.target ? 10 : 25; r.x = x; r.z = z;
-  if (Math.hypot(x - pv.x, z - pv.z) < 150) audio.siren(r.svc === 'medic' ? 'medic' : r.svc === 'dot' || r.svc === 'tow' ? null : 'police');
-  toast(`${r.label} on scene`, 1.4);
-}
-function updateIncidents(dt) {
-  if (!city.track) { incT -= dt; if (!incident && incT <= 0) spawnIncident(); }
-  for (const r of responders) {
-    if (r.state === 'enroute') { r.eta -= dt; if (r.eta <= 0) spawnResponder(r); continue; }
-    r.t -= dt; r.ai && r.ai.flash && r.ai.flash(blinkClock);
-    if (r.state === 'scene' && r.t <= 0) { if (r.target && incident === r.target) resolveIncident(false); else { r.state = 'leave'; r.t = 6; } }
-    if (r.state === 'leave' && r.t <= 0) { if (r.ai) scene.remove(r.ai.root); r.done = true; if (emerg !== 2) audio.siren(null); }
+const CALL = { police: ['police', 'Police unit'], traffic: ['police', 'Traffic police'], backup: ['police', 'Backup unit'], dot: ['dot', 'Highway service'], tow: ['tow', 'Tow truck'], medic: ['medic', 'Ambulance'], fire: ['fire', 'Fire unit'] };
+const STREETS = ['Harbor Road', 'Pine Avenue', 'Station Street', 'Bay Drive', 'Ridge Road', 'Market Street', '5th Street', 'Lakeview Boulevard', 'Mill Lane', 'Coast Highway', 'Elm Street', 'Depot Road'];
+const pick = a => a[Math.floor(rnd() * a.length)];
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const ME = () => duty === 'medic' ? 'Medic 12' : 'Meridian 12';
+let csN = 3;
+const callsign = svc => svc === 'medic' ? 'Medic ' + (3 + csN++ % 6) : svc === 'tow' ? 'Tow ' + (2 + csN++ % 5) : svc === 'dot' ? 'Highway ' + (4 + csN++ % 4) : svc === 'fire' ? 'Engine ' + (6 + csN++ % 3) : 'Meridian ' + (21 + (csN++ * 7) % 40);
+const num = cs => cs.split(' ').pop();
+function jamCount() { if (!incident) return 0; return traffic.cars.filter(a => !a.stalled && a.speed < 1 && Math.hypot(a.x - incident.x, a.z - incident.z) < 110).length; }
+
+// ---------------- police radio: log, HUD, spoken voices, normal chatter
+const PR = { log: [], pend: [], chatT: 14, hud: $('radioHUD'), el: $('pradio'), open: false }; document.body.appendChild(PR.el); PR.el.style.zIndex = 40;
+function rsay(from, text, opt = {}) {
+  PR.log.push({ from, text, t: performance.now(), me: !!opt.me }); if (PR.log.length > 40) PR.log.shift();
+  if (!(duty || opt.always)) return;
+  audio.squelch();
+  if (S.radioVoice !== false && window.speechSynthesis) {
+    try {
+      const u = new SpeechSynthesisUtterance(text.replace(/10-(\d+)/g, 'ten $1').replace(/[🚨⚠✔]/g, ''));
+      const h = [...from].reduce((a, c) => a + c.charCodeAt(0), 0);
+      u.rate = 1.12; u.pitch = opt.me ? 1 : 0.65 + (h % 8) * 0.09; u.volume = Math.min(1, 0.9 * (+S.volume || 1));
+      speechSynthesis.speak(u);
+    } catch (e) { /* no voice on this device */ }
   }
-  for (let i = responders.length - 1; i >= 0; i--) if (responders[i].done) responders.splice(i, 1);
-  if (incident && duty) {
-    const d = Math.hypot(incident.x - pv.x, incident.z - pv.z);
-    if (d < 35 && pv.speed < 2) {
-      if (!sirenOn) { if ((incident.warn = (incident.warn || 0) - dt) <= 0) { incident.warn = 3; toast('Turn on your emergency lights (L) to secure the scene', 1.6); } }
-      else { incident.clear += dt / 8; toast(`Directing traffic… ${Math.round(Math.min(1, incident.clear) * 100)}%`, 0.3); if (incident.clear >= 1) resolveIncident(true); }
+  renderRadio();
+}
+function later(sec, from, text, opt) { PR.pend.push({ t: sec, from, text, opt }); }
+function renderRadio() {
+  const now = performance.now(), recent = PR.log.filter(m => now - m.t < 9000).slice(-2);
+  PR.hud.innerHTML = duty || recent.some(m => m.me) ? recent.map(m => `<div class="${m.me ? 'me' : ''}"><b>${m.from}:</b> ${m.text}</div>`).join('') : '';
+  PR.hud.style.display = PR.hud.innerHTML ? '' : 'none';
+  if (!PR.open) return;
+  const btn = (k, t, s) => `<button data-rq="${k}"><b>${t}</b><small>${s}</small></button>`;
+  PR.el.innerHTML = `<div class="pr-head"><span>📻 ${duty === 'medic' ? 'EMS' : 'Police'} radio · ${ME()}</span><button data-rq="close">✕</button></div>
+    <div class="pr-log">${PR.log.slice(-9).map(m => `<div class="${m.me ? 'me' : ''}"><b>${m.from}</b> ${m.text}</div>`).join('') || '<div>Channel quiet…</div>'}</div>
+    <div class="pr-grid">${btn('backup', '🚓 Backup', '10-78')}${btn('tow', '🛻 Tow truck', 'Remove vehicle')}${btn('medic', '🚑 Ambulance', 'Injured person')}${btn('dot', '🚧 Highway svc', 'Debris, cones')}
+    ${btn('onscene', '📍 On scene', '10-23')}${btn('avail', '✅ Available', '10-8')}${btn('ack', '👍 Copy', '10-4')}${btn('voice', S.radioVoice !== false ? '🔊 Voice on' : '🔇 Voice off', 'Spoken radio')}</div>`;
+}
+function toggleRadioPanel() { PR.open = !PR.open; PR.el.classList.toggle('open', PR.open); renderRadio(); }
+PR.el.addEventListener('pointerdown', e => e.stopPropagation());
+PR.el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; radioRequest(b.dataset.rq); renderRadio(); });
+function radioRequest(k) {
+  const me = ME(), n = num(me); audio.click();
+  if (k === 'close') { toggleRadioPanel(); return; }
+  if (k === 'voice') { S.radioVoice = S.radioVoice === false; persist(); return; }
+  if (k === 'ack') { rsay(me, '10-4.', { me: 1, always: 1 }); return; }
+  if (k === 'onscene') { rsay(me, `${me}, 10-23, on scene.`, { me: 1, always: 1 }); later(2, 'Dispatch', `Copy ${n}, on scene at ${clock()}.`, { always: 1 }); return; }
+  if (k === 'avail') {
+    rsay(me, `${me}, 10-8, available.`, { me: 1, always: 1 }); later(2, 'Dispatch', `10-4 ${n}.`, { always: 1 });
+    responders.filter(r => r.target === 'player').forEach(r => { if (r.state !== 'leave') { later(4, r.cs, `${num(r.cs)} clearing, back in service.`, { always: 1 }); unitLeave(r); } });
+    return;
+  }
+  const where = incident && Math.hypot(incident.x - pv.x, incident.z - pv.z) < 140 ? incident : 'player';
+  const svc = k === 'backup' ? 'police' : k, role = k;
+  if (responders.some(r => r.role === role && r.target === where && r.state !== 'leave')) { rsay('Dispatch', `${n}, a ${CALL[k][1].toLowerCase()} is already assigned to you.`, { always: 1 }); return; }
+  const ask = { backup: 'requesting backup at my location', tow: 'requesting a tow truck', medic: 'requesting an ambulance, one injured', dot: 'requesting highway service for debris on the roadway' }[k];
+  rsay(me, `Dispatch, ${me}, ${ask}.`, { me: 1, always: 1 });
+  if (where !== 'player') where.req[k] = true;
+  dispatchUnit(svc, role, where, 2.5);
+}
+const clock = () => String(Math.floor(tod)).padStart(2, '0') + String(Math.floor(tod % 1 * 60)).padStart(2, '0') + ' hours';
+function chatter(dt) {
+  for (const p of PR.pend) p.t -= dt;
+  while (PR.pend.length && PR.pend[0].t <= 0) { const p = PR.pend.shift(); rsay(p.from, p.text, p.opt); }
+  PR.pend.sort((a, b) => a.t - b.t);
+  if (!duty || (PR.chatT -= dt) > 0) return;
+  PR.chatT = 22 + rnd() * 30;
+  const u = callsign('police'), n = num(u), st = pick(STREETS), m = callsign('medic');
+  const lines = [
+    () => { rsay(u, `Dispatch, ${u}, traffic stop on ${st}, grey hatchback, one occupant.`); later(3, 'Dispatch', `Copy ${n}, advise when code 4.`); later(28, u, `${n}, code 4, verbal warning issued. Back in service.`); },
+    () => { rsay(u, `${u}, going 10-7 at the depot for coffee, fifteen minutes.`); later(3, 'Dispatch', `Copy ${n}. Enjoy.`); },
+    () => { rsay('Dispatch', `Any unit near ${st}, report of a loose dog in the roadway.`); later(4, u, `${u} has it, two minutes out.`); },
+    () => rsay(m, `${m}, transporting one to Meridian General, stable.`),
+    () => { rsay(u, `Dispatch, ${u}, show me 10-8.`); later(2.5, 'Dispatch', `10-4 ${n}.`); },
+    () => { rsay('Dispatch', `${u}, see the caller on ${st} about a parking complaint.`); later(3, u, '10-4, en route.'); },
+    () => rsay(u, `${u}, running speed checks on ${st}. Quiet ${night > 0.5 ? 'tonight' : 'today'}.`),
+    () => wet > 0.3 ? rsay('Dispatch', 'All units, be advised: heavy rain, roads are slick, watch your speed.') : rsay(u, `${n}, the lights at ${st} and ${pick(STREETS)} are flashing amber. Can someone notify the city?`),
+    () => PR.kudos ? (rsay(u, `${u} to ${num(ME())}, nice work on that last scene.`), PR.kudos = 0) : rsay('Dispatch', `Units be advised, ${pick(STREETS)} is closed for roadworks until further notice.`),
+  ];
+  pick(lines)();
+}
+
+// ---------------- AI emergency units: route on the road network, keep right, overtake queues, park smartly
+function prepPath(pts) {
+  const Q = [];
+  for (const [x, z] of pts) if (!Q.length || Math.hypot(x - Q[Q.length - 1].x, z - Q[Q.length - 1].z) > 1.2) Q.push({ x, z });
+  const O = Q.map((p, k) => {
+    if (k === 0 || k === Q.length - 1) return p;
+    const a = Q[k - 1], b = Q[k + 1]; let fx = b.x - a.x, fz = b.z - a.z; const L = Math.hypot(fx, fz) || 1;
+    return { x: p.x - fz / L * 1.8, z: p.z + fx / L * 1.8 };
+  });
+  const cum = [0]; for (let k = 1; k < O.length; k++) cum.push(cum[k - 1] + Math.hypot(O[k].x - O[k - 1].x, O[k].z - O[k - 1].z));
+  return { P: O, cum, len: cum[cum.length - 1] || 0 };
+}
+function pathAt(pa, s) {
+  if (pa.P.length < 2) return pa.P[0];
+  s = Math.max(0, Math.min(pa.len, s)); const c = pa.cum; let lo = 0, hi = c.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= s) lo = m; else hi = m; }
+  const a = pa.P[lo], b = pa.P[hi], t = (s - c[lo]) / ((c[hi] - c[lo]) || 1);
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+}
+function parkFor(u) {
+  if (u.target === 'player') { const fx = Math.cos(pv.h), fz = -Math.sin(pv.h); return { x: pv.x - fx * 13 + Math.sin(pv.h) * 0.6, z: pv.z - fz * 13 + Math.cos(pv.h) * 0.6, h: pv.h }; }
+  const I = u.target, fx = Math.cos(I.h), fz = -Math.sin(I.h), rx = Math.sin(I.h), rz = Math.cos(I.h);
+  const [d, side, ang] = { backup: [-17, 2.2, 0.3], officer: [-17, 2.2, 0.3], police: [-17, 2.2, 0.3], tow: [8.5, 0, 0], medic: [17, 1.2, 0], dot: [-32, 2.4, 0], fire: [-26, 2.0, 0] }[u.role] || [-20, 2, 0];
+  return { x: I.x + fx * d + rx * side, z: I.z + fz * d + rz * side, h: I.h + ang };
+}
+function startPoint(to) {
+  let best = null, bs = 1e9;
+  for (let k = 0; k < 24; k++) {
+    const c = city.curbSpot(rnd).road, d = Math.hypot(c.x - to.x, c.z - to.z), dp = Math.hypot(c.x - pv.x, c.z - pv.z);
+    const score = Math.abs(d - 230) + (dp < 110 ? 400 : 0); if (score < bs) { bs = score; best = c; }
+  }
+  return best || { x: to.x - 150, z: to.z };
+}
+function dispatchUnit(svc, role, target, delay = 3) {
+  if (responders.filter(r => r.state !== 'leave').length >= 6) { rsay('Dispatch', 'All units are committed, stand by.', { always: 1 }); return null; }
+  const id = SERVICE[svc] || 'sentinel', cs = callsign(svc);
+  const u = { svc, id, cs, role, target, label: CALL[svc === 'police' ? 'police' : svc][1], state: 'wait', delay, t: 0, s: 0, speed: 0, lat: 0, blockT: 0, spin: 0, vmax: svc === 'tow' || svc === 'dot' ? 15 : 21, code3: svc !== 'tow' && svc !== 'dot' };
+  u.park = parkFor(u); const st = startPoint(u.park); u.x = st.x; u.z = st.z;
+  u.path = prepPath(city.route({ x: st.x, z: st.z }, u.park)); u.h = 0;
+  u.eta = delay + u.path.len / (u.vmax * 0.62);
+  responders.push(u); ensureModel(id).catch(() => {});
+  if (target !== 'player' && target) target.units.push(u);
+  later(delay * 0.5, 'Dispatch', `${u.cs}, respond ${role === 'backup' || target === 'player' ? 'to assist ' + num(ME()) : 'to the ' + (target.kind || 'scene').toLowerCase()}${target !== 'player' && target ? ' on ' + target.street : ''}.`, { always: 1 });
+  later(delay * 0.5 + 2.2, u.cs, `${num(u.cs)} copies, ${u.code3 ? 'rolling code 3' : 'en route'}, ETA ${Math.round(u.eta / 5) * 5} seconds.`, { always: 1 });
+  return u;
+}
+function unitLeave(u) {
+  u.state = 'leave'; u.t = 0;
+  const far = startPoint({ x: u.x, z: u.z }); u.path = prepPath(city.route({ x: u.x, z: u.z }, far)); u.s = 0; u.lat = 0;
+  u.park = { x: far.x, z: far.z, h: u.h };
+}
+function driveUnit(u, dt) {
+  const pa = u.path, left = pa.len - u.s;
+  const p0 = pathAt(pa, u.s), p1 = pathAt(pa, u.s + 6), p2 = pathAt(pa, u.s + 22);
+  const da = Math.abs(wrapA(Math.atan2(-(p2.z - p1.z), p2.x - p1.x) - Math.atan2(-(p1.z - p0.z), p1.x - p0.x)));
+  let vT = Math.min(u.vmax, Math.max(5.5, u.vmax * (1 - da / 1.3)));
+  vT = Math.min(vT, Math.sqrt(2 * 3.2 * Math.max(0, left)) + 0.2);
+  const fx = Math.cos(u.h), fz = -Math.sin(u.h);
+  let laneBlocked = false;
+  if (left > 14) {
+    const obs = traffic.cars.map(a => [a.x, a.z, a.speed, a]).concat([[pv.x, pv.z, pv.speed, null]]);
+    for (const [ox, oz, osp, a] of obs) {
+      const rx = ox - u.x, rz = oz - u.z, ah = rx * fx + rz * fz, lat = rx * Math.sin(u.h) + rz * Math.cos(u.h);
+      if (ah > -6 && ah < 24 && Math.abs(lat + u.lat) < 1.9 && osp < 3) laneBlocked = true;
+      if (ah > 0 && ah < 16 && Math.abs(lat) < 1.9) vT = Math.min(vT, ah < 7 ? 0 : osp + (ah - 7) * 0.9);
+      if (a && u.code3 && ah > 0 && ah < 75 && Math.abs(lat) < 9 && !(incident && Math.hypot(a.x - incident.x, a.z - incident.z) < 80)) a.yieldT = 2.5;
     }
   }
-  // traffic yields to the player's lights/siren
-  if (sirenOn) { const fx = Math.cos(pv.h), fz = -Math.sin(pv.h), reach = emerg === 2 ? 90 : 55; for (const a of traffic.cars) { const rx = a.x - pv.x, rz = a.z - pv.z, ah = rx * fx + rz * fz; if (ah > -12 && ah < reach && Math.abs(rx * fz - rz * fx) < 9) a.yieldT = 2.5; } }
+  if (laneBlocked) u.blockT = 3; else u.blockT = Math.max(0, u.blockT - dt);
+  const want = u.blockT > 0 && left > 14 ? -3.5 : 0;            // swing into the opposite lane around a stopped queue
+  u.lat += Math.max(-dt * 1.8, Math.min(dt * 1.8, want - u.lat));
+  if (want < 0) vT = Math.max(vT, Math.abs(u.lat) > 2.8 ? Math.min(u.vmax * 0.55, 10) : 2.5);
+  u.speed += Math.max(-9 * dt, Math.min(3.6 * dt, vT - u.speed));
+  if (u.speed < 0.3 && left > 14) { u.stuck = (u.stuck || 0) + dt; if (u.stuck > 6) { u.s += 8; u.stuck = 0; } } else u.stuck = 0;
+  u.s = Math.min(pa.len, u.s + u.speed * dt);
+  const p = pathAt(pa, u.s), q = pathAt(pa, u.s + 5);
+  const ht = left < 9 && u.state === 'drive' ? u.park.h : (Math.hypot(q.x - p.x, q.z - p.z) > 0.2 ? Math.atan2(-(q.z - p.z), q.x - p.x) : u.h);
+  const dh = wrapA(ht - u.h); u.h += dh * Math.min(1, dt * 4.5);
+  u.x = p.x + Math.sin(u.h) * u.lat; u.z = p.z + Math.cos(u.h) * u.lat;
+  u.brake = vT < u.speed - 0.5; u.steer = Math.max(-0.4, Math.min(0.4, dh * 1.5));
+  return left < 0.6 && u.speed < 0.4;
+}
+function updateUnits(dt) {
+  let sirenNear = null;
+  for (const u of responders) {
+    if (u.state === 'wait') {
+      u.delay -= dt; u.eta -= dt; if (u.delay > 0) continue;
+      if (!MODELS[u.id]) { u.delay = 0.5; continue; }
+      u.ai = makeAICar(u.id); u.state = 'drive'; const p1 = pathAt(u.path, 5); u.h = Math.atan2(-(p1.z - u.z), p1.x - u.x);
+    }
+    u.eta = Math.max(0, u.eta - dt);
+    if (u.state === 'drive' || u.state === 'leave') {
+      if (u.target === 'player' && u.state === 'drive' && (u.repath = (u.repath || 0) - dt) <= 0) {
+        u.repath = 3; const np = parkFor(u); if (Math.hypot(np.x - u.park.x, np.z - u.park.z) > 12) { u.park = np; u.path = prepPath(city.route({ x: u.x, z: u.z }, np)); u.s = 0; }
+      }
+      const arrived = driveUnit(u, dt);
+      if (u.code3 && u.state === 'drive' && Math.hypot(u.x - pv.x, u.z - pv.z) < 170) sirenNear = u.svc === 'medic' ? 'medic' : 'police';
+      if (u.state === 'drive' && arrived) unitArrive(u);
+      if (u.state === 'leave' && (u.s > Math.min(u.path.len - 1, 190) || (u.s > 40 && Math.hypot(u.x - pv.x, u.z - pv.z) > 260))) unitGone(u);
+    } else if (u.state === 'scene') unitWork(u, dt);
+    if (u.target === 'player' && u.state === 'scene' && Math.hypot(pv.x - u.x, pv.z - u.z) > 45) { u.state = 'drive'; u.repath = 0; if (rnd() < 0.5) later(1, u.cs, `${num(u.cs)}, I'm right behind you, ${num(ME())}.`); }
+    if (u.ai) {
+      u.ai.root.position.set(u.x, city.groundY(u.x, u.z) > 0 ? 0.15 : 0, u.z); u.ai.root.rotation.y = u.h;
+      u.spin += u.speed * dt / u.ai.r; u.ai.wheelSpin(u.spin, u.steer || 0); u.ai.setBrake(u.brake || u.state === 'scene');
+      u.ai.flash && u.ai.flash(blinkClock); u.ai.setBlink(u.svc === 'tow' && u.state === 'scene' ? 2 : 0);
+      if (u.towing) { const a = u.towing, fx = Math.cos(u.h), fz = -Math.sin(u.h); a.v.root.position.set(u.x - fx * 6.8, 0.25, u.z - fz * 6.8); a.v.root.rotation.set(0, u.h, 0.06); a.v.root.visible = true; }
+    }
+  }
+  for (let i = responders.length - 1; i >= 0; i--) if (responders[i].done) responders.splice(i, 1);
+  const want = emerg === 2 ? sirenKind() : sirenNear;
+  if (want !== PR.siren) { PR.siren = want; audio.siren(want); }
+}
+function unitArrive(u) {
+  u.state = 'scene'; u.t = 0; u.speed = 0;
+  const I = u.target !== 'player' ? u.target : null;
+  rsay(u.cs, pick([`${num(u.cs)} on scene.`, `${num(u.cs)}, 10-23.`, `${num(u.cs)}, arriving on scene now.`]), { always: !!(I && I.player) || u.target === 'player' });
+  if (!I) { u.t = u.role === 'backup' || u.role === 'police' ? -120 : -40; return; }
+  if (u.role === 'backup') { I.backup = true; later(2.5, u.cs, `${num(u.cs)}, I've got the back of the queue blocked. Second lane is covered.`, { always: I.player }); }
+  if (u.role === 'officer') I.officer = u;
+}
+function unitWork(u, dt) {
+  u.t += dt; const I = u.target !== 'player' ? u.target : null;
+  if (!I) { if (u.t > 0) { later(0.5, u.cs, `${num(u.cs)}, clearing, back in service.`); unitLeave(u); } return; }
+  if (I !== incident) { unitLeave(u); return; }
+  if (u.role === 'tow' && !I.towed && u.t > 11) {
+    I.towed = true; u.towing = I.ai; I.ai.towedBy = u; if (I.ai2) { I.ai2.stalled = false; }
+    rsay(u.cs, `${num(u.cs)}, vehicle is hooked. Clearing the scene.`, { always: I.player }); unitLeave(u);
+  }
+  if (u.role === 'medic' && !I.medicDone && u.t > 13) { I.medicDone = true; rsay(u.cs, `${num(u.cs)}, patient treated, transporting to Meridian General. Stable.`, { always: I.player }); unitLeave(u); }
+  if (u.role === 'dot' && !I.dotDone && u.t > 11) { I.dotDone = true; I.debris.forEach(o => scene.remove(o)); I.debris = []; rsay(u.cs, `${num(u.cs)}, roadway is clear of debris.`, { always: I.player }); }
+  if (u.role === 'fire' && u.t > 12) unitLeave(u);
+}
+function unitGone(u) {
+  if (u.ai) scene.remove(u.ai.root); u.done = true;
+  if (u.towing) { const a = u.towing; a.towedBy = null; a.stalled = false; a.v.root.rotation.set(0, a.h, 0); traffic.place && traffic.place(a); u.towing = null; }
+}
+
+// ---------------- incidents: multi-step scenes
+const KINDS = [
+  { k: 'breakdown', name: 'Broken-down car', w: 3, steps: ['secure', 'flares', 'talk', 'tow', 'direct', 'reopen'],
+    say: ['The engine just died on me, officer. It won\'t even crank.', 'Smoke came out of the hood, so I pulled over as fast as I could.', 'I think the timing belt went. There was a loud bang.'] },
+  { k: 'collision', name: 'Rear-end collision', w: 3, two: true, steps: ['secure', 'flares', 'talk', 'medic', 'report', 'tow', 'direct', 'reopen'],
+    say: ['He just slammed into the back of me at the light!', 'I looked down for one second… I\'m so sorry.'], hurt: ['My neck really hurts. I can\'t turn my head.', 'The other driver is holding his arm, he looks hurt.'] },
+  { k: 'debris', name: 'Debris blocking the lane', w: 2, steps: ['secure', 'flares', 'talk', 'dot', 'direct', 'reopen'],
+    say: ['A mattress and some boxes fell off a pickup right in front of me!', 'There\'s wood and metal all over the lane, I nearly hit it.'] },
+  { k: 'truck', name: 'Stalled delivery truck', w: 1.5, steps: ['secure', 'backup', 'flares', 'talk', 'tow', 'direct', 'reopen'],
+    say: ['The gearbox is gone. I\'ve got a full load of furniture back there.', 'Air brakes locked up and she won\'t move.'] },
+];
+const STEP = {
+  secure: { txt: 'Park behind the scene with emergency lights on', ai: 3 },
+  backup: { txt: 'Radio for backup to block the second lane', radio: 'backup', ai: 2 },
+  flares: { txt: 'Place flares and cones', act: 'PLACE FLARES', ai: 4 },
+  talk: { txt: 'Pull up to the car and talk to the driver', act: 'TALK TO DRIVER', r: 14, ai: 5 },
+  medic: { txt: 'Radio for an ambulance for the injured', radio: 'medic', ai: 2 },
+  report: { txt: 'Write the accident report', act: 'WRITE REPORT', hold: 5, ai: 6 },
+  tow: { txt: 'Radio for a tow truck', radio: 'tow', ai: 2 },
+  dot: { txt: 'Radio highway service to clear the debris', radio: 'dot', ai: 2 },
+  direct: { txt: 'Direct traffic past the scene (stay stopped, lights on)', ai: 9 },
+  reopen: { txt: 'Collect the cones and reopen the road', act: 'REOPEN ROAD', ai: 3 },
+};
+const flareMat = new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }), flareGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6);
+function addCones(I) {
+  const src = MODELS.props && MODELS.props.scene.getObjectByName('PROP_Cone');
+  const fx = Math.cos(I.h), fz = -Math.sin(I.h), rx = Math.sin(I.h), rz = Math.cos(I.h);
+  for (const [d, o] of [[6, 0.2], [10, 0.7], [14, 1.2], [18, 1.7], [24, 2.2]]) {
+    const x = I.x - fx * d - rx * o, z = I.z - fz * d - rz * o;
+    if (src) { const c = src.clone(); c.position.set(x, 0, z); scene.add(c); I.objs.push(c); }
+  }
+  for (const d of [30, 40, 50]) { const f = new THREE.Mesh(flareGeo, flareMat); f.position.set(I.x - fx * d - rx * 0.8, 0.06, I.z - fz * d - rz * 0.8); f.rotation.z = Math.PI / 2; scene.add(f); I.objs.push(f); }
+}
+function addDebris(I) {
+  const fx = Math.cos(I.h), fz = -Math.sin(I.h), rx = Math.sin(I.h), rz = Math.cos(I.h);
+  const mats = [new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 })];
+  for (let k = 0; k < 7; k++) {
+    const m = new THREE.Mesh(k === 1 ? new THREE.BoxGeometry(1.9, 0.22, 1.4) : k === 6 ? new THREE.TorusGeometry(0.33, 0.12, 8, 16) : new THREE.BoxGeometry(0.3 + rnd() * 0.6, 0.25 + rnd() * 0.4, 0.3 + rnd() * 0.5), mats[k === 1 ? 1 : k === 6 ? 2 : 0]);
+    const d = 5 + rnd() * 8, o = (rnd() - 0.5) * 3; m.position.set(I.x + fx * d + rx * o, 0.15, I.z + fz * d + rz * o); m.rotation.set(k === 6 ? Math.PI / 2 : 0, rnd() * 3, 0); scene.add(m); I.debris.push(m);
+  }
+}
+function spawnIncident(force) {
+  const list = traffic.cars.filter(a => a.phase === 'road' && !a.stalled && !a.towedBy && Math.hypot(a.x - pv.x, a.z - pv.z) > 90 && Math.hypot(a.x - pv.x, a.z - pv.z) < (duty === 'police' ? 700 : 450));
+  if (!list.length) return;
+  let tot = 0; KINDS.forEach(k => tot += k.w); let r = rnd() * tot, K = KINDS[0]; for (const k of KINDS) { r -= k.w; if (r <= 0) { K = k; break; } }
+  if (force) K = KINDS.find(k => k.k === force) || K;
+  const ai = list[Math.floor(rnd() * list.length)]; ai.stalled = true;
+  const I = { ai, x: ai.x, z: ai.z, h: ai.h, K, kind: K.name, steps: K.steps.slice(), step: 0, stepT: 0, hold: 0, prog: 0, req: {}, units: [], objs: [], debris: [], t: 0, pen: 0, street: pick(STREETS), injured: K.k === 'collision' && rnd() < 0.65, player: duty === 'police', autoT: 60 + rnd() * 50 };
+  if (K.two) {   // the car behind ran into it
+    const b = traffic.cars.filter(a => a !== ai && !a.stalled && a.phase === 'road' && (a.e ? a.e === ai.e && a.dir === ai.dir : a.i === ai.i && a.j === ai.j && a.d === ai.d) && a.s < ai.s && a.s > ai.s - 80).sort((p, q) => q.s - p.s)[0];
+    if (b) { b.stalled = true; b.s = Math.max(0, ai.s - 6.2); I.ai2 = b; }
+  }
+  if (K.k === 'debris') addDebris(I);
+  incident = I;
+  if (duty === 'police') {
+    gpsTarget = new THREE.Vector3(ai.x, 0, ai.z);
+    rsay('Dispatch', `${num(ME())}, respond to a ${K.name.toLowerCase()} on ${I.street}, traffic is backing up.`, { always: 1 });
+    later(2.5, ME(), `${ME()} copies, en route.`, { me: 1, always: 1 });
+    toast('🚨 Dispatch: ' + K.name + ' on ' + I.street + '. Follow the GPS.', 3); audio.chime();
+  } else toast('⚠ Traffic alert: ' + K.name.toLowerCase() + ' on ' + I.street + '. Call it in on your phone (P).', 2.6);
+}
+function curStep() { const I = incident; return I && I.steps[I.step]; }
+function nextStep() {
+  const I = incident; I.step++; I.stepT = 0; I.prog = 0; I.hold = 0;
+  while (I.steps[I.step] === 'medic' && !I.injured) I.step++;
+  if (I.step >= I.steps.length) resolveIncident(I.player && duty === 'police');
+  else if (I.player) audio.click();
+}
+function radioStepDone(I, k) { return k === 'tow' ? I.towed : k === 'medic' ? I.medicDone : k === 'dot' ? I.dotDone : k === 'backup' ? I.backup : false; }
+function updateIncident(dt) {
+  if (!city.track && !incident) { incT -= dt; if (incT <= 0) spawnIncident(); }
+  const I = incident; if (!I) return;
+  I.t += dt; const k = curStep(), st = STEP[k], d = Math.hypot(I.x - pv.x, I.z - pv.z);
+  const actor = duty === 'police' ? 'player' : I.officer && I.officer.state === 'scene' ? 'ai' : null;
+  if (duty === 'police') I.player = true;
+  if (!actor && duty !== 'police') {   // nobody handling it yet: dispatch sends an AI officer
+    I.autoT -= dt;
+    if (I.autoT <= 0 && !I.units.some(u => u.role === 'officer')) { dispatchUnit('police', 'officer', I, 1); toast('🚓 Police dispatched to the ' + I.kind.toLowerCase(), 1.6); }
+    if (I.t > 480) resolveIncident(false);
+    return;
+  }
+  I.stepT += dt;
+  if (actor === 'ai') {   // smart AI officer works the checklist on its own
+    if (st.radio) {
+      if (!I.req[k]) { I.req[k] = true; rsay(I.officer.cs, `Dispatch, ${I.officer.cs}, requesting ${({ tow: 'a tow truck', medic: 'an ambulance', dot: 'highway service', backup: 'backup' })[k]} at the ${I.kind.toLowerCase()}.`); dispatchUnit(k === 'backup' ? 'police' : k, k, I, 2); }
+      if (radioStepDone(I, k)) nextStep();
+    } else if (I.stepT > st.ai) {
+      if (k === 'flares') addCones(I);
+      if (k === 'talk' && I.injured) later(1, I.officer.cs, `${num(I.officer.cs)}, I have one injured, neck pain.`);
+      nextStep();
+    }
+    return;
+  }
+  // the player works the scene
+  const stopped = pv.speed < 2, lit = emerg > 0;
+  if (d < 60 && !lit && pv.speed < 6 && (I.warn = (I.warn || 0) - dt) <= 0) { I.warn = 4; I.pen += 1; toast('Lights on (L) to protect the scene', 1.4); }
+  if (k === 'secure') { if (d < 40 && stopped && lit) { I.prog += dt / 2; if (I.prog >= 1) { rsay(ME(), `${ME()}, 10-23 at the ${I.kind.toLowerCase()}. Securing the scene.`, { me: 1, always: 1 }); nextStep(); } } }
+  else if (st.radio) { if (radioStepDone(I, k)) nextStep(); else if (!I.req[k] && I.stepT > 25 && (I.nag = (I.nag || 0) - dt) <= 0) { I.nag = 20; toast('Use the police radio (📻 / B) to ' + st.txt.toLowerCase(), 2); } }
+  else if (k === 'direct') {
+    if (d < 40 && stopped && lit) { I.prog += dt / (I.backup ? 6 : 11); toast(`Directing traffic… ${Math.round(Math.min(1, I.prog) * 100)}%`, 0.3); if (I.prog >= 1) nextStep(); }
+    else I.prog = Math.max(0, I.prog - dt * 0.05);
+  } else if (st.hold && I.hold > 0) {
+    if (d < 25 && stopped) { I.prog += dt / st.hold; toast(`${st.txt}… ${Math.round(Math.min(1, I.prog) * 100)}%`, 0.3); if (I.prog >= 1) nextStep(); } else { I.hold = 0; I.prog = 0; }
+  }
+}
+function incidentActLabel() {
+  const I = incident; if (!I || duty !== 'police') return null;
+  const k = curStep(), st = STEP[k]; if (!st || !st.act || pv.speed > 2 || I.hold) return null;
+  return Math.hypot(I.x - pv.x, I.z - pv.z) < (st.r || 30) ? st.act : null;
+}
+function incidentAct() {
+  const I = incident, k = curStep(), st = STEP[k];
+  if (k === 'flares') { addCones(I); toast('Flares lit and cones set out', 1.2); nextStep(); }
+  else if (k === 'talk') {
+    const line = I.injured && I.K.hurt ? pick(I.K.hurt) : pick(I.K.say); I.quote = line;
+    toast('💬 “' + line + '”', 3.2);
+    if (I.injured) later(2, ME(), `${ME()}, one injured at the scene. Stand by.`, { me: 1, always: 1 });
+    nextStep();
+  } else if (st.hold) { I.hold = 1; I.prog = 0; }
+  else if (k === 'reopen') nextStep();
+}
+function resolveIncident(byPlayer) {
+  const I = incident; if (!I) return;
+  if (!I.towed) { I.ai.stalled = false; } if (I.ai2) I.ai2.stalled = false;
+  I.objs.forEach(o => scene.remove(o)); I.debris.forEach(o => scene.remove(o));
+  I.units.forEach(u => { if (u.state === 'scene' || u.state === 'drive' || u.state === 'wait') { if (u.state === 'wait') u.done = true; else unitLeave(u); } });
+  if (byPlayer) {
+    const tBonus = Math.max(0, 240 - I.t) * 1.2, jam = jamCount();
+    const pay = Math.max(120, Math.round(200 + I.steps.length * 60 + jam * 25 + tBonus - I.pen * 40));
+    if (!S.sandbox) save.money += pay; save.rep = Math.min(5, save.rep + 0.06); persist(); audio.chime();
+    rsay(ME(), `${ME()}, scene is clear, road is open. Back in service.`, { me: 1, always: 1 }); later(2.5, 'Dispatch', `Copy ${num(ME())}, good work.`, { always: 1 });
+    toast(`✔ Scene cleared in ${Math.floor(I.t / 60)}:${String(Math.floor(I.t % 60)).padStart(2, '0')} · Paid ${fmt(pay)}`, 3); PR.kudos = 1;
+  } else toast('✔ Road cleared. Traffic is moving again.', 2);
+  incident = null; incT = duty === 'police' ? 30 + rnd() * 30 : 90 + rnd() * 80; if (duty === 'police') gpsTarget = null;
+}
+function callService(k) {   // phone calls (any mode)
+  const svc = CALL[k][0];
+  const near = incident && Math.hypot(incident.x - pv.x, incident.z - pv.z) < 500 ? incident : null;
+  let role = k === 'traffic' || k === 'police' ? (near && duty !== 'police' && !near.units.some(u => u.role === 'officer') ? 'officer' : 'backup') : k;
+  const target = (role === 'officer') || (near && ['tow', 'dot'].includes(k)) || (near && k === 'medic' && near.injured) ? near : 'player';
+  const u = dispatchUnit(svc, role, target, 2); if (!u) return;
+  if (target !== 'player') target.req[k === 'traffic' || k === 'police' ? 'officer' : k] = true;
+  toast(`📞 ${u.label} dispatched (${u.cs}), ETA ${Math.round(u.eta)} s`, 2);
+}
+
+// ---------------- paramedic job
+const PATIENTS = [['Fall at home, possible broken hip', 0], ['Chest pain, trouble breathing', 1], ['Cyclist knocked down, head injury', 1], ['Severe allergic reaction', 1], ['Sprained ankle in the park', 0], ['Diabetic emergency', 1], ['Kitchen burn', 0]];
+let med = null, medT = 6, hospital = null, patientMesh = null;
+function setupHospital() {
+  const B = city.bounds, cx = (B.minX + B.maxX) / 2, cz = (B.minZ + B.maxZ) / 2, R = (() => { let s = 4242; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); })();
+  let best = null, bd = 1e9; for (let k = 0; k < 40; k++) { const s = city.curbSpot(R), d = Math.hypot(s.road.x - cx, s.road.z - cz); if (d < bd) { bd = d; best = s; } }
+  if (!best) return;
+  hospital = best; city.zones.hospital = { x: best.walk.x, z: best.walk.z, r: 1, kit: 'HOSP', color: '#d0453a' };
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 320; const x = cv.getContext('2d');
+  x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 256, 320); x.fillStyle = '#d0302a'; x.fillRect(98, 30, 60, 170); x.fillRect(43, 85, 170, 60);
+  x.fillStyle = '#1d3f8a'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.fillText('HOSPITAL', 128, 262); x.font = 'bold 26px sans-serif'; x.fillText('EMERGENCY', 128, 300);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.2, 8), new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.6, roughness: 0.4 })); pole.position.y = 2.1; g.add(pole);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.0, 0.12), [0, 0, 0, 0, 0, 0].map((_, i) => i === 4 || i === 5 ? new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 }) : new THREE.MeshStandardMaterial({ color: 0xdddddd })));
+  sign.position.y = 4.6; g.add(sign);
+  const bay = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshStandardMaterial({ color: 0xd0453a, transparent: true, opacity: 0.35 })); bay.rotation.x = -Math.PI / 2; bay.position.set(0, 0.03, 0); 
+  g.position.copy(best.walk); g.rotation.y = best.face; scene.add(g);
+  bay.position.set(best.road.x, 0.03, best.road.z); bay.rotation.z = best.face; scene.add(bay);
+}
+function newPatient() {
+  let s, tries = 0;
+  do { s = city.curbSpot(rnd); tries++; } while (tries < 50 && (Math.hypot(s.road.x - pv.x, s.road.z - pv.z) < 140 || Math.hypot(s.road.x - pv.x, s.road.z - pv.z) > 650));
+  const [kind, crit] = pick(PATIENTS), dist = Math.hypot(s.road.x - pv.x, s.road.z - pv.z) + Math.hypot(s.road.x - hospital.road.x, s.road.z - hospital.road.z);
+  med = { s, kind, crit, stage: 'to', t: 0, cond: 100, drain: crit ? 100 / (dist / 9 + 70) : 0, comfort: 100, hits: pv.damage, hold: 0, prog: 0, dist };
+  if (!patientMesh) { patientMesh = MODELS.kit.scene.getObjectByName('PROP_Person').clone(); scene.add(patientMesh); }
+  patientMesh.position.set(s.walk.x, 0.3, s.walk.z); patientMesh.rotation.set(0, s.face, Math.PI / 2); patientMesh.visible = true;
+  setMarker(s.road, 0xff3b30); gpsTarget = new THREE.Vector3(s.road.x, 0, s.road.z);
+  rsay('Dispatch', `Medic 12, ${crit ? 'priority one' : 'priority three'}: ${kind.toLowerCase()} on ${pick(STREETS)}.`, { always: 1 });
+  later(2.5, 'Medic 12', `Medic 12 copies, responding${crit ? ' code 3' : ''}.`, { me: 1, always: 1 });
+  toast('🚑 ' + kind + (crit ? ' · CRITICAL' : ''), 2.6); audio.chime();
+}
+function updateMedic(dt) {
+  if (duty !== 'medic') return;
+  if (!hospital) { setupHospital(); if (!hospital) return; }
+  if (!med) { medT -= dt; if (medT <= 0) newPatient(); return; }
+  const m = med; m.t += dt;
+  const tgt = m.stage === 'to' ? m.s.road : hospital.road, d = Math.hypot(tgt.x - pv.x, tgt.z - pv.z);
+  m.cond = Math.max(0, m.cond - m.drain * dt * (m.stage === 'hosp' ? 0.45 : 1));
+  if (m.stage === 'hosp') {
+    if (Math.abs(pv.ax) > 6.5 || Math.abs(pv.ay) > 7.5) m.comfort = Math.max(0, m.comfort - dt * 25);
+    if (pv.damage > m.hits + 0.02) { m.comfort = Math.max(0, m.comfort - 15); m.hits = pv.damage; toast('Careful! Your patient felt that.', 1.2); }
+  }
+  if (m.hold) {
+    if (d < 22 && pv.speed < 1.5) { m.prog += dt / (m.stage === 'to' ? 7 : 3); toast(`${m.stage === 'to' ? 'Treating and loading the patient' : 'Handing over to the ER team'}… ${Math.round(Math.min(1, m.prog) * 100)}%`, 0.3); }
+    else { m.hold = 0; m.prog = 0; }
+    if (m.prog >= 1) {
+      m.hold = 0; m.prog = 0;
+      if (m.stage === 'to') {
+        m.stage = 'hosp'; m.cond = Math.min(100, m.cond + 25); patientMesh.visible = false; setMarker(hospital.road, 0xff3b30); gpsTarget = new THREE.Vector3(hospital.road.x, 0, hospital.road.z);
+        rsay('Medic 12', `Medic 12, patient on board, transporting ${m.crit ? 'code 3 ' : ''}to Meridian General.`, { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Medic 12, General has been notified.', { always: 1 });
+      } else finishMedic();
+    }
+  }
+}
+function finishMedic() {
+  const m = med; med = null; marker.visible = false; gpsTarget = null;
+  const pay = Math.round((160 + m.dist * 0.45 + (m.crit ? 180 * m.cond / 100 : 60)) * (0.5 + m.comfort / 200));
+  if (!S.sandbox) save.money += pay; save.rep = Math.max(1, Math.min(5, save.rep + (m.comfort > 70 && m.cond > 30 ? 0.05 : -0.05))); persist(); audio.chime();
+  rsay('Medic 12', 'Medic 12, patient handed over, back in service.', { me: 1, always: 1 });
+  toast(`🏥 Patient delivered · condition ${Math.round(m.cond)}% · comfort ${Math.round(m.comfort)}% · Paid ${fmt(pay)}`, 3.4);
+  medT = 12 + rnd() * 14;
+}
+function medicActLabel() {
+  if (duty !== 'medic' || !med || med.hold || pv.speed > 1.5) return null;
+  const tgt = med.stage === 'to' ? med.s.road : hospital.road;
+  if (Math.hypot(tgt.x - pv.x, tgt.z - pv.z) > 22) return null;
+  if (med.stage === 'to' && emerg === 0) return null;
+  return med.stage === 'to' ? 'TREAT PATIENT' : 'HAND OVER';
+}
+
+// ---------------- task card (left), shared by police and paramedic work
+let taskT = 0;
+function renderTask(dt) {
+  if ((taskT -= dt) > 0) return; taskT = 0.25;
+  const el = $('taskHUD'); let h = '';
+  if (duty === 'police' && incident) {
+    const I = incident;
+    const shown = I.steps.map((k, i) => [k, i]).filter(([k, i]) => !(k === 'medic' && !I.injured) && i >= I.step - 1 && i <= I.step + 2);
+    h = `<b>🚨 ${I.kind}</b><small>${I.street} · ${Math.round(Math.hypot(I.x - pv.x, I.z - pv.z))} m · ${jamCount()} cars queued · step ${I.step + 1}/${I.steps.length}</small><ol start="${shown.length ? shown[0][1] + 1 : 1}">` + shown.map(([k, i]) => {
+      const st = STEP[k], cur = i === I.step, done = i < I.step;
+      let extra = '';
+      if (cur && st.radio) { const u = I.units.find(u => u.role === k && !u.done); extra = u ? (u.state === 'scene' ? ' · on scene' : ' · ETA ' + Math.ceil(u.eta) + ' s') : ' · use 📻'; }
+      if (cur && (k === 'direct' || k === 'secure' || st.hold) && I.prog > 0) extra = ' · ' + Math.round(I.prog * 100) + '%';
+      return `<li class="${done ? 'done' : cur ? 'cur' : ''}">${st.txt}${extra}</li>`;
+    }).join('') + `</ol>` + (I.quote ? `<q>${I.quote}</q>` : '');
+  } else if (duty === 'police') h = `<b>👮 On patrol</b><small>Waiting for dispatch… use 📻 (B) to talk</small>`;
+  else if (duty === 'medic') {
+    if (!med) h = `<b>🚑 Paramedic on duty</b><small>Waiting for a call…</small>`;
+    else {
+      const m = med, bar = (v, c) => `<i class="bar"><i style="width:${v}%;background:${c}"></i></i>`;
+      h = `<b>🚑 ${m.kind}</b><small>${m.stage === 'to' ? 'Drive to the patient, lights on, then TREAT' : 'Rush to Meridian General, then HAND OVER'} · ${Math.round(Math.hypot((m.stage === 'to' ? m.s.road : hospital.road).x - pv.x, (m.stage === 'to' ? m.s.road : hospital.road).z - pv.z))} m</small>`
+        + (m.crit ? `<div class="lb">Condition ${Math.round(m.cond)}%</div>${bar(m.cond, m.cond > 50 ? '#3ddc84' : m.cond > 25 ? '#ffb21a' : '#ff3b30')}` : '')
+        + (m.stage === 'hosp' ? `<div class="lb">Comfort ${Math.round(m.comfort)}%</div>${bar(m.comfort, '#4ea8ff')}` : '');
+    }
+  } else if (incident && incident.officer && Math.hypot(incident.x - pv.x, incident.z - pv.z) < 200) h = `<b>🚓 ${incident.officer.cs} working the scene</b><small>${STEP[curStep()].txt}</small>`;
+  el.innerHTML = h; el.style.display = h ? '' : 'none';
+  if (PR.hud.innerHTML && performance.now() - (PR.log[PR.log.length - 1] || { t: 0 }).t > 9000) renderRadio();
+}
+function updateIncidents(dt) {
+  updateIncident(dt); updateUnits(dt); updateMedic(dt); chatter(dt); renderTask(dt);
+  if (sirenOn) { const fx = Math.cos(pv.h), fz = -Math.sin(pv.h), reach = emerg === 2 ? 90 : 55; for (const a of traffic.cars) { if (incident && Math.hypot(a.x - incident.x, a.z - incident.z) < 80) continue; const rx = a.x - pv.x, rz = a.z - pv.z, ah = rx * fx + rz * fz; if (ah > -12 && ah < reach && Math.abs(rx * fz - rz * fx) < 9) a.yieldT = 2.5; } }
   if (phone.classList.contains('open') && (phoneT = (phoneT || 0) - dt) <= 0) { phoneT = 1; renderPhone(); }
 }
 let phoneT = 0;
 async function setDuty(m) {
-  if (m === 'police') {
-    if (city.track) { toast('No police work on the race track', 1.2); return; }
-    taxiOn = false; job = null; offer = null; marker.visible = false;
-    if (save.current !== 'sentinel') { dutyPrev = save.current; toast('Collecting your patrol car…', 1); await ensureModel('sentinel'); spawnPlayer('sentinel'); }
-    duty = 'police'; incT = Math.min(incT, 6); toast('👮 On duty: traffic police. Wait for dispatch.', 2.4);
-  } else {
-    if (duty) { duty = null; setEmerg(0); if (dutyPrev && dutyPrev !== 'sentinel') { await ensureModel(dutyPrev); spawnPlayer(dutyPrev); } dutyPrev = null; }
-    if (m === 'taxi') { if (city.track) { toast('No taxi work on the race track', 1.2); return; } taxiOn = true; toast('Taxi shift started', 1); }
-    else { taxiOn = false; job = null; offer = null; marker.visible = false; toast('Free roam', 1); }
+  const want = m === 'police' ? 'sentinel' : m === 'medic' ? 'medic' : null;
+  if (want && city.track) { toast('No emergency work on the race track', 1.2); return; }
+  if (duty && duty !== m) {   // going off the previous shift
+    if (duty === 'medic' && med) { med = null; patientMesh && (patientMesh.visible = false); marker.visible = false; gpsTarget = null; }
+    duty = null; setEmerg(0);
+    if (!want && dutyPrev) { await ensureModel(dutyPrev); spawnPlayer(dutyPrev); dutyPrev = null; }
   }
+  if (want) {
+    taxiOn = false; job = null; offer = null; marker.visible = false;
+    if (save.current !== want) { if (!dutyPrev) dutyPrev = save.current; toast('Collecting your ' + (m === 'police' ? 'patrol car' : 'ambulance') + '…', 1); await ensureModel(want); spawnPlayer(want); }
+    duty = m;
+    if (m === 'police') { incT = Math.min(incT, 6); toast('👮 On duty: traffic police. Radio is 📻 (B).', 2.6); rsay('Meridian 12', 'Meridian 12, 10-8, starting shift.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Meridian 12, good morning.', { always: 1 }); }
+    else { medT = 6; toast('🚑 On duty: paramedic. Treat patients and get them to Meridian General.', 2.8); rsay('Medic 12', 'Medic 12, in service.', { me: 1, always: 1 }); }
+  } else if (m === 'taxi') { if (city.track) { toast('No taxi work on the race track', 1.2); return; } taxiOn = true; toast('Taxi shift started', 1); }
+  else { taxiOn = false; job = null; offer = null; marker.visible = false; toast('Free roam', 1); }
 }
 // ------------------------------------------------------------------ lap timer (tracks)
 const lap = { t0: 0, n: 0, last: 0, prevA: null, started: false };
@@ -1363,6 +1773,7 @@ function updateBeacons() {
     traffic = new RoadTraffic(city, makeAICar, city.track ? ['lyra', 'vanta', 'solenne', 'wren'].filter(id => MODELS[id]).concat(BOOT_TRAFFIC).slice(0, 4) : BOOT_TRAFFIC, city.track ? 6 : [10, 18, 26][S.quality] * (mapId === 'coast' ? 1.5 : 1) | 0, rnd);
     walkers = new RoadWalkers(city, MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
   }
+  if (!city.track) setupHospital();
   buildMinimap(); placeBumpProps();
   scene.add(splash);
   scene.traverse(o => { if (o.isMesh && /M_Lamp_Emissive/.test(o.material.name) && !lampMats.includes(o.material)) lampMats.push(o.material); });
@@ -1381,4 +1792,4 @@ function updateBeacons() {
   requestAnimationFrame(frame);
   for (const id of CAR_ORDER) await ensureModel(id).catch(() => {});   // rest of the line-up in the background
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident, get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { traffic.update(d, pv, [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; } };

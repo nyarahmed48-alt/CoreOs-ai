@@ -23,7 +23,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #rep{font:600 15px/1 Barlow;color:#ffd56a}
 #mode{font:700 14px/1 Barlow;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.1)}
 #mode.taxi{background:var(--amber);color:#1a1204}
-#job{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:10px 18px;min-width:300px;max-width:min(560px,60vw);text-align:center;display:none}
+#job{position:absolute;left:50%;top:62px;transform:translateX(-50%);padding:10px 18px;min-width:300px;max-width:min(560px,60vw);text-align:center;display:none}
 #job b{color:var(--amber);font:800 22px/1.1 "Barlow Condensed";display:block}
 #job .meta{display:flex;justify-content:center;gap:18px;font:700 20px/1.2 "Barlow Condensed";margin-top:4px}
 #job .say{font-size:14px;opacity:.85;margin-top:4px}
@@ -42,6 +42,26 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #blinkHUD{position:absolute;left:50%;top:58px;transform:translateX(-50%);font-size:40px;color:#3ddc84;letter-spacing:180px;text-shadow:0 0 12px #3ddc84;pointer-events:none}
 #toast{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:800 34px/1.1 "Barlow Condensed";text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.6);opacity:0;transition:opacity .3s}
 #prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:8px 16px;font-weight:600;display:none}
+
+#taskHUD{position:absolute;left:14px;top:72px;width:236px;padding:8px 11px;font:500 12.5px/1.28 Barlow,system-ui,sans-serif;pointer-events:none}
+#taskHUD b{display:block;font:700 16px "Barlow Condensed";letter-spacing:.2px}
+#taskHUD small{display:block;opacity:.7;margin:2px 0 4px}
+#taskHUD ol{margin:4px 0 0;padding-left:18px}#taskHUD li{margin:2px 0;opacity:.55}
+#taskHUD li.done{opacity:.4;text-decoration:line-through}#taskHUD li.cur{opacity:1;color:var(--amber);font-weight:700}
+#taskHUD q{display:block;margin-top:6px;font-style:italic;opacity:.85}
+#taskHUD .lb{font-size:12px;opacity:.75;margin-top:6px}#taskHUD .bar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}#taskHUD .bar i{display:block;height:100%}
+#radioHUD{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-width:min(520px,56vw);padding:6px 12px;border-radius:10px;background:rgba(10,14,20,.62);font:500 13px/1.35 Barlow,system-ui,sans-serif;pointer-events:none;border-left:3px solid #4ea8ff}
+#radioHUD b{color:#4ea8ff}#radioHUD .me b{color:var(--amber)}
+#pradio{position:fixed;left:-380px;top:50%;transform:translateY(-50%);width:330px;max-height:92vh;border-radius:18px;background:#0d1117;border:2px solid #2a3240;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:20;transition:left .25s ease;display:flex;flex-direction:column;overflow:hidden;color:#e8edf3;font:500 14px Barlow,system-ui,sans-serif;pointer-events:auto}
+#pradio.open{left:14px}
+#pradio .pr-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#151c26;font:700 16px "Barlow Condensed";letter-spacing:.3px}
+#pradio .pr-head button{background:none;border:none;color:#aab;font-size:18px}
+#pradio .pr-log{padding:8px 14px;height:150px;overflow:auto;font-size:13px;line-height:1.35;border-bottom:1px solid #1f2733;display:flex;flex-direction:column;justify-content:flex-end}
+#pradio .pr-log b{color:#4ea8ff;margin-right:4px}#pradio .pr-log .me b{color:var(--amber)}
+#pradio .pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 14px}
+#pradio .pr-grid button{background:#1a2230;border:1px solid #2a3444;border-radius:12px;color:#e8edf3;padding:8px 6px;text-align:left;font:600 14px Barlow,system-ui,sans-serif}
+#pradio .pr-grid button small{display:block;opacity:.6;font-weight:500;font-size:11px}
+#pradio .pr-grid button:active{background:#2a3a52}
 /* controls */
 #ctls{position:fixed;inset:0;pointer-events:none}
 .ctl{position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;color:#fff;font:800 20px "Barlow Condensed";border-radius:18px;background:rgba(14,18,24,.45);border:1.5px solid rgba(255,255,255,.22);transform-origin:center}
@@ -124,6 +144,7 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="tl" class="panel"><div id="money" class="num">$0</div><div id="rep">★ 4.0</div><div id="mode">Free roam</div></div>
+  <div id="taskHUD" class="panel" style="display:none"></div><div id="radioHUD" style="display:none"></div><div id="pradio"></div>
   <div id="job" class="panel"><b id="jobT"></b><div class="meta num"><span id="jobD"></span><span id="jobTime"></span><span id="jobFare"></span></div><div class="say" id="jobSay"></div></div>
   <div id="mm"><canvas id="mmc" width="340" height="340"></canvas></div>
   <div id="gpsd"></div>

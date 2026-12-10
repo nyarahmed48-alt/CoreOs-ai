@@ -168,3 +168,47 @@
 
 **Tested (headless, 1000×560 to match the tablet):** Crest and Sable cockpits; toolbar placement; light-mode cycling (LIGHTS → 🔵 ON → 🔊 SIREN → LIGHTS); an AI car pulling over (pull 0.68, slowing) on Harbor Bay.
 **Not verified:** siren audio, feel on the real tablet. The inside of the A-pillars still shows body paint.
+
+## Session 5c: police radio, smart AI units, multi-step scenes, paramedic job
+
+**Police / EMS radio (📻 RADIO button while on duty, or the B key)**
+- Panel with a scrolling log and buttons:
+  - Backup (10-78), tow truck, ambulance, highway service.
+  - On scene (10-23), available (10-8), copy (10-4).
+  - Voice on/off.
+- A two-line radio HUD sits under the toolbar. Each transmission plays a squelch and is spoken with the browser's speech synthesis, with a different pitch per callsign.
+- Normal chatter between AI units while on duty: traffic stops and code 4, coffee breaks, loose dog, parking complaint, weather warnings, praise after you clear a scene.
+
+**Smart AI emergency units (police, backup, tow, ambulance, DOT, fire)**
+- They spawn out of view and follow a route on the real road graph (GPS router), keeping right and slowing for bends.
+- Traffic ahead pulls over for them. They swing into the opposite lane to pass a stopped queue, and skip ahead if stuck.
+- They park by role:
+  - Backup and the officer: angled on the shoulder behind the scene.
+  - Tow: in front of the car.
+  - Ambulance: ahead of the scene.
+  - DOT: further back.
+- Backup called to you parks behind you, follows you when you drive off, and leaves when you radio 10-8.
+- Each unit radios dispatch acknowledgements, ETA, "on scene" and its results. The tow truck hooks the car and drags it away.
+
+**Multi-step traffic scenes**
+- Four kinds, each with its own checklist:
+  - Broken-down car: secure → flares → talk → tow → direct traffic → reopen.
+  - Rear-end collision: two cars; adds ambulance if injured, plus a report.
+  - Debris: debris props; DOT clears them.
+  - Stalled delivery truck: needs backup first.
+- The task card shows the current step, unit ETAs and the driver's quote. Pay depends on steps, queue size and speed; you lose pay for working without lights.
+- Off duty, dispatch sends an AI officer (or you call one with the phone), and it works the whole checklist by itself, calling its own tow, ambulance and DOT.
+
+**Paramedic job (Phone → Jobs → Paramedic)**
+- Drives the Medic ambulance. A Meridian General hospital sign and bay are placed near the map centre and shown on the minimap.
+- Calls are priority 1 or 3. Critical patients' condition drains over time.
+- Stop at the patient with lights on → TREAT PATIENT → drive to hospital → HAND OVER. Hard braking, swerving and crashes cut comfort; pay depends on condition and comfort.
+
+**Tested (headless, with a `__game.sim()` fast-forward hook)**
+- Debris scene by the player: all steps; the DOT truck drove 343 m and arrived; paid $757.
+- Collision with injury: the ambulance and tow drove in and did their jobs; paid $878.
+- Truck scene worked entirely by the AI officer, with its own backup and tow.
+- Paramedic run: treat → hospital → paid $652.
+- Backup arrives, follows the player, and leaves on 10-8.
+
+**Not verified:** spoken radio and siren audio on the tablet (no audio in headless).

@@ -114,6 +114,7 @@ export class Audio {
     const g = C.createGain(); g.gain.setValueAtTime(gain, C.currentTime); g.gain.exponentialRampToValueAtTime(0.001, C.currentTime + dur);
     s.connect(f); f.connect(g); g.connect(this.out); s.start(); s.stop(C.currentTime + dur);
   }
+  squelch() { this.burst(1700, 0.14, 0.22, 'bandpass'); }
   click() { this.burst(3000, 0.05, 0.15, 'highpass'); }
   crash(power) { this.burst(250, 0.5, Math.min(1, power), 'lowpass'); this.burst(1800, 0.25, Math.min(0.5, power * 0.5), 'bandpass'); }
   chime() {
