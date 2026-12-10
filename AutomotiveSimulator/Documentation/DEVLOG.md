@@ -321,3 +321,6 @@
 ### Session 7i — stacked cars, missing lane button
 - Cars fed into junction queues were placed by count, not by where the last car really was, so they spawned on top of each other. Now each one joins the back of the shorter lane, 7.4 m behind the real last car, or isn't added. Test: 0 overlapping cars out of 61.
 - From a diagonal view (the tower), two roads could land in the same button slot, so one button vanished. The panel now gives each road its own slot (best fit of the 4 roads to Ahead/Right/Behind/Left).
+
+### Session 7j — lane buttons flipped
+- Ahead/Behind and Left/Right came out swapped from the tower. Angles were measured from the camera position, which sits behind the near road, and the best-fit had a tie on a diagonal view. Now each side's direction is measured from the junction (or breakdown) centre against the camera's facing, the fit uses squared error, and the tower camera starts looking straight down a road. Checked by projecting each queue to the screen: Ahead at the top, Behind at the bottom, Left on the left, Right on the right, also with the view turned 40°.

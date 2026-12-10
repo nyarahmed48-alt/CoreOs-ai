@@ -2012,8 +2012,8 @@ const flowEl = document.createElement('div'); flowEl.id = 'flow'; document.body.
 flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b && incident && incident.junc && b.dataset.side && b.dataset.side.startsWith('j:')) { const J = incident.junc, k = b.dataset.side.slice(2); if (k === 'stop') J.go.clear(); else if (k === 'next') { const q = incident.jq || {}, cur = [...J.go][0]; let best = null, bq = -1; for (const d of J.ap) { const dk = jKey(d); if (dk === cur && J.ap.length > 1) continue; if ((q[dk] || 0) > bq) { bq = q[dk] || 0; best = dk; } } J.go.clear(); if (best) J.go.add(best); } else if (J.go.has(k) && J.go.size === 1) J.go.clear(); else { J.go.clear(); J.go.add(k); } audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); return; } if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
 const _povV = new THREE.Vector3();
 // angle of a world point as seen from the player's view (0 = straight ahead, + = to the right)
-function povAngle(x, z) {
-  camera.getWorldDirection(_povV); const px = camera.position.x, pz = camera.position.z, yaw = Math.atan2(-_povV.z, _povV.x);
+function povAngle(x, z, ox, oz) {   // direction of (x,z) from the scene centre (ox,oz), measured against where the camera looks
+  camera.getWorldDirection(_povV); const px = ox ?? camera.position.x, pz = oz ?? camera.position.z, yaw = Math.atan2(-_povV.z, _povV.x);
   const sx = x - px, sz = z - pz; return Math.atan2(sx * Math.sin(yaw) + sz * Math.cos(yaw), sx * Math.cos(yaw) - sz * Math.sin(yaw));
 }
 const povWord = a => Math.abs(a) < Math.PI / 4 ? '⬆ Ahead' : Math.abs(a) > Math.PI * 3 / 4 ? '⬇ Behind' : a > 0 ? '➡ Right' : '⬅ Left';
@@ -2026,7 +2026,7 @@ function renderFlow(force) {
   if (incident.junc) { flowEl.innerHTML = junctionPanelHTML(incident); return; }
   const I = incident, F = I.flow, need = I.backup ? 5 : 7;
   const fx = Math.cos(I.h), fz = -Math.sin(I.h);
-  const aW = povAngle(I.x - fx * 40, I.z - fz * 40), aA = povAngle(I.x + fx * 40, I.z + fz * 40);
+  const aW = povAngle(I.x - fx * 40, I.z - fz * 40, I.x, I.z), aA = povAngle(I.x + fx * 40, I.z + fz * 40, I.x, I.z);
   const btn = (s, name, q, a) => `<button data-side="${s}" class="${F[s]}"><small>${povWord(a)} · ${name}</small><b>${F[s] === 'go' ? '🟢 GO' : '✋ STOP'}</b><small>${q} waiting</small></button>`;
   const bw = btn('with', 'blocked lane', I.qWith || 0, aW), ba = btn('against', 'oncoming', I.qAg || 0, aA);
   flowEl.innerHTML = (aW <= aA ? bw : ba)
@@ -2532,7 +2532,7 @@ function towerLabel() {
 function toggleTower() {
   const I = incident;
   if (foot.tower) { foot.x = foot.tower.x - 1.2; foot.z = foot.tower.z - 1.2; foot.h = foot.cy; foot.tower = null; foot.tcy = undefined; toast('Back on the street', 1); }
-  else { const t = I.tower; foot.tower = t; foot.x = t.x; foot.z = t.z; foot.cy = Math.atan2(-(t.c.z - t.z), t.c.x - t.x); foot.tcy = foot.cy; look.yaw = 0; toast('🗼 On the control tower: the whole junction below you. Drag or use the joystick to turn the view.', 3); }
+  else { const t = I.tower; foot.tower = t; foot.x = t.x; foot.z = t.z; foot.cy = Math.round((Math.atan2(-(t.c.z - t.z), t.c.x - t.x) + Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2); foot.tcy = foot.cy; look.yaw = 0; toast('🗼 On the control tower: the whole junction below you. Drag or use the joystick to turn the view.', 3); }
   camSnap = true; audio.click();
 }
 function towerOff() { if (foot && foot.tower) { foot.x = foot.tower.x - 1.2; foot.z = foot.tower.z - 1.2; foot.tower = null; foot.tcy = undefined; camSnap = true; } }
@@ -2564,7 +2564,7 @@ function flowPostTick(I, dt) {
   const q = I.jq || {};
   for (const d of J.ap) {           // a side left waiting too long gets angry
     const k = jKey(d); I.waitT[k] = J.go.has(k) || !q[k] ? 0 : (I.waitT[k] || 0) + dt;
-    if (I.waitT[k] > 45 && q[k] > 6) { I.waitT[k] = 20; I.pen += 1; audio.distantHorn(); toast(`😡 ${povWord(povAngle(I.x - d[0] * 16, I.z - d[1] * 16)).slice(2)} side has waited too long!`, 1.8); }
+    if (I.waitT[k] > 45 && q[k] > 6) { I.waitT[k] = 20; I.pen += 1; audio.distantHorn(); toast(`😡 ${povWord(povAngle(I.x - d[0] * 16, I.z - d[1] * 16, I.x, I.z)).slice(2)} side has waited too long!`, 1.8); }
   }
   I.prog = 0;
 }
@@ -2579,9 +2579,9 @@ function junctionPanelHTML(I) {
   const cells = Array(9).fill('<div></div>'), q = I.jq || {};
   let busy = null, bq = 0; for (const d of J.ap) { const n = q[jKey(d)] || 0; if (n > bq) { bq = n; busy = jKey(d); } }
   const where = { 1: ['Ahead', '⬇'], 5: ['Right', '⬅'], 7: ['Behind', '⬆'], 3: ['Left', '➡'] };
-  const SLOTS = [[1, 0], [5, Math.PI / 2], [7, Math.PI], [3, -Math.PI / 2]], angs = J.ap.map(d => povAngle(C.x - d[0] * 16, C.z - d[1] * 16));
+  const SLOTS = [[1, 0], [5, Math.PI / 2], [7, Math.PI], [3, -Math.PI / 2]], angs = J.ap.map(d => povAngle(C.x - d[0] * 16, C.z - d[1] * 16, C.x, C.z));
   let bestP = null, bestE = 1e9;
-  const perm = (left, used, acc) => { if (!left.length) { const e = acc.reduce((s, [ai, si]) => s + Math.abs(wrapA(angs[ai] - SLOTS[si][1])), 0); if (e < bestE) { bestE = e; bestP = acc.slice(); } return; } const [h, ...t] = left; for (let si = 0; si < 4; si++) if (!used.has(si)) { used.add(si); acc.push([h, si]); perm(t, used, acc); acc.pop(); used.delete(si); } };
+  const perm = (left, used, acc) => { if (!left.length) { const e = acc.reduce((s, [ai, si]) => s + wrapA(angs[ai] - SLOTS[si][1]) ** 2, 0); if (e < bestE) { bestE = e; bestP = acc.slice(); } return; } const [h, ...t] = left; for (let si = 0; si < 4; si++) if (!used.has(si)) { used.add(si); acc.push([h, si]); perm(t, used, acc); acc.pop(); used.delete(si); } };
   perm(J.ap.map((_, i) => i), new Set(), []);
   const slotOf = new Map(bestP.map(([ai, si]) => [ai, SLOTS[si][0]]));
   for (const [di, d] of J.ap.entries()) {
@@ -2821,4 +2821,4 @@ function updateV6(dt) {
   requestAnimationFrame(frame);
   for (const id of CAR_ORDER) await ensureModel(id).catch(() => {});   // rest of the line-up in the background
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, get blink() { return blink; }, setBlinkRaw: b => { blink = b; } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get blink() { return blink; }, setBlinkRaw: b => { blink = b; } };
