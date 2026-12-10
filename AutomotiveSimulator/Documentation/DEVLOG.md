@@ -293,3 +293,7 @@
 
 ### Session 7c — phone scroll fix
 - The phone re-rendered every second and jumped back to the top. It now keeps the scroll position, and the list scrolls smoothly on touch (pan-y, contained overscroll).
+
+### Session 7d — junction panel
+- Tapping a side now gives it GO and stops the others in one tap. A centre NEXT button sends the busiest side, the busiest waiting side pulses, and ALL STOP sits in the corner. The panel is smaller and sits bottom-right.
+- Fix: the panel stayed on screen after the junction cleared (the CSS !important beat the hide) and covered RESET SIGNALS.

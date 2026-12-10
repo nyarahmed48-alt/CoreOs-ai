@@ -151,8 +151,10 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
 #joy{position:fixed;width:170px;height:170px;border-radius:50%;display:none;place-items:center;pointer-events:auto;touch-action:none;z-index:6;background:radial-gradient(circle,rgba(255,255,255,.10),rgba(14,18,24,.45));border:2px solid rgba(255,255,255,.28)}
 #joy .knob{width:70px;height:70px;border-radius:50%;background:rgba(255,178,26,.85);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
 #joy small{position:absolute;bottom:-20px;font:700 12px Barlow,sans-serif;color:#fff;opacity:.7}
-#flow.j{display:grid!important;grid-template-columns:repeat(3,128px);grid-template-rows:repeat(3,auto);gap:6px;padding:8px}
-#flow.j button{width:128px;min-height:62px;padding:4px}
+#flow.j{display:grid;grid-template-columns:repeat(3,104px);grid-template-rows:repeat(3,auto);gap:5px;padding:6px;left:auto;right:14px;bottom:86px;transform:none}
+#flow.j button{width:104px;min-height:56px;padding:3px;border-radius:12px}#flow.j button b{font-size:24px}
+#flow.j button.busy{animation:jbusy .8s ease-in-out infinite alternate}@keyframes jbusy{to{border-color:#ffd24a;box-shadow:0 0 14px #ffd24a}}
+#flow.j button.nx{background:rgba(31,90,160,.85);border-color:#6fb0ff}#flow.j button.nx b{color:#fff}#flow.j button.as b{font-size:20px}
 #flow.j button.mid{background:rgba(14,18,24,.7);border-color:rgba(255,255,255,.3)}
 </style>
 </head>

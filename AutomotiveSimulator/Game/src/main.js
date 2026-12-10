@@ -1993,13 +1993,13 @@ const footDist = (x, z) => foot ? Math.hypot(foot.x - x, foot.z - z) : 1e9;
 
 // ---------------- traffic control at a scene: choose which side stops and which side goes
 const flowEl = document.createElement('div'); flowEl.id = 'flow'; document.body.appendChild(flowEl);
-flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b && incident && incident.junc && b.dataset.side && b.dataset.side.startsWith('j:')) { const J = incident.junc, k = b.dataset.side.slice(2); if (k === 'stop') J.go.clear(); else if (J.go.has(k)) J.go.delete(k); else J.go.add(k); audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); return; } if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
+flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b && incident && incident.junc && b.dataset.side && b.dataset.side.startsWith('j:')) { const J = incident.junc, k = b.dataset.side.slice(2); if (k === 'stop') J.go.clear(); else if (k === 'next') { const q = incident.jq || {}, cur = [...J.go][0]; let best = null, bq = -1; for (const d of J.ap) { const dk = jKey(d); if (dk === cur && J.ap.length > 1) continue; if ((q[dk] || 0) > bq) { bq = q[dk] || 0; best = dk; } } J.go.clear(); if (best) J.go.add(best); } else if (J.go.has(k) && J.go.size === 1) J.go.clear(); else { J.go.clear(); J.go.add(k); } audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); return; } if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
 function flowPanelOn() { const I = incident; return !!(I && duty === 'police' && foot && (curStep() === 'direct' || curStep() === 'junction') && footDist(I.x, I.z) < 45); }
 let flowT = 0;
 function renderFlow(force) {
-  const on = flowPanelOn(); flowEl.style.display = on ? 'flex' : 'none'; if (!on) return;
+  const on = flowPanelOn(); flowEl.style.display = on ? (incident.junc ? 'grid' : 'flex') : 'none'; if (!on) { flowEl.classList.remove('j'); return; }
   if (!force && (flowT -= 0.016) > 0) return; flowT = 0.2;
-  flowEl.classList.toggle('j', !!incident.junc);
+  flowEl.classList.toggle('j', !!incident.junc); if (incident.junc) flowEl.style.display = 'grid';
   if (incident.junc) { flowEl.innerHTML = junctionPanelHTML(incident); return; }
   const I = incident, F = I.flow, need = I.backup ? 5 : 7;
   const btn = (s, name, q) => `<button data-side="${s}" class="${F[s]}"><small>${name}</small><b>${F[s] === 'go' ? '🟢 GO' : '✋ STOP'}</b><small>${q} waiting</small></button>`;
@@ -2486,13 +2486,15 @@ function endJunction(I) { if (I && I.junc && traffic.junc === I.junc) traffic.ju
 function junctionPanelHTML(I) {
   const J = I.junc, yaw = foot ? (foot.cy ?? foot.h) + look.yaw : pv.h, fx = Math.cos(yaw), fz = -Math.sin(yaw), rx = Math.sin(yaw), rz = Math.cos(yaw);
   const cells = Array(9).fill('<div></div>'), q = I.jq || {};
+  let busy = null, bq = 0; for (const d of J.ap) { const n = q[jKey(d)] || 0; if (n > bq) { bq = n; busy = jKey(d); } }
   const where = { 1: ['Ahead', '⬇'], 5: ['Right', '⬅'], 7: ['Behind', '⬆'], 3: ['Left', '➡'] };
   for (const d of J.ap) {
     const sx = -d[0], sz = -d[1], a = Math.atan2(sx * rx + sz * rz, sx * fx + sz * fz);
     const cell = Math.abs(a) < Math.PI / 4 ? 1 : Math.abs(a) > Math.PI * 3 / 4 ? 7 : a > 0 ? 5 : 3, k = jKey(d), go = J.go.has(k);
-    cells[cell] = `<button data-side="j:${k}" class="${go ? 'go' : 'stop'}"><small>${where[cell][1]} ${where[cell][0]}</small><b>${go ? '🟢 GO' : '✋ STOP'}</b><small>${q[k] || 0} waiting · ${J.passed[k] || 0} through</small></button>`;
+    cells[cell] = `<button data-side="j:${k}" class="${go ? 'go' : 'stop'}${!go && k === busy ? ' busy' : ''}"><small>${where[cell][1]} ${where[cell][0]}</small><b>${go ? '🟢 GO' : '✋ STOP'}</b><small>${q[k] || 0} waiting</small></button>`;
   }
-  cells[4] = `<button data-side="j:stop" class="mid"><b>${jPassed(J)}/${jNeed(I)}</b><small>through</small><small>✋ ALL STOP</small></button>`;
+  cells[4] = `<button data-side="j:next" class="mid nx"><small>${jPassed(J)}/${jNeed(I)} through</small><b>NEXT ▶</b><small>busiest side</small></button>`;
+  cells[8] = `<button data-side="j:stop" class="mid as"><b>✋</b><small>ALL STOP</small></button>`;
   return cells.join('');
 }
 
