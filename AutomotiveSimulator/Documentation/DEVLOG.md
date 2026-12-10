@@ -313,3 +313,7 @@
 - Inside a junction you control, cars pass through you: no hits, and queued cars don't block your walking.
 - The lane panel now uses the real camera position and direction, so it's right from the tower too.
 - Cars squeezing out of a gridlock no longer count as your near misses.
+
+### Session 7h — free on-foot camera, less lag
+- On foot the camera is free: drag to look and it stays where you leave it (no spring back), and the joystick only moves the walker, it never turns the camera. Keyboard A/D still turns the view.
+- Lag on foot: every walk/camera check tested all ~1150 trees/poles and 191 buildings (up to ~20 times a frame). Now only colliders within 40 m are tested (refreshed every 0.6 s or 15 m), and the camera only checks buildings, in coarser steps.

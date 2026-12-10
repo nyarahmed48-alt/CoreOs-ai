@@ -1950,16 +1950,17 @@ function footInput(dt) {
     const th = Math.atan2(-mz, mx); foot.h += clamp(wrapA(th - foot.h), -9 * dt, 9 * dt);
     foot.jogT = jm > 0.88 ? (foot.jogT || 0) + dt : 0;
     foot.v += ((foot.jogT > 0.5 ? 4.2 : 1.9 * Math.min(1, jm / 0.85)) - foot.v) * Math.min(1, dt * 6);
-    if (joy.y > 0.4) foot.cy = cy + wrapA(foot.h - cy) * Math.min(1, dt * 1.4);
-  } else foot.cy = foot.h;
+  }
+  if (turn) foot.cy = (foot.cy ?? foot.h) + turn * 2.6 * dt;   // keyboard turning carries the view
   if (foot.tower) { foot.v = 0; foot.cy = (foot.tcy ??= foot.cy) + 0; foot.tcy += (joy.x * 1.6 - turn * 1.2) * dt; foot.cy = foot.tcy; foot.x = foot.tower.x; foot.z = foot.tower.z; }
   pv.throttle = 0; pv.brake = 1; pv.hand = 1; pv.steer *= 0.9;
 }
 function footBlocked(x, z) {
   const r = 0.32;
-  for (const b of city.boxes) if (x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) return true;
+  const nb = (foot && foot.nb) || city.boxes, nc = (foot && foot.nc) || city.circles;
+  for (const b of nb) if (x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) return true;
   for (const o of city.obbs) { const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > o.hx + o.hz + 1 || Math.abs(dz) > o.hx + o.hz + 1) continue; const c = Math.cos(o.rot), s = Math.sin(o.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < o.hx + r && Math.abs(lz) < o.hz + r) return true; }
-  for (const c of city.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true;
+  for (const c of nc) if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true;
   const carHit = (cx, cz, h, g) => circlesOf(cx, cz, h, g).some(([px, pz]) => Math.hypot(x - px, z - pz) < g.halfW * 0.95 + r);
   if (carHit(pv.x, pv.z, pv.h, pv.geo)) return true;
   if (!nearManagedJunction(x, z)) for (const a of traffic.cars) if (!a.asleep && Math.abs(a.x - x) < 6 && Math.abs(a.z - z) < 6 && carHit(a.x, a.z, a.h, a.v.geo)) return true;
@@ -1968,6 +1969,11 @@ function footBlocked(x, z) {
 }
 function updateFoot(dt) {
   const f = foot, fx = Math.cos(f.h), fz = -Math.sin(f.h);
+  if ((f.ncT = (f.ncT || 0) - dt) <= 0 || Math.hypot(f.x - f.ncX, f.z - f.ncZ) > 15) {   // only test colliders near you (was all ~1300 every check)
+    f.ncT = 0.6; f.ncX = f.x; f.ncZ = f.z;
+    f.nc = city.circles.filter(c => Math.abs(c.x - f.x) < 40 && Math.abs(c.z - f.z) < 40);
+    f.nb = city.boxes.filter(b => b.maxX > f.x - 40 && b.minX < f.x + 40 && b.maxZ > f.z - 40 && b.minZ < f.z + 40);
+  }
   const nx = f.x + fx * f.v * dt, nz = f.z + fz * f.v * dt;
   if (!footBlocked(nx, nz)) { f.x = nx; f.z = nz; } else if (!footBlocked(nx, f.z)) f.x = nx; else if (!footBlocked(f.x, nz)) f.z = nz; else f.v *= 0.5;
   f.ph += Math.abs(f.v) * dt * 4.2;
@@ -1980,15 +1986,16 @@ function updateFoot(dt) {
     if (!S.sandbox) save.money = Math.max(0, save.money - 250); const d = nearCarDoor(); f.x = d.x; f.z = d.z; break;
   }
 }
+const camWall = (x, z) => ((foot && foot.nb) || city.boxes).some(b => x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3);
 function footCamera(dt) {
   const f = foot, yaw = (f.cy ?? f.h) + look.yaw;
-  if (look.id === null) { look.yaw *= Math.pow(0.1, dt); look.pitch *= Math.pow(0.2, dt); }
+  if (look.id === null && look.yaw) { if (f.tower) f.tcy = (f.tcy ?? f.cy) + look.yaw; else f.cy = (f.cy ?? f.h) + look.yaw; look.yaw = 0; }   // free camera: keep the view where you left it
   let pos, tgt;
   if (f.tower) { const C = f.tower.c, a = yaw, D = camMode === 1 ? 24 : 17; pos = new THREE.Vector3(C.x - Math.cos(a) * D, TOWER_H + (camMode === 1 ? 12 : 8) + look.pitch * 6, C.z + Math.sin(a) * D); tgt = new THREE.Vector3(C.x + Math.cos(a) * 3, 0, C.z - Math.sin(a) * 3); }
   else if (camMode === 2) { pos = new THREE.Vector3(f.x, 1.62, f.z); tgt = pos.clone().add(new THREE.Vector3(Math.cos(yaw), -0.05 - look.pitch * 0.6, -Math.sin(yaw))); }
   else {
     let d = camMode === 1 ? 7 : 4.6, up = 0;
-    for (let t = 0.6; t <= d; t += 0.3) if (footBlocked(f.x - Math.cos(yaw) * t, f.z + Math.sin(yaw) * t)) { d = Math.max(1.1, t - 0.4); up = 0.9; break; }
+    for (let t = 0.6; t <= d; t += 0.5) if (camWall(f.x - Math.cos(yaw) * t, f.z + Math.sin(yaw) * t)) { d = Math.max(1.1, t - 0.4); up = 0.9; break; }
     f.camD = (f.camD || d) + (d - (f.camD || d)) * Math.min(1, dt * 8); d = f.camD;
     pos = new THREE.Vector3(f.x - Math.cos(yaw) * d, 2.5 + up + look.pitch * 2.4 + (camMode === 1 ? 1.4 : 0), f.z + Math.sin(yaw) * d);
     tgt = new THREE.Vector3(f.x + Math.cos(yaw) * 0.8, 1.15, f.z - Math.sin(yaw) * 0.8);
