@@ -290,3 +290,6 @@
 - **New vehicle, Corvan Sweep street sweeper:** Built from the Ridge pickup. White with an orange CITY CLEANSING band and amber beacons. It has a hopper body with a tipping door and hose drum, a suction mouth, and two gutter brushes on arms that spin in the game.
 - **Street sweeper job:** litter piles sit along the kerb over a few blocks. Drive the brushes over them below 25 km/h; faster and they miss. Pay is per pile. Checked headless: a full route was swept and paid.
 - **Brannock Vigil:** engine pitch ×0.68 and a darker filter, so it sounds deeper.
+
+### Session 7c — phone scroll fix
+- The phone re-rendered every second and jumped back to the top. It now keeps the scroll position, and the list scrolls smoothly on touch (pan-y, contained overscroll).

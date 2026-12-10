@@ -1252,7 +1252,10 @@ function renderPhone() {
   } else if (phoneApp === 'maps') {
     body = back + `<h4>Travel to</h4>` + Object.entries(MAPS).map(([k, m]) => `<button class="ph-row ${(save.map || 'city') === k ? 'sel' : ''}" data-map="${k}"><b>${m.name}</b><small>${m.size}</small></button>`).join('');
   }
+  const oldB = phone.querySelector('.ph-body'), keep = oldB && phone.dataset.app === phoneApp ? oldB.scrollTop : 0;
   phone.innerHTML = head + `<div class="ph-body">${body}</div><button class="ph-home" data-close="1"></button>`;
+  phone.dataset.app = phoneApp;
+  const nb = phone.querySelector('.ph-body'); if (nb) nb.scrollTop = keep;
 }
 phone.addEventListener('pointerdown', e => e.stopPropagation());
 phone.addEventListener('click', e => {
