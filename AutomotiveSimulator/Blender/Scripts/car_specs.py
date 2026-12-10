@@ -182,6 +182,8 @@ SPECS["harrier"] = derive("vanta", brand="Aurex", model="Harrier", badge="HARRIE
     lightbar="police", livery="traffic", rim_style="y5", wood=None)
 SPECS["marshal"] = derive("crest", brand="Brannock", model="Marshal", badge="MARSHAL", paint=(0.93, 0.93, 0.92), cls="Traffic police crossover",
     lightbar="police", livery="traffic", push_bar=True, rim_style="six", wood=None, head_style="bar")
+SPECS["bastion"] = derive("haul", brand="Corvan", model="Bastion", badge="BASTION", paint=(0.93, 0.93, 0.92), cls="Traffic police high-roof unit",
+    lightbar="police", livery="traffic", push_bar=True, rim_style="six", wood=None, head_style="bar", rear_seats=False)
 SPECS["medic"] = derive("haul", model="Medic", badge="MEDIC", paint=(0.93, 0.93, 0.92), cls="Ambulance", lightbar="medic", livery="medic")
 SPECS["lyra"] = derive("solenne", brand="Aurex", model="Lyra", badge="LYRA GT", paint=(0.55, 0.56, 0.58), cls="Grand tourer coupe",
     head_style="slim", tail_style="split", rim_style="mesh", sw_style="sport", dash_style="wide", lip=True,

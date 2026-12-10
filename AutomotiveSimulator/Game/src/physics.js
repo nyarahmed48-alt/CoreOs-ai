@@ -47,8 +47,8 @@ export class Vehicle {
     let u = this.vx * fx + this.vz * fz, w = this.vx * rx + this.vz * rz;
     const spd = Math.hypot(u, w);
     // speed-sensitive steering lock
-    const lock = s.lock / (1 + spd * spd / 900);
-    const delta = this.steer * lock;
+    const lock = s.lock / (1 + spd * spd / (900 * (s.lockKeep || 1)));
+    const delta = Math.max(-1, Math.min(1, this.steer * (s.steerGain || 1))) * lock;   // steerGain > 1: twitchy rack, less wheel for the same turn
     // gearbox
     const wheelRpm = Math.abs(u) / g.r * 60 / (2 * Math.PI);
     const ratio = this.ratio;
@@ -190,7 +190,7 @@ export class Vehicle {
   suspend(dt, road) {
     const s = this.sus || (this.sus = { z: 0, vz: 0, p: 0, vp: 0, r: 0, vr: 0, w: [0, 0, 0, 0], wl: null });
     const g = this.geo, m = this.mass, soft = this.spec.soft || 1;
-    const om = 2 * Math.PI * 1.5 / soft * Math.sqrt(this.stiff || 1), K = m * om * om / 4, C = 2 * 0.3 * Math.sqrt(K * m / 4);
+    const om = 2 * Math.PI * 1.5 / soft * Math.sqrt(this.stiff || 1), K = m * om * om / 4, C = 2 * (this.spec.damp ?? 0.3) * Math.sqrt(K * m / 4);
     const Ip = m * g.a * g.b * 0.9, Ir = m * g.halfW * g.halfW * 0.6, hcg = this.spec.cg * 0.55;
     const fx = Math.cos(this.h), fz = -Math.sin(this.h), rx = -fz, rz = fx, yw = g.halfW * 0.82;
     const cx = [g.a, g.a, -g.b, -g.b], cy = [-yw, yw, -yw, yw];
@@ -209,17 +209,17 @@ export class Vehicle {
       s.vz += F / m * h; s.vp += Mp / Ip * h; s.vr += Mr / Ir * h;
       s.z += s.vz * h; s.p += s.vp * h; s.r += s.vr * h;
     }
-    s.z = Math.max(-0.16, Math.min(0.16, s.z)); s.p = Math.max(-0.12, Math.min(0.12, s.p)); s.r = Math.max(-0.09, Math.min(0.09, s.r));
+    const tv = this.spec.travel || 1; s.z = Math.max(-0.16 * tv, Math.min(0.16 * tv, s.z)); s.p = Math.max(-0.12 * tv, Math.min(0.12 * tv, s.p)); s.r = Math.max(-0.09 * tv, Math.min(0.09 * tv, s.r));
     return s;
   }
 }
 
-// Speed bumps: { x, z, fx, fz, hw } -> 10 cm hump, sharp-edged, 0.5 m long. Fine road texture adds a few millimetres.
+// Speed bumps: { x, z, fx, fz, hw } -> 12 cm hump, 0.9 m long (thick rubber cushions). Fine road texture adds a few millimetres.
 export function roadHeight(bumps, x, z) {
   let h = 0.0035 * Math.sin(x * 2.9 + z * 1.3) * Math.sin(z * 3.7 - x * 0.9) + 0.002 * Math.sin(x * 11.3 + z * 7.1);
   for (const b of bumps) {
     const dx = x - b.x, dz = z - b.z, al = dx * b.fx + dz * b.fz;
-    if (al > -0.25 && al < 0.25 && Math.abs(-dx * b.fz + dz * b.fx) < b.hw) h += 0.10 * Math.pow(Math.cos(al * Math.PI * 2), 0.7);
+    if (al > -0.45 && al < 0.45 && Math.abs(-dx * b.fz + dz * b.fx) < b.hw) h += 0.12 * Math.pow(Math.cos(al * Math.PI / 0.9), 0.6);
   }
   return h;
 }

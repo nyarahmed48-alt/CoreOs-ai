@@ -347,3 +347,11 @@
   - Aurex Harrier: supercar, 600 kW (new).
 - All use the yellow/blue check and the police light bar. AI traffic-police units are drawn from the whole fleet.
 - Published version 1796938855-9d44.
+
+## Session 7n — Slider pedals, Bastion, thicker bumps
+- **Slider pedals** (new default; Settings → Pedals can switch back to on/off buttons). Finger height on GAS/BRAKE sets the amount, and a fill bar shows it. Tested: press low 0.17, middle 0.63, top 1.00, release 0.
+- **Corvan Bastion**: tall high-roof traffic police van, 330 kW.
+  - New spec knobs: `steerGain` 1.75 (twitchy rack), `lockKeep` 2.2 (keeps lock at speed), `damp` 0.1 (bouncy), `travel` 1.8 (bigger body motion), soft 0.8, cg 1.08, arb 0.4.
+  - Offline vs Vigil: same small steer input gives 20.3 vs 12.6 °/s yaw; body roll about 9.3° vs 1.0°; bump pitch 2.9° vs 2.0° and keeps bouncing.
+- **Thicker speed bumps**: physics hump 0.5 m → 0.9 m long, 10 → 12 cm high; props scaled 1.9× along the road and 1.75× taller.
+- Published version 1796939196-af62.

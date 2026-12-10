@@ -1,0 +1,24 @@
+Corvan Bastion (game build) triangles: 119,640
+   30,516  VEH_Bastion_Interior
+   10,304  VEH_Bastion_ExteriorTrim
+   10,234  VEH_Bastion_Body
+    8,020  ENG_I4_Block
+    7,888  VEH_Bastion_Greenhouse
+    6,160  VEH_Bastion_SteeringWheel
+    5,576  VEH_Bastion_Wheel_FL
+    5,576  VEH_Bastion_Wheel_FR
+    5,576  VEH_Bastion_Wheel_RL
+    5,576  VEH_Bastion_Wheel_RR
+    3,932  ENG_Bay_Ancillaries
+    3,680  VEH_Bastion_Brake_FL
+    3,680  VEH_Bastion_Brake_FR
+    3,680  VEH_Bastion_Brake_RL
+    3,680  VEH_Bastion_Brake_RR
+    1,832  VEH_Bastion_Lights
+    1,292  VEH_Bastion_Seats
+    1,128  VEH_Bastion_Glass
+    1,114  VEH_Bastion_Hood
+       96  VEH_Bastion_Wiper_1
+       96  VEH_Bastion_Wiper_2
+        2  VEH_Bastion_Screen_Cluster
+        2  VEH_Bastion_Screen_Infotainment

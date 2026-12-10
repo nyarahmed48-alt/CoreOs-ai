@@ -18,7 +18,7 @@ const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
 let seed = 4242; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 // ------------------------------------------------------------------ save
-const DEF_SET = { steer: 'wheel', wheelDeg: '360', steerSens: 1, camSens: 1, camDist: 6.5, auto: true, units: 'kmh', quality: -1, volume: 0.8,
+const DEF_SET = { steer: 'wheel', pedals: 'slider', wheelDeg: '360', steerSens: 1, camSens: 1, camDist: 6.5, auto: true, units: 'kmh', quality: -1, volume: 0.8,
   opacity: 0.85, scale: 1, sandbox: false, weather: 'auto', radioVol: 0.5, aidTC: 1, aidABS: 1, aidESC: 1, timeMode: 'auto', vibe: true, autoRes: true, fps: false };
 let save;
 try { save = JSON.parse(localStorage.getItem('mcd_save_v1')); } catch (e) { save = null; }
@@ -422,8 +422,17 @@ function bindHold(id, on, off) {
   const end = e => { if (editMode) return; el.classList.remove('on'); off && off(e); };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
-bindHold('gas', () => input.gasT = 1, () => input.gasT = 0);
-bindHold('brake', () => input.brakeT = 1, () => input.brakeT = 0);
+// pedals: on/off buttons, or sliders where the finger's height on the pedal sets how hard (bottom = feather, top = floor it)
+function pedal(id, key) {
+  const el = ctl(id); let pid = null;
+  const amt = e => { if (S.pedals !== 'slider') return 1; const r = el.getBoundingClientRect(); return clamp((r.bottom - e.clientY) / r.height * 1.15, 0.08, 1); };
+  const set = v => { input[key] = v; el.style.setProperty('--f', (v * 100).toFixed(0) + '%'); };
+  el.addEventListener('pointerdown', e => { if (editMode) return; e.preventDefault(); pid = e.pointerId; el.setPointerCapture(pid); el.classList.add('on'); set(amt(e)); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === pid) set(amt(e)); });
+  const end = e => { if (e.pointerId !== pid) return; pid = null; el.classList.remove('on'); set(0); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+}
+pedal('gas', 'gasT'); pedal('brake', 'brakeT');
 bindHold('hand', () => input.hand = 1, () => input.hand = 0);
 bindHold('left', () => input.btnSteer = 1, () => input.btnSteer = 0);
 bindHold('right', () => input.btnSteer = -1, () => input.btnSteer = 0);
@@ -851,6 +860,7 @@ function openSettings() {
   showCard(`<h2>Settings</h2><div class="set">
     <label>Steering</label>${sel('steer', [['wheel', 'Virtual wheel'], ['slider', 'Sliding control'], ['buttons', 'Left / right buttons']])}
     <label>Wheel rotation (full lock)</label>${sel('wheelDeg', [['180', '180°'], ['270', '270°'], ['360', '360° (one full turn)'], ['540', '540°'], ['720', '720° (two turns)']])}
+    <label>Pedals</label>${sel('pedals', [['slider', 'Sliders (press higher = more)'], ['buttons', 'On / off buttons']])}
     <label>Steering sensitivity</label>${rng('steerSens', 0.5, 2, 0.05)}
     <label>Camera sensitivity</label>${rng('camSens', 0.3, 2.5, 0.05)}
     <label>Chase distance</label>${rng('camDist', 4, 12, 0.1)}
@@ -921,6 +931,7 @@ function applySettings() {
   const isSlider = S.steer === 'slider', isBtn = S.steer === 'buttons';
   ctl('steer').className = 'ctl' + (isSlider ? ' slider' : isBtn ? ' buttons' : '');
   ctl('left').classList.toggle('show', isBtn); ctl('right').classList.toggle('show', isBtn);
+  ctl('gas').classList.toggle('slide', S.pedals === 'slider'); ctl('brake').classList.toggle('slide', S.pedals === 'slider');
   const manual = S.auto === false || S.auto === 'false';
   ctl('up').style.display = manual ? 'grid' : 'none'; ctl('down').style.display = manual ? 'grid' : 'none';
   for (const [k, def] of Object.entries(DEF_LAYOUT)) {
@@ -1174,7 +1185,7 @@ function placeBumpProps() {
   const bm = [], sg = [], Yv = new THREE.Vector3(0, 1, 0);
   for (const b of city.bumps || []) {
     const rot = Math.atan2(-b.fz, b.fx), lx = -b.fz, lz = b.fx, n = Math.ceil(b.hw * 2);
-    for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2); bm.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + lx * o, 0.02, b.z + lz * o), new THREE.Quaternion().setFromAxisAngle(Yv, rot), new THREE.Vector3(1, 1.45, 1))); }
+    for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2); bm.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + lx * o, 0.02, b.z + lz * o), new THREE.Quaternion().setFromAxisAngle(Yv, rot), new THREE.Vector3(1.9, 1.75, 1))); }
     for (const sd of [-1, 1]) sg.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + lx * sd * (b.hw + 1.4) - b.fx * sd * 14, 0, b.z + lz * sd * (b.hw + 1.4) - b.fz * sd * 14), new THREE.Quaternion().setFromAxisAngle(Yv, rot + (sd > 0 ? 0 : Math.PI)), new THREE.Vector3(1, 1, 1)));
   }
   propInstances('PROP_SpeedBump', bm); propInstances('PROP_SignBump', sg);
