@@ -212,3 +212,16 @@
 - Backup arrives, follows the player, and leaves on 10-8.
 
 **Not verified:** spoken radio and siren audio on the tablet (no audio in headless).
+
+## Session 5d: interior fix (dashboard height, steering wheel, pillars)
+
+- **Steering wheel bug:** the two main spokes were rotated 90° the wrong way, so one stuck straight up (the "slab" above the hub) and one went straight down. The spokes now run out to 3 and 9 o'clock behind the button pads; trucks get a proper four-spoke wheel.
+- **Wheel details:** flatter, satin airbag cover (it looked like a shiny ball). The column is shorter and the shroud and stalks are tucked under the hub. The wheel is 4.5 cm higher.
+- **Dashboard lifted:**
+  - Taller dash body with a sloped top pad, clamped under each car's windscreen line.
+  - Dash face moved to x=0.56. The cluster, gauge rings, wide display, centre screen, vents, start button and glovebox now sit on that face. The cluster used to be half buried inside the dash, which is why the gauges looked tiny.
+  - The centre stack moved so the HVAC knobs are no longer hidden inside it.
+  - The bright carbon strip is now satin black with a thin aluminium line.
+- **A-pillars and roof inside:** the glasshouse shell gets an inward solidify with a dark trim material, so the cabin no longer shows body paint.
+- **Eye point:** 3 cm lower.
+- **Checked in the game:** Sable (binnacle), Crest (classic, portrait screen), Solenne (wide), Atlas (truck wheel).

@@ -1,9 +1,9 @@
-Aurex Lyra (game build) triangles: 132,176
-   24,044  VEH_Lyra_Interior
+Aurex Lyra (game build) triangles: 135,284
+   24,012  VEH_Lyra_Interior
    13,968  ENG_VX8_ExhaustTurbo
    11,684  VEH_Lyra_ExteriorTrim
    10,238  VEH_Lyra_Body
-    9,168  VEH_Lyra_SteeringWheel
+   10,160  VEH_Lyra_SteeringWheel
     8,800  ENG_VX8_Intake
     5,188  VEH_Lyra_Wheel_FL
     5,188  VEH_Lyra_Wheel_FR
@@ -12,13 +12,13 @@ Aurex Lyra (game build) triangles: 132,176
     4,464  ENG_VX8_Accessories
     3,932  ENG_Bay_Ancillaries
     3,928  VEH_Lyra_Glass
+    3,712  VEH_Lyra_Greenhouse
     3,244  VEH_Lyra_Brake_FL
     3,244  VEH_Lyra_Brake_FR
     3,244  VEH_Lyra_Brake_RL
     3,244  VEH_Lyra_Brake_RR
     2,626  VEH_Lyra_Hood
     2,084  VEH_Lyra_Seats
-    1,564  VEH_Lyra_Greenhouse
     1,232  VEH_Lyra_Lights
       520  ENG_VX8_Block
        96  VEH_Lyra_Wiper_1

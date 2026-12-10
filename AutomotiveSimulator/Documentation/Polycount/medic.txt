@@ -1,5 +1,5 @@
-Corvan Medic (game build) triangles: 116,780
-   30,580  VEH_Medic_Interior
+Corvan Medic (game build) triangles: 120,976
+   30,516  VEH_Medic_Interior
    11,456  VEH_Medic_ExteriorTrim
    10,234  VEH_Medic_Body
     8,020  ENG_I4_Block
@@ -7,13 +7,13 @@ Corvan Medic (game build) triangles: 116,780
     6,284  VEH_Medic_Wheel_FR
     6,284  VEH_Medic_Wheel_RL
     6,284  VEH_Medic_Wheel_RR
-    5,168  VEH_Medic_SteeringWheel
+    6,160  VEH_Medic_SteeringWheel
+    6,112  VEH_Medic_Greenhouse
     3,932  ENG_Bay_Ancillaries
     3,680  VEH_Medic_Brake_FL
     3,680  VEH_Medic_Brake_FR
     3,680  VEH_Medic_Brake_RL
     3,680  VEH_Medic_Brake_RR
-    2,844  VEH_Medic_Greenhouse
     1,292  VEH_Medic_Seats
     1,264  VEH_Medic_Lights
     1,114  VEH_Medic_Hood

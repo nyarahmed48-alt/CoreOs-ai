@@ -521,7 +521,7 @@ function updateCamera(dt) {
     fov = 58 + Math.min(14, pv.speed * 0.25);
   } else {
     player.updateMatrixWorld(true);
-    const local = camMode === 2 ? (ud.sock ? ud.sock.position.clone().add(new THREE.Vector3(-0.05, 0.02, 0)) : new THREE.Vector3(0, 1.2, 0.38)) : new THREE.Vector3(g.a + g.cgx - 0.6, g.roof + 0.05, 0);
+    const local = camMode === 2 ? (ud.sock ? ud.sock.position.clone().add(new THREE.Vector3(-0.05, -0.01, 0)) : new THREE.Vector3(0, 1.2, 0.38)) : new THREE.Vector3(g.a + g.cgx - 0.6, g.roof + 0.05, 0);
     pos = local.applyMatrix4(camMode === 2 ? ud.body.matrixWorld : ud.off.matrixWorld);
     if (camMode === 2) { const rt = new THREE.Vector3(Math.sin(pv.h), 0, Math.cos(pv.h)); pos.addScaledVector(f, clamp(-pv.ax * 0.006, -0.05, 0.05)).addScaledVector(rt, clamp(pv.ay * 0.004, -0.04, 0.04)); }
     const fwd = fy.clone(); fwd.y = -0.06 - look.pitch * 0.5;

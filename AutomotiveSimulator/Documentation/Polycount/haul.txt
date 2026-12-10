@@ -1,5 +1,5 @@
-Corvan Haul (game build) triangles: 112,736
-   30,580  VEH_Haul_Interior
+Corvan Haul (game build) triangles: 116,932
+   30,516  VEH_Haul_Interior
    10,234  VEH_Haul_Body
     8,020  ENG_I4_Block
     7,412  VEH_Haul_ExteriorTrim
@@ -7,13 +7,13 @@ Corvan Haul (game build) triangles: 112,736
     6,284  VEH_Haul_Wheel_FR
     6,284  VEH_Haul_Wheel_RL
     6,284  VEH_Haul_Wheel_RR
-    5,168  VEH_Haul_SteeringWheel
+    6,160  VEH_Haul_SteeringWheel
+    6,112  VEH_Haul_Greenhouse
     3,932  ENG_Bay_Ancillaries
     3,680  VEH_Haul_Brake_FL
     3,680  VEH_Haul_Brake_FR
     3,680  VEH_Haul_Brake_RL
     3,680  VEH_Haul_Brake_RR
-    2,844  VEH_Haul_Greenhouse
     1,292  VEH_Haul_Seats
     1,264  VEH_Haul_Lights
     1,114  VEH_Haul_Hood

@@ -1,13 +1,14 @@
-Brannock Crest (game build) triangles: 126,210
-   30,548  VEH_Crest_Interior
+Brannock Crest (game build) triangles: 129,606
+   30,516  VEH_Crest_Interior
    17,432  VEH_Crest_ExteriorTrim
    10,242  VEH_Crest_Body
     9,964  ENG_I4_Block
-    5,860  VEH_Crest_SteeringWheel
+    6,852  VEH_Crest_SteeringWheel
     5,044  VEH_Crest_Wheel_FL
     5,044  VEH_Crest_Wheel_FR
     5,044  VEH_Crest_Wheel_RL
     5,044  VEH_Crest_Wheel_RR
+    4,352  VEH_Crest_Greenhouse
     4,160  VEH_Crest_Brake_FL
     4,160  VEH_Crest_Brake_FR
     4,160  VEH_Crest_Brake_RL
@@ -16,7 +17,6 @@ Brannock Crest (game build) triangles: 126,210
     3,176  VEH_Crest_Glass
     2,196  VEH_Crest_Hood
     2,084  VEH_Crest_Seats
-    1,916  VEH_Crest_Greenhouse
     1,848  VEH_Crest_Lights
        96  VEH_Crest_Wiper_1
        96  VEH_Crest_Wiper_2

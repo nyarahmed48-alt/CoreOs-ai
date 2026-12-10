@@ -1,14 +1,15 @@
-Corvan Sentinel (game build) triangles: 124,650
-   30,548  VEH_Sentinel_Interior
+Corvan Sentinel (game build) triangles: 127,838
+   30,516  VEH_Sentinel_Interior
    14,216  VEH_Sentinel_ExteriorTrim
    10,250  VEH_Sentinel_Body
     8,020  ENG_I4_Block
+    6,856  VEH_Sentinel_SteeringWheel
     6,284  VEH_Sentinel_Wheel_FL
     6,284  VEH_Sentinel_Wheel_FR
     6,284  VEH_Sentinel_Wheel_RL
     6,284  VEH_Sentinel_Wheel_RR
-    5,864  VEH_Sentinel_SteeringWheel
     3,932  ENG_Bay_Ancillaries
+    3,856  VEH_Sentinel_Greenhouse
     3,816  VEH_Sentinel_Glass
     3,680  VEH_Sentinel_Brake_FL
     3,680  VEH_Sentinel_Brake_FR
@@ -16,7 +17,6 @@ Corvan Sentinel (game build) triangles: 124,650
     3,680  VEH_Sentinel_Brake_RR
     2,628  VEH_Sentinel_Hood
     2,084  VEH_Sentinel_Seats
-    1,628  VEH_Sentinel_Greenhouse
     1,612  VEH_Sentinel_Lights
        96  VEH_Sentinel_Wiper_1
        96  VEH_Sentinel_Wiper_2

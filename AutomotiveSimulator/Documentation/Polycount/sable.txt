@@ -1,14 +1,15 @@
-Corvan Sable (game build) triangles: 114,378
-   26,708  VEH_Sable_Interior
+Corvan Sable (game build) triangles: 117,566
+   26,676  VEH_Sable_Interior
    12,280  VEH_Sable_ExteriorTrim
    10,250  VEH_Sable_Body
     8,020  ENG_I4_Block
-    5,864  VEH_Sable_SteeringWheel
+    6,856  VEH_Sable_SteeringWheel
     4,868  VEH_Sable_Wheel_FL
     4,868  VEH_Sable_Wheel_FR
     4,868  VEH_Sable_Wheel_RL
     4,868  VEH_Sable_Wheel_RR
     3,932  ENG_Bay_Ancillaries
+    3,856  VEH_Sable_Greenhouse
     3,816  VEH_Sable_Glass
     3,680  VEH_Sable_Brake_FL
     3,680  VEH_Sable_Brake_FR
@@ -17,7 +18,6 @@ Corvan Sable (game build) triangles: 114,378
     2,756  VEH_Sable_Lights
     2,628  VEH_Sable_Hood
     2,084  VEH_Sable_Seats
-    1,628  VEH_Sable_Greenhouse
        96  VEH_Sable_Wiper_1
        96  VEH_Sable_Wiper_2
        24  VEH_Sable_Interior_Wood
