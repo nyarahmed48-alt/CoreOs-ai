@@ -128,9 +128,10 @@ M["bar_r"] = mat("M_Light_BarR", (0.5, 0.0, 0.0), emission=(1.0, 0.02, 0.02), es
 M["bar_b"] = mat("M_Light_BarB", (0.0, 0.05, 0.5), emission=(0.05, 0.2, 1.0), estr=3)
 M["bar_a"] = mat("M_Light_BarA", (0.5, 0.3, 0.0), emission=(1.0, 0.55, 0.0), estr=3)
 M["bar_w"] = mat("M_Light_BarW", (0.8, 0.8, 0.8), emission=(1.0, 1.0, 1.0), estr=1)
-LIV = {"police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03)}
+LIV = {"traffic": (0.98, 0.78, 0.02), "police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03)}
 if S.get("livery"):
     M["livery"] = mat("M_Livery_" + S["livery"], LIV[S["livery"]], rough=0.35, coat=1.0)
+    M["livery2"] = mat("M_Livery_Blue", (0.02, 0.12, 0.55), rough=0.35, coat=1.0)
 
 # carbon fibre (procedural weave, exported as base colour only)
 def carbon():
@@ -638,7 +639,15 @@ if S.get("lightbar"):
 if S.get("livery"):
     for s_ in (1, -1):
         for zz in (S["handle_z"] - 0.20, S["handle_z"] - 0.36):
-            strip(ext, [(x, s_*3, zz) for x in np.linspace(AXLE_R + 0.15, AXLE_F - 0.15, 18)], (0, -s_, 0), 0.08, 0.0015, M["livery"], depth=0.004)
+            if S["livery"] == "traffic":   # two-row yellow/blue check
+                xs = np.linspace(AXLE_R - 0.35, AXLE_F + 0.25, 11)
+                row = 0 if zz > S["handle_z"] - 0.3 else 1
+                for k in range(10):
+                    strip(ext, [(x, s_*3, zz) for x in np.linspace(xs[k], xs[k + 1], 3)], (0, -s_, 0), 0.08, 0.0015,
+                          M["livery"] if (k + row) % 2 == 0 else M["livery2"], depth=0.004)
+            else:
+                strip(ext, [(x, s_*3, zz) for x in np.linspace(AXLE_R + 0.15, AXLE_F - 0.15, 18)], (0, -s_, 0), 0.08, 0.0015, M["livery"], depth=0.004)
+        if S["livery"] == "traffic": continue
         word = {"police": "POLICE", "dot": "HIGHWAY SERVICE", "medic": "AMBULANCE"}[S["livery"]]
         tm = text_mesh(word, 0.11 if len(word) < 10 else 0.075, 0.003, 1.1)
         mtx = on_surface(((AXLE_F + AXLE_R)/2 + 0.05, s_*3, S["handle_z"] - 0.28), (0, -s_, 0), off=0.004)

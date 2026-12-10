@@ -225,3 +225,36 @@
 - **A-pillars and roof inside:** the glasshouse shell gets an inward solidify with a dark trim material, so the cabin no longer shows body paint.
 - **Eye point:** 3 cm lower.
 - **Checked in the game:** Sable (binnacle), Crest (classic, portrait screen), Solenne (wide), Atlas (truck wheel).
+
+## Session 6: realism pass, on foot, traffic control, DOT, patrol, career
+
+- **Physics:**
+  - Tyre load sensitivity with lateral load transfer and anti-roll bars.
+  - Tyre temperature and wear; wear is saved and new tyres cost $400.
+  - Brake bias. Wheels can lock with ABS off.
+  - Coolant temperature: limp mode above 112 °C, higher idle when cold.
+  - Gearbox shifts by throttle, with kickdown and a rev-match blip.
+  - Surfaces (road, kerb, grass, gravel). Puddles and aquaplaning in the rain. Damage pulls the car to one side.
+- **Garage setup:** suspension stiffness, brake balance and gearing (free).
+- **On foot:**
+  - 🚪 button or F to get out and back in. Walk and jog; a passing car can hit you.
+  - First- or third-person camera. The third-person camera pulls in and up when the car is behind you, and the cluster hides while you walk.
+- **Traffic control at crashes:** on foot at the scene you choose which side GOes or STOPs. Letting both sides go at once is penalised, and drivers honk if you hold them too long.
+- **Two kinds of police:**
+  - Traffic police drive the new Brannock **Vigil** SUV (yellow/blue check, push bar) and handle crashes and jams.
+  - Patrol drives the Sentinel and handles speeders (pull over → talk → ticket), stolen-car pursuits, suspicious vehicles and disturbances.
+- **DOT job (Warden):**
+  - Debris pickup, potholes and lane closures (4 cones).
+  - Towing broken-down cars to the depot on a hitch.
+- **Courier job:** fragile cargo. Freight trailer on the big trucks.
+- **Ambulance:** 290 kW, 7 gears, AWD; AI medic units are faster too.
+- **World:**
+  - Speed limit sign and 6 speed cameras. Police can pull you over (ticket, or escape).
+  - Traffic personalities: timid, normal, aggressive, slow reactions, red-light runners. Cars dodge around crashes.
+  - Rush hour (fuller roads) and quiet nights. Random roadworks. More traffic overall.
+- **Career:** Rookie → Regular → Senior → Expert → Legend; each rank adds +10% pay.
+- **Feel:** speed FOV, cockpit head roll and shake, off-road jitter, vibration. New gravel and rain-on-roof sounds, squeal that follows slip, cabin-filtered wind.
+- **Replay:** last 15 s from TV cameras (menu or Y).
+- **Graphics and performance:** glow halos on lamps and car lights at night; FPS counter; auto resolution.
+- **Not done:** driving school and bus routes.
+- **Not verified:** feel and audio on the tablet.

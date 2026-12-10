@@ -135,6 +135,16 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
 .ph-card.warn{background:#3a2208;color:#ffcf7a}
 .ph-back{background:none;border:none;color:#4ea8ff;font:600 16px Barlow,sans-serif;padding:4px 0}
 .ph-home{height:6px;width:110px;border-radius:3px;background:#8a97a8;border:none;margin:10px auto 14px;padding:0}
+#limit{position:absolute;right:194px;top:112px;width:50px;height:50px;border-radius:50%;background:#fff;border:6px solid #d0302a;color:#111;display:none;place-items:center;font:800 21px/1 "Barlow Condensed";box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#limit.over{animation:lim .6s infinite alternate}@keyframes lim{to{background:#ffd0cc}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30}
+#fps{position:fixed;left:50%;bottom:2px;transform:translateX(-50%);font:600 11px Barlow;color:#9fb;opacity:.8;display:none;z-index:6;pointer-events:none}
+#flow{position:fixed;left:50%;bottom:98px;transform:translateX(-50%);display:none;gap:10px;align-items:stretch;z-index:15;pointer-events:auto}
+#flow button{width:172px;border-radius:16px;border:2px solid rgba(255,255,255,.25);padding:8px 10px;color:#fff;font:600 13px Barlow;display:flex;flex-direction:column;gap:2px;align-items:center}
+#flow button b{font:800 30px/1.05 "Barlow Condensed"}#flow button small{opacity:.8}
+#flow button.go{background:rgba(31,143,78,.85);border-color:#3ddc84}#flow button.stop{background:rgba(176,30,24,.85);border-color:#ff5a4e}
+#flow .mid{background:rgba(10,14,20,.75);border-radius:14px;padding:8px 12px;text-align:center;font:600 13px/1.35 Barlow;color:#dfe6ee}#flow .mid b{font:800 22px "Barlow Condensed";color:var(--amber)}
+@media (max-width:700px){#limit{right:140px;top:80px}}
 #lapHUD{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(10,12,16,.7);border-radius:14px;padding:6px 18px;color:#fff;text-align:center;z-index:5;display:none;font-family:"Barlow Condensed",sans-serif}
 #lapHUD b{display:block;font-size:34px;font-variant-numeric:tabular-nums}
 #lapHUD span{font-size:15px;color:#b9c3cf}
@@ -148,6 +158,7 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
   <div id="job" class="panel"><b id="jobT"></b><div class="meta num"><span id="jobD"></span><span id="jobTime"></span><span id="jobFare"></span></div><div class="say" id="jobSay"></div></div>
   <div id="mm"><canvas id="mmc" width="340" height="340"></canvas></div>
   <div id="gpsd"></div>
+  <div id="limit">50</div>
   <div id="cluster" class="panel">
     <div><div id="spd" class="num">0</div><div id="unit">km/h</div></div>
     <div id="gear" class="num">D1</div>
@@ -186,6 +197,7 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
   <div class="ctl btn" id="ctl-down" data-c="down">−</div>
   <div class="ctl btn tb" id="ctl-menu" data-c="menu" data-tb="1">☰</div>
   <div class="ctl" id="ctl-act" data-c="act">ENTER</div>
+  <div class="ctl btn tb" id="ctl-door" data-c="door" data-tb="1" style="width:74px;font-size:14px">🚪 OUT</div>
 </div>
 <div class="ov" id="ov"><div class="card panel" id="ovc"></div></div>
 <div id="splash">

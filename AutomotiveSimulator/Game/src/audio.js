@@ -12,7 +12,7 @@ const PROFILES = {
 };
 
 export class Audio {
-  constructor() { this.ctx = null; this.vol = 0.8; }
+  constructor() { this.ctx = null; this.vol = 0.8; this.env = { wet: 0, cabin: false, off: 0 }; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -32,6 +32,8 @@ export class Audio {
     this.tyre = noise('bandpass', 1300, 4, 0);
     this.wind = noise('lowpass', 500, 0.7, 0);
     this.city = noise('lowpass', 220, 0.5, 0.05);
+    this.gravel = noise('lowpass', 380, 0.9, 0);      // off-road rumble
+    this.roof = noise('highpass', 2200, 0.5, 0);      // rain drumming on the roof
     // engine graph
     this.eng = {};
     const e = this.eng;
@@ -103,8 +105,13 @@ export class Audio {
       set(e.turbo.fl.frequency, 2000 + veh.rpm * 0.6);
       set(e.clat.ga.gain, active && p.clatter ? p.clatter * 0.04 * (0.4 + thr) : 0);
     }
-    set(this.tyre.ga.gain, active ? Math.min(0.35, veh.slip * 0.4) * Math.min(1, spd / 4) : 0, 0.04);
-    set(this.wind.ga.gain, active ? Math.min(0.25, spd * spd / 4000) : 0);
+    const off = this.env.off, onRoad = off ? 0.25 : 1;
+    set(this.tyre.ga.gain, active ? Math.min(0.38, veh.slip * 0.45) * Math.min(1, spd / 4) * onRoad : 0, 0.04);
+    set(this.tyre.fl.frequency, 900 + Math.min(1, veh.slip) * 700 + (veh.lockF || 0) * 300, 0.05);
+    set(this.gravel.ga.gain, active ? off * Math.min(0.45, spd / 30) * (off > 1 ? 0.7 : 1) : 0, 0.08);
+    set(this.roof.ga.gain, this.env.wet * (this.env.cabin ? 0.22 : 0.07), 0.3);
+    set(this.wind.ga.gain, active ? Math.min(0.3, spd * spd / 3600) * (this.env.cabin ? 0.6 : 1) : 0);
+    set(this.wind.fl.frequency, 350 + spd * 12);
     if (veh.shifted) { set(e.vol.gain, 0.02, 0.01); this.click(); veh.shifted = 0; }
   }
   burst(freq, dur, gain, type = 'lowpass') {

@@ -11,7 +11,8 @@ export class Traffic {
     this.city = city; this.R = rnd; this.cars = [];
     for (let k = 0; k < count; k++) {
       const v = makeCar(types[k % types.length]);
-      const ai = { v, i: 0, j: 0, d: [1, 0], off: 1.75, s: 0, len: 1, speed: 0, cruise: 10 + rnd() * 5, phase: 'road', next: null, wait: 0, horn: 0, x: 0, z: 0, h: 0, spin: 0 };
+      const style = rnd() < 0.15 ? 0.8 : rnd() < 0.2 ? 1.25 : 1;   // cautious / normal / aggressive drivers
+      const ai = { v, style, react: rnd() < 0.1 ? 2.6 : 0.35 + rnd() * 0.9, greenT: 0, i: 0, j: 0, d: [1, 0], off: 1.75, s: 0, len: 1, speed: 0, cruise: (10 + rnd() * 5) * style, phase: 'road', next: null, wait: 0, horn: 0, x: 0, z: 0, h: 0, spin: 0 };
       this.place(ai, true);
       this.cars.push(ai);
     }
@@ -47,6 +48,18 @@ export class Traffic {
     ai.len = ai.S.distanceTo(ai.E); ai.s = 0; ai.committed = false;
     ai.blink = same(ai.next, r) ? 1 : (ai.next[0] === -r[0] && ai.next[1] === -r[1]) ? -1 : 0;
   }
+  // drop a car onto the road near a reference car: behind it in its lane, or on the opposite side approaching
+  spawnNear(ai, ref, back, opposite) {
+    const d = opposite ? [-ref.d[0], -ref.d[1]] : ref.d;
+    let i = opposite ? ref.i + ref.d[0] : ref.i, j = opposite ? ref.j + ref.d[1] : ref.j;
+    const sRef = opposite ? 34 - ref.s : ref.s;            // where the scene is along this segment
+    let sv = sRef - back;
+    if (sv < 0) {                                          // spill back onto the previous block, heading straight on
+      i -= d[0]; j -= d[1]; if (!this.valid(i, j, d)) return false;
+      this.startSeg(ai, i, j, d, opposite ? 1.75 : ref.off); ai.next = d; ai.blink = 0; sv = ai.len + sv - 15; if (sv < 0) return false;
+    } else this.startSeg(ai, i, j, d, opposite ? 1.75 : ref.off);
+    ai.s = Math.min(sv, ai.len - 1); ai.speed = opposite ? ai.cruise * 0.6 : 0; ai.wait = 0; return true;
+  }
   startTurn(ai) {
     const d = ai.d, d2 = ai.next, bi = ai.i + d[0], bj = ai.j + d[1];
     const d3 = this.pickNext(bi + d2[0], bj + d2[1], d2);
@@ -64,13 +77,16 @@ export class Traffic {
   }
   update(dt, player, others, wet = 0) {
     const st = this.city.state;
-    const all = this.cars.map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
+    const all = this.cars.filter(a => !a.asleep).map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
     for (const ai of this.cars) {
+      if (ai.asleep) { ai.v.root.visible = false; continue; }
+      const dodging = (ai.dodgeC || 0) > 1;
       // leader search
       const hx = Math.cos(ai.h), hz = -Math.sin(ai.h);
       let gap = 99;
       for (const o of all) {
         if (o.ref === ai) continue;
+        if (dodging && o.ref && (o.ref.stalled || (ai.ghost > 0 && Math.cos(o.ref.h - ai.h) < 0))) continue;
         const rx = o.x - ai.x, rz = o.z - ai.z;
         const ahead = rx * hx + rz * hz; if (ahead <= 0 || ahead > 30) continue;
         const lat = Math.abs(rx * hz - rz * hx);
@@ -80,6 +96,9 @@ export class Traffic {
       if (ai.phase === 'road') {
         const toStop = ai.len - ai.s;
         const light = st[ai.d[0] !== 0 ? 'A' : 'B'];
+        if (ai.rogue) ai.committed = true;     // fleeing / speeding drivers run the lights
+        ai.greenT = light === 'Green' ? ai.greenT + dt : 0;
+        if (ai.speed < 0.5 && light === 'Green' && ai.greenT < ai.react) target = 0;   // reaction time when it turns green
         if (!ai.committed && toStop < 45) {
           if (light === 'Green') { if (toStop < 3) ai.committed = true; }
           else if (light === 'Amber' && toStop < ai.speed * ai.speed / 8 + 1) ai.committed = true;
@@ -87,11 +106,16 @@ export class Traffic {
         }
         if (!ai.committed && light !== 'Green' && toStop < 0.6) target = 0;
       }
-      target = Math.min(target, Math.max(0, gap * 0.9));
+      target = Math.min(target, Math.max(0, gap * (ai.style > 1 ? 1.05 : 0.9)));
+      if (ai.vcap != null) target = Math.min(target, ai.vcap);
+      if (ai.holdAt != null) target = Math.min(target, ai.holdAt < 0.6 ? 0 : Math.sqrt(2 * 4 * ai.holdAt));
+      if (dodging) target = Math.min(target, 7);
+      ai.dodgeC = (ai.dodgeC || 0) + Math.max(-dt * 1.6, Math.min(dt * 1.6, (ai.dodge || 0) - (ai.dodgeC || 0)));
       if (ai.wait > 0) { ai.wait -= dt; target = 0; }
       if (ai.stalled) target = 0; else if (ai.yieldT > 0) { ai.yieldT -= dt; target = Math.min(target, ai.pull > 0.8 ? 0 : 4); }
-      ai.pull = Math.max(0, Math.min(1, (ai.pull || 0) + (ai.yieldT > 0 && ai.phase === 'road' && !ai.stalled ? dt * 0.9 : -dt * 0.35)));
-      const acc = target > ai.speed ? 2.6 : -7;
+      if (ai.pulled) target = Math.min(target, ai.pull > 0.8 ? 0 : 5);
+      ai.pull = Math.max(0, Math.min(1, (ai.pull || 0) + ((ai.pulled || (ai.yieldT > 0 && !ai.stalled)) && ai.phase === 'road' ? dt * 0.9 : -dt * 0.35)));
+      const acc = target > ai.speed ? 2.6 * ai.style : -7;
       ai.speed = Math.max(0, ai.speed + Math.sign(target - ai.speed) * Math.min(Math.abs(target - ai.speed), Math.abs(acc) * dt));
       ai.braking = target < ai.speed - 0.5 || ai.speed < 0.3;
       // advance
@@ -102,7 +126,7 @@ export class Traffic {
         }
         if (ai.phase === 'road') {
           const p = ai.S.clone().lerp(ai.E, Math.min(1, ai.s / ai.len));
-          const po = ai.pull * Math.max(0, 6.1 - ai.off); ai.x = p.x - ai.d[1] * po; ai.z = p.z + ai.d[0] * po; ai.h = Math.atan2(-ai.d[1], ai.d[0]);
+          const po = ai.pull * Math.max(0, 6.1 - ai.off) - (ai.dodgeC || 0); ai.x = p.x - ai.d[1] * po; ai.z = p.z + ai.d[0] * po; ai.h = Math.atan2(-ai.d[1], ai.d[0]);
         }
       }
       if (ai.phase === 'turn') {
@@ -124,7 +148,7 @@ export class Traffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' && !same(ai.d, ai.next) ? (same(ai.next, right(ai.d)) ? -0.35 : 0.35) : 0);
       v.setBrake(ai.braking);
-      v.setBlink && v.setBlink(ai.stalled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
+      v.setBlink && v.setBlink(ai.stalled || ai.pulled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.dodgeC > 0.3 ? -1 : ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
       v.update && v.update(dt);
       const far = Math.hypot(ai.x - player.x, ai.z - player.z) > 320;
       v.root.visible = !far;

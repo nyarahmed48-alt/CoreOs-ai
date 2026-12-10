@@ -202,7 +202,7 @@ export class RoadWorld {
     this.roadHash = new Map();
     for (const e of this.g.edges) for (const p of e.raw) {
       const k = Math.floor(p.x / 25) + ',' + Math.floor(p.z / 25);
-      (this.roadHash.get(k) || this.roadHash.set(k, []).get(k)).push([p.x, p.z, e.hwid + (e.hw ? 4 : 3.6)]);
+      (this.roadHash.get(k) || this.roadHash.set(k, []).get(k)).push([p.x, p.z, e.hwid + (e.hw ? 4 : 3.6), e]);
     }
   }
   asphaltTex() {
@@ -218,6 +218,15 @@ export class RoadWorld {
       for (const [px, pz, h] of l) if (Math.hypot(px - x, pz - z) < h + r) return false;
     }
     return true;
+  }
+  // nearest road sample: distance from the centre line, half width, highway flag (surfaces, speed limits)
+  roadInfo(x, z) {
+    const cx = Math.floor(x / 25), cz = Math.floor(z / 25); let best = null, bd = 1e9;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = this.roadHash.get((cx + i) + ',' + (cz + j)); if (!l) continue;
+      for (const q of l) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q[3]; } }
+    }
+    return best ? { d: bd, hwid: best.hwid, hw: best.hw } : null;
   }
   free(x, z, r) {
     const cx = Math.floor(x / 40), cz = Math.floor(z / 40);
@@ -450,6 +459,11 @@ export class RoadTraffic {
     this.startEdge(ai, e, this.w.track || this.R() < 0.5 ? 1 : -1, Math.floor(this.R() * e.lanes));
     ai.s = this.R() * e.len * 0.8; ai.speed = ai.cruise * 0.6;
   }
+  spawnNear(ai, ref, back, opposite) {
+    const sv = (opposite ? ref.e.len - ref.s : ref.s) - back; if (sv < 2) return false;
+    this.startEdge(ai, ref.e, opposite ? -ref.dir : ref.dir, opposite ? 0 : ref.lane || 0); ai.s = sv;
+    ai.speed = opposite ? ai.cruise * 0.6 : 0; ai.wait = 0; return true;
+  }
   endNode(e, dir) { return dir > 0 ? e.b : e.a; }
   startEdge(ai, e, dir, lane) {
     ai.e = e; ai.dir = dir; ai.lane = Math.min(lane, e.lanes - 1); ai.off = 1.75 + ai.lane * LANE; ai.s = 0; ai.phase = 'road';
@@ -478,12 +492,15 @@ export class RoadTraffic {
     ai.clen = Math.max(1, ai.curve.getLength()); ai.t = 0; ai.phase = 'turn'; ai.lane2 = lane;
   }
   update(dt, player, others, wet = 0) {
-    const all = this.cars.map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
+    const all = this.cars.filter(a => !a.asleep).map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
     for (const ai of this.cars) {
+      if (ai.asleep) { ai.v.root.visible = false; continue; }
+      const dodging = (ai.dodgeC || 0) > 1;
       const hx = Math.cos(ai.h), hz = -Math.sin(ai.h);
       let gap = 99;
       for (const o of all) {
         if (o.ref === ai) continue;
+        if (dodging && o.ref && (o.ref.stalled || (ai.ghost > 0 && Math.cos(o.ref.h - ai.h) < 0))) continue;
         const rx = o.x - ai.x, rz = o.z - ai.z, ahead = rx * hx + rz * hz;
         if (ahead <= 0 || ahead > 40) continue;
         if (Math.abs(rx * hz - rz * hx) < (ai.phase === 'turn' ? 2.6 : 2.0)) gap = Math.min(gap, ahead - 5.5);
@@ -492,7 +509,7 @@ export class RoadTraffic {
       if (ai.phase === 'road') {
         const toEnd = ai.e.len - ai.s;
         if (ai.junction || ai.blink) target = Math.min(target, Math.max(6, Math.sqrt(2 * 3 * Math.max(0, toEnd)) + 6));
-        if (ai.junction && toEnd < 3) {
+        if (ai.junction && toEnd < 3 && !ai.rogue) {
           const holder = this.res.get(ai.next.node);
           if (holder && holder !== ai && holder.phase === 'turn') target = 0;
         }
@@ -504,10 +521,15 @@ export class RoadTraffic {
         }
       } else target = Math.min(target, ai.next.e === ai.e ? 4 : 7.5);
       target = Math.min(target, Math.max(0, gap * (ai.style > 1 ? 1.1 : 0.85)));
+      if (ai.vcap != null) target = Math.min(target, ai.vcap);
+      if (ai.holdAt != null) target = Math.min(target, ai.holdAt < 0.6 ? 0 : Math.sqrt(2 * 4 * ai.holdAt));
+      if (dodging) target = Math.min(target, 7);
+      ai.dodgeC = (ai.dodgeC || 0) + Math.max(-dt * 1.6, Math.min(dt * 1.6, (ai.dodge || 0) - (ai.dodgeC || 0)));
+      if (ai.pulled) target = Math.min(target, ai.pull > 0.8 ? 0 : 5);
       if (ai.wait > 0) { ai.wait -= dt; target = 0; }
       if (ai.stalled) target = 0; else if (ai.yieldT > 0) { ai.yieldT -= dt; target = Math.min(target, ai.pull > 0.8 ? 0 : 4); }
       // pull over to the kerb for emergency vehicles, then ease back into the lane
-      ai.pull = Math.max(0, Math.min(1, (ai.pull || 0) + (ai.yieldT > 0 && ai.phase === 'road' && !ai.stalled ? dt * 0.9 : -dt * 0.35)));
+      ai.pull = Math.max(0, Math.min(1, (ai.pull || 0) + ((ai.pulled || (ai.yieldT > 0 && !ai.stalled)) && ai.phase === 'road' ? dt * 0.9 : -dt * 0.35)));
       const acc = target > ai.speed ? 2.4 * ai.style : -7.5;
       ai.speed = Math.max(0, ai.speed + Math.sign(target - ai.speed) * Math.min(Math.abs(target - ai.speed), Math.abs(acc) * dt));
       ai.braking = target < ai.speed - 0.5 || ai.speed < 0.3;
@@ -520,7 +542,7 @@ export class RoadTraffic {
           else ai.s = ai.e.len;
         }
         if (ai.phase === 'road') {
-          const p = this.w.lanePos(ai.e, ai.dir, ai.s, ai.off + (ai.pull > 0 ? ai.pull * Math.max(0, ai.e.hwid - 1.15 - ai.off) : 0));
+          const p = this.w.lanePos(ai.e, ai.dir, ai.s, ai.off + (ai.pull > 0 ? ai.pull * Math.max(0, ai.e.hwid - 1.15 - ai.off) : 0) - (ai.dodgeC || 0));
           ai.x = p.x; ai.z = p.z; ai.h = Math.atan2(-p.fz, p.fx);
         }
       }
@@ -542,7 +564,7 @@ export class RoadTraffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' ? -ai.blink * 0.35 : 0);
       v.setBrake(ai.braking);
-      v.setBlink && v.setBlink(ai.stalled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.lc != null ? (ai.lc > ai.off ? 1 : -1) : ai.blink);
+      v.setBlink && v.setBlink(ai.stalled || ai.pulled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.dodgeC > 0.3 ? -1 : ai.lc != null ? (ai.lc > ai.off ? 1 : -1) : ai.blink);
       v.update && v.update(dt);
     }
   }

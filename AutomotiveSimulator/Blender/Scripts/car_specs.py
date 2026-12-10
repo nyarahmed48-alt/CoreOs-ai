@@ -172,6 +172,8 @@ SPECS["sentinel"] = derive("sable", brand="Corvan", model="Sentinel", badge="SEN
     lightbar="police", livery="police", push_bar=True, rim_style="steel", wood=None, head_style="slim", dash_style="classic")
 SPECS["warden"] = derive("ridge", model="Warden", badge="WARDEN", paint=(0.9, 0.9, 0.88), cls="Highway service truck (DOT)",
     lightbar="dot", livery="dot", rim_style="steel")
+SPECS["vigil"] = derive("atlas", brand="Brannock", model="Vigil", badge="VIGIL", paint=(0.93, 0.93, 0.92), cls="Traffic police SUV",
+    lightbar="police", livery="traffic", push_bar=True, rim_style="steel", wood=None)
 SPECS["medic"] = derive("haul", model="Medic", badge="MEDIC", paint=(0.93, 0.93, 0.92), cls="Ambulance", lightbar="medic", livery="medic")
 SPECS["lyra"] = derive("solenne", brand="Aurex", model="Lyra", badge="LYRA GT", paint=(0.55, 0.56, 0.58), cls="Grand tourer coupe",
     head_style="slim", tail_style="split", rim_style="mesh", sw_style="sport", dash_style="wide", lip=True,
