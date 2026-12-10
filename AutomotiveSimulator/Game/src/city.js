@@ -27,8 +27,11 @@ export class City {
     this.boxes = [];               // static colliders {minX,maxX,minZ,maxZ}
     this.circles = [];             // {x,z,r}
     this.kitBox = new Map();
-    this.zones = {};
+    this.zones = {}; this.obbs = []; this.grid = true;
+    this.bounds = { minX: -45, minZ: -45, maxX: SPAN + 45, maxZ: SPAN + 45 };
+    this.spawn = { x: PLACES.taxi.b[0] * P + P / 2, z: PLACES.taxi.b[1] * P + P + 3, h: 0 };
     this.build();
+    this.roadMats = []; this.meshes.forEach(m => { if (m.material.name === 'M_Asphalt' && !this.roadMats.includes(m.material)) this.roadMats.push(m.material); });
   }
   add(name, x, z, rotY = 0, y = 0, collide = true, scale = 1) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(scale, scale, scale));
@@ -218,6 +221,16 @@ export class City {
     for (const g of ['A', 'B']) for (const c of ['Red', 'Amber', 'Green']) {
       const m = this.signalMats[g][c]; if (m) m.emissiveIntensity = st[g] === c ? 3 : 0.02;
     }
+  }
+  route(from, to) {
+    const c = v => Math.max(0, Math.min(N, Math.round(v / P)));
+    const a = c(from.x), b = c(from.z), cc = c(to.x), d = c(to.z);
+    return [[from.x, from.z], [a * P, b * P], [cc * P, b * P], [cc * P, d * P], [to.x, to.z]];
+  }
+  mapLines() {
+    const L = [];
+    for (let i = 0; i <= N; i++) { L.push({ pts: [[i * P, 0], [i * P, SPAN]], w: 14 }); L.push({ pts: [[0, i * P], [SPAN, i * P]], w: 14 }); }
+    return L;
   }
   axisState(dx) { return this.state[dx !== 0 ? 'A' : 'B']; }
   groundY(x, z) {

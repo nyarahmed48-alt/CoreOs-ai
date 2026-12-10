@@ -10,7 +10,7 @@ export class Vehicle {
     this.gear = 1; this.mode = 'D'; this.rpm = spec.idle || 0; this.shiftT = 0;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0;
     this.slip = 0; this.spin = 0; this.damage = 0; this.fuel = 1; this.revCut = 0; this.shifted = 0;
-    this.manual = false; this.aids = { tc: 1, abs: 1, esc: 1 }; this.tcA = 0; this.absA = 0; this.escA = 0; this.lastLong = 0;
+    this.manual = false; this.aids = { tc: 1, abs: 1, esc: 1 }; this.grip = 1; this.tcA = 0; this.absA = 0; this.escA = 0; this.lastLong = 0;
     this.setTune(tune);
   }
   setTune(t) {
@@ -81,7 +81,7 @@ export class Vehicle {
     const bk = this.brake * this.brakeK * m * G * 1.1 * Math.tanh(u * 3);
     Fxf -= bk * 0.65; Fxr -= bk * 0.35;
     if (this.hand > 0) Fxr -= this.hand * m * G * 0.5 * Math.tanh(u * 3);
-    const muF = this.mu, muR = this.mu * (this.hand > 0 ? 0.5 : 1);
+    const muF = this.mu * this.grip, muR = this.mu * this.grip * (this.hand > 0 ? 0.5 : 1);
     const capF = muF * Nf, capR = muR * Nr;
     // --- driver aids
     let tcA = 0, absA = 0, escA = 0;

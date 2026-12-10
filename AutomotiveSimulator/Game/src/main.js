@@ -4,7 +4,9 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CARS, CAR_ORDER, TRAFFIC_TYPES, PAINTS, RIMS, LEATHERS, UPGRADES } from './cars.js';
 import { Vehicle } from './physics.js';
-import { City, Walkers, P, N, SPAN, nodePos, PLACES } from './city.js';
+import { City, Walkers, P, N, nodePos } from './city.js';
+import { MAPS, RoadWorld, RoadTraffic, RoadWalkers } from './world.js';
+import { Radio } from './radio.js';
 import { Traffic } from './traffic.js';
 import { Audio } from './audio.js';
 
@@ -16,7 +18,7 @@ let seed = 4242; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0)
 
 // ------------------------------------------------------------------ save
 const DEF_SET = { steer: 'wheel', steerSens: 1, camSens: 1, camDist: 6.5, auto: true, units: 'kmh', quality: -1, volume: 0.8,
-  opacity: 0.85, scale: 1, sandbox: false, aidTC: 1, aidABS: 1, aidESC: 1, timeMode: 'auto' };
+  opacity: 0.85, scale: 1, sandbox: false, weather: 'auto', radioVol: 0.5, aidTC: 1, aidABS: 1, aidESC: 1, timeMode: 'auto' };
 let save;
 try { save = JSON.parse(localStorage.getItem('mcd_save_v1')); } catch (e) { save = null; }
 if (!save) save = { money: 2500, owned: ['meridian'], current: 'meridian', custom: {}, rep: 4.0, ratings: [], trips: 0, earned: 0, set: {}, layout: {}, fuel: {} };
@@ -110,7 +112,7 @@ function carParts(id) {
   const sp = CARS[id];
   const wb = fl.x - rl.x, a = wb * (1 - sp.wf), b = wb * sp.wf, cgx = fl.x - a;
   const box = new THREE.Box3().setFromObject(find(/_Body$/));
-  return { root, wheels, find, geo: { wb, a, b, r: fl.y, cgx, halfL: (box.max.x - box.min.x) / 2, halfW: (box.max.z - box.min.z) / 2, roof: box.max.y } };
+  return { root, wheels, find, geo: { wb, a, b, r: fl.y, cgx, halfL: (box.max.x - box.min.x) / 2, halfW: (box.max.z - box.min.z) / 2, roof: box.max.y, box } };
 }
 
 // Player car: full detail, own materials (customisable), steerable wheels.
@@ -214,7 +216,8 @@ function aiTemplate(id) {
   t.geo = geo;
   return (aiCache[id] = t);
 }
-const aiLights = []; let aiNight = false;
+const aiLights = []; let aiNight = false, blinkClock = false;
+const blinkGeoAI = new THREE.BoxGeometry(0.08, 0.06, 0.12), blinkMatAI = new THREE.MeshBasicMaterial({ color: 0xffa000, toneMapped: false });
 const aiLightNight = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const sharedAI = {
   glass: new THREE.MeshStandardMaterial({ color: 0x0b1216, metalness: 0.3, roughness: 0.05, envMapIntensity: 1.5 }),
@@ -231,8 +234,12 @@ function makeAICar(id) {
   add(t.paint, paint); add(t.glass, sharedAI.glass); add(t.light, sharedAI.light); if (t.light) aiLights.push(off.children[off.children.length - 1]); add(t.brake, brake); add(t.misc, sharedAI.misc);
   const pv = t.wheelPos.map((p, k) => { const g = new THREE.Group(); g.position.copy(p); const m = new THREE.Mesh(t.wheel, sharedAI.wheel); m.quaternion.copy(t.wheelQ[k]); g.add(m); off.add(g); return { g, m, q: t.wheelQ[k] }; });
   scene.add(root);
+  const bb = t.geo.box, bl = { L: [], R: [] };
+  for (const [fx, fy] of [[bb.max.x - 0.06, bb.min.y + (bb.max.y - bb.min.y) * 0.42], [bb.min.x + 0.06, bb.min.y + (bb.max.y - bb.min.y) * 0.52]])
+    for (const [k, sz] of [['L', -1], ['R', 1]]) { const m = new THREE.Mesh(blinkGeoAI, blinkMatAI); m.position.set(fx, fy, sz * (bb.max.z - 0.1)); m.visible = false; off.add(m); bl[k].push(m); }
   const Z = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
   return { root, r: t.geo.r, geo: t.geo,
+    setBlink(b) { const on = b && blinkClock; bl.L.forEach(m => { m.visible = !!(on && b < 0); }); bl.R.forEach(m => { m.visible = !!(on && b > 0); }); },
     wheelSpin(s, st) { pv.forEach((w, k) => { q.setFromAxisAngle(Z, -s); w.m.quaternion.copy(q).multiply(w.q); if (k < 2) w.g.rotation.y = st; }); },
     setBrake(on) { brake.emissiveIntensity = on ? 3 : 0.1; } };
 }
@@ -260,7 +267,7 @@ function spawnPlayer(id, at) {
   const up = {}; for (const k in c.up) up[k] = UPGRADES[k].steps[c.up[k]];
   pv = new Vehicle(CARS[id], player.userData.geo, up);
   pv.fuel = save.fuel[id] ?? 1; pv.damage = c.damage || 0;
-  const p = at || prev || { x: PLACES.taxi.b[0] * P + P / 2, z: PLACES.taxi.b[1] * P + P + 3, h: 0 };
+  const p = at || prev || city.spawn;
   Object.assign(pv, { x: p.x, z: p.z, h: p.h });
   applyCustom(player);
   pv.manual = S.auto === false || S.auto === 'false';
@@ -291,13 +298,104 @@ function updateBlink(dt) {
   ctl('bl').classList.toggle('lit', L); ctl('br').classList.toggle('lit', R);
   return { L, R };
 }
+// ------------------------------------------------------------------ damage
+let crackTex = null;
+function makeCrack() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  x.strokeStyle = 'rgba(235,240,245,0.9)'; x.lineWidth = 1.6;
+  for (const [ox, oy] of [[180, 300], [380, 220]]) for (let k = 0; k < 16; k++) {
+    let px = ox, py = oy, a = k / 16 * 6.28 + Math.random() * 0.3; x.beginPath(); x.moveTo(px, py);
+    for (let j = 0; j < 8; j++) { a += (Math.random() - 0.5) * 0.6; px += Math.cos(a) * 30; py += Math.sin(a) * 30; x.lineTo(px, py); } x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function dentables() {
+  const ud = player.userData;
+  if (!ud.dent) { ud.dent = []; ud.body.traverse(o => { if (o.isMesh && !/_Interior|_Seats|_SteeringWheel|_Screen_|ENG_|Glass/.test(o.name + (o.parent ? o.parent.name : '')) && !/Glass|Leather/.test(o.material.name)) ud.dent.push(o); }); }
+  return ud.dent;
+}
+function dent(hit, amt) {
+  player.updateMatrixWorld(true);
+  const W = new THREE.Vector3(hit.x, player.position.y + 0.65, hit.z), dir = new THREE.Vector3(hit.nx, 0, hit.nz);
+  for (const o of dentables()) {
+    if (!o.userData.orig) { o.geometry = o.geometry.clone(); o.userData.orig = o.geometry.attributes.position.array.slice(); }
+    const inv = o.matrixWorld.clone().invert(), P0 = W.clone().applyMatrix4(inv), dl = dir.clone().transformDirection(inv);
+    const pos = o.geometry.attributes.position, a = pos.array, orig = o.userData.orig; let moved = false;
+    for (let k = 0; k < a.length; k += 3) {
+      const dx = a[k] - P0.x, dy = (a[k + 1] - P0.y) * 0.6, dz = a[k + 2] - P0.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d > 0.8) continue;
+      const f = amt * (1 - d / 0.8) ** 2;
+      const nx = a[k] + dl.x * f, ny = a[k + 1] + dl.y * f - f * 0.15, nz = a[k + 2] + dl.z * f;
+      if (Math.hypot(nx - orig[k], ny - orig[k + 1], nz - orig[k + 2]) > 0.2) continue;
+      a[k] = nx; a[k + 1] = ny; a[k + 2] = nz; moved = true;
+    }
+    if (moved) { pos.needsUpdate = true; o.geometry.computeVertexNormals(); }
+  }
+  if (pv.damage > 0.3) { crackTex ||= makeCrack(); (player.userData.mats['M_Glass_Tinted'] || []).forEach(m => { m.map = crackTex; m.color.set(0x8a9096); m.needsUpdate = true; }); }
+}
+function repairVisual() {
+  const ud = player.userData;
+  for (const o of ud.dent || []) if (o.userData.orig) { o.geometry.attributes.position.array.set(o.userData.orig); o.geometry.attributes.position.needsUpdate = true; o.geometry.computeVertexNormals(); }
+  (ud.mats['M_Glass_Tinted'] || []).forEach(m => { m.map = null; m.color.set(0x0b1216); m.needsUpdate = true; });
+}
+const smokeN = 60, smokeGeo = new THREE.BufferGeometry(), smokeArr = new Float32Array(smokeN * 3), smokeLife = new Float32Array(smokeN);
+smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokeArr, 3));
+const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: 0x6a6a6a, size: 1.4, map: puffTex, alphaTest: 0.01, transparent: true, opacity: 0.4, depthWrite: false }));
+smoke.frustumCulled = false; scene.add(smoke);
+let smokeK = 0, smokeAcc = 0;
+function updateSmoke(dt) {
+  if (pv.damage > 0.55) {
+    smokeAcc += dt * (pv.damage - 0.5) * 40;
+    while (smokeAcc > 1) {
+      smokeAcc--; const k = smokeK++ % smokeN, f = pv.geo.a * 0.75;
+      smokeArr[k * 3] = pv.x + Math.cos(pv.h) * f + (Math.random() - 0.5) * 0.6; smokeArr[k * 3 + 1] = 1.0; smokeArr[k * 3 + 2] = pv.z - Math.sin(pv.h) * f + (Math.random() - 0.5) * 0.6; smokeLife[k] = 2.5;
+    }
+  }
+  for (let k = 0; k < smokeN; k++) { if (smokeLife[k] > 0) { smokeLife[k] -= dt; smokeArr[k * 3 + 1] += dt * 1.4; } else smokeArr[k * 3 + 1] = -50; }
+  smokeGeo.attributes.position.needsUpdate = true;
+}
+// ------------------------------------------------------------------ weather
+let wet = 0, rainTarget = 0, weatherT = 40;
+const rainN = [1500, 3000, 5000][S.quality], rainArr = new Float32Array(rainN * 6), rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainArr, 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaab4c0, transparent: true, opacity: 0.45 }));
+rain.frustumCulled = false; scene.add(rain);
+for (let k = 0; k < rainN; k++) { rainArr[k * 6] = (Math.random() - 0.5) * 60; rainArr[k * 6 + 1] = Math.random() * 30; rainArr[k * 6 + 2] = (Math.random() - 0.5) * 60; }
+function updateWeather(dt) {
+  if (S.weather === 'auto') { weatherT -= dt; if (weatherT <= 0) { weatherT = 120 + Math.random() * 200; rainTarget = Math.random() < 0.45 ? (Math.random() < 0.35 ? 1 : 0.55) : 0; if (rainTarget) toast(rainTarget > 0.8 ? 'Storm rolling in' : 'Rain starting', 1.5); } }
+  else rainTarget = { clear: 0, rain: 0.6, storm: 1 }[S.weather] ?? 0;
+  wet += (rainTarget - wet) * Math.min(1, dt * 0.25);
+  const n = Math.floor(rainN * wet); rain.visible = n > 10; rainGeo.setDrawRange(0, n * 2);
+  if (rain.visible) {
+    rain.position.set(camera.position.x, camera.position.y - 12, camera.position.z);
+    const fall = (22 + wet * 8) * dt, wind = 3 * wet * dt;
+    for (let k = 0; k < n; k++) {
+      const i = k * 6; let y = rainArr[i + 1] - fall; if (y < 0) y += 30;
+      rainArr[i] += wind; if (rainArr[i] > 30) rainArr[i] -= 60;
+      rainArr[i + 1] = y; rainArr[i + 3] = rainArr[i] + wind * 4; rainArr[i + 4] = y + 0.7; rainArr[i + 5] = rainArr[i + 2];
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+  for (const m of city.roadMats) { m.userData.c0 ||= m.color.clone(); m.color.copy(m.userData.c0).multiplyScalar(1 - 0.4 * wet); m.roughness = 0.92 - 0.7 * wet; m.envMapIntensity = 1 + wet * 2; }
+  pv.grip = 1 - 0.3 * wet;
+  sun.intensity *= 1 - 0.75 * wet; renderer.toneMappingExposure *= 1 - 0.2 * wet;
+  scene.fog.color.lerp(new THREE.Color(0x6d757e).multiplyScalar(0.25 + 0.75 * (1 - night)), wet * 0.8);
+  scene.fog.near = 120 - 90 * wet; scene.fog.far = [380, 600, 900][S.quality] * (1 - 0.55 * wet);
+  su.turbidity.value = 4 + wet * 16; su.rayleigh.value = 1.2 - wet * 0.9;
+  radio.setRain(wet);
+  if (wet > 0.85 && Math.random() < dt * 0.04) { audio.crash(0.6); hemi.intensity += 2; }   // distant thunder + flash
+}
+// ------------------------------------------------------------------ radio
+const radio = new Radio(audio);
+function radioNext() { toast('📻 ' + radio.cycle(), 1.4); }
 // ------------------------------------------------------------------ input
 const input = { steer: 0, gas: 0, brake: 0, hand: 0, keys: {}, steerTouch: null, gasT: 0, brakeT: 0 };
 addEventListener('keydown', e => {
   input.keys[e.code] = true;
   if (e.code === 'KeyC') cycleCam(); if (e.code === 'KeyH') audio.hornOn(true);
   if (e.code === 'KeyE' || e.code === 'Enter') doAction(); if (e.code === 'Escape' || e.code === 'KeyM') toggleMenu();
-  if (e.code === 'KeyR') toggleGear(); if (e.code === 'Digit1' || e.code === 'BracketLeft') setBlink(-1); if (e.code === 'Digit2' || e.code === 'BracketRight') setBlink(1); if (e.code === 'Digit3') setBlink(2); if (e.code === 'KeyO') toggleHood(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
+  if (e.code === 'KeyR') toggleGear(); if (e.code === 'Digit1' || e.code === 'BracketLeft') setBlink(-1); if (e.code === 'Digit2' || e.code === 'BracketRight') setBlink(1); if (e.code === 'Digit3') setBlink(2); if (e.code === 'KeyO') toggleHood(); if (e.code === 'KeyN') radioNext(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
 });
 addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyH') audio.hornOn(false); });
 
@@ -319,7 +417,7 @@ bindHold('gear', () => toggleGear());
 bindHold('up', () => shift(1)); bindHold('down', () => shift(-1));
 bindHold('menu', () => toggleMenu());
 bindHold('act', () => doAction());
-bindHold('bl', () => setBlink(-1)); bindHold('br', () => setBlink(1)); bindHold('hood', () => toggleHood());
+bindHold('radio', () => radioNext()); bindHold('bl', () => setBlink(-1)); bindHold('br', () => setBlink(1)); bindHold('hood', () => toggleHood());
 // steering wheel / slider
 {
   const el = ctl('steer'); let id = null, a0 = 0, x0 = 0, base = 0;
@@ -422,12 +520,12 @@ function updateCamera(dt) {
 const circlesOf = (x, z, h, g) => { const c = Math.cos(h), s = -Math.sin(h), o = g.halfL - g.halfW * 0.9; return [[x + c * o, z + s * o], [x, z], [x - c * o, z - s * o]]; };
 function collide(dt) {
   const g = pv.geo, rr = g.halfW * 0.95;
-  let impact = 0;
+  let impact = 0, hitAt = null;
   const push = (nx, nz, pen, cx, cz) => {
     pv.x += nx * pen; pv.z += nz * pen;
     const vn = pv.vx * nx + pv.vz * nz;
     if (vn < 0) {
-      pv.vx -= 1.3 * vn * nx; pv.vz -= 1.3 * vn * nz; impact = Math.max(impact, -vn);
+      pv.vx -= 1.3 * vn * nx; pv.vz -= 1.3 * vn * nz; if (-vn > impact) hitAt = { x: cx - nx * rr, z: cz - nz * rr, nx, nz }; impact = Math.max(impact, -vn);
       const lx = cx - pv.x, lz = cz - pv.z; pv.r += (lx * nz - lz * nx) * vn * 0.04;
       pv.vx *= 0.92; pv.vz *= 0.92;
     }
@@ -441,6 +539,16 @@ function collide(dt) {
         if (d < 1e-4) { const opts = [[cx - b.minX, -1, 0], [b.maxX - cx, 1, 0], [cz - b.minZ, 0, -1], [b.maxZ - cz, 0, 1]].sort((p, q) => p[0] - q[0]); push(opts[0][1], opts[0][2], opts[0][0] + rr, cx, cz); }
         else push(dx / d, dz / d, rr - d, cx, cz);
       }
+    }
+    for (const o of city.obbs) {
+      const dx = cx - o.x, dz = cz - o.z, lim2 = o.hx + o.hz + 3; if (Math.abs(dx) > lim2 || Math.abs(dz) > lim2) continue;
+      const c = Math.cos(o.rot), s = Math.sin(o.rot), lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const qx = clamp(lx, -o.hx, o.hx), qz = clamp(lz, -o.hz, o.hz), ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
+      if (d >= rr) continue;
+      let nlx, nlz, pen;
+      if (d < 1e-4) { const px = o.hx - Math.abs(lx), pz = o.hz - Math.abs(lz); if (px < pz) { nlx = Math.sign(lx) || 1; nlz = 0; pen = px + rr; } else { nlx = 0; nlz = Math.sign(lz) || 1; pen = pz + rr; } }
+      else { nlx = ex / d; nlz = ez / d; pen = rr - d; }
+      push(nlx * c + nlz * s, -nlx * s + nlz * c, pen, cx, cz);
     }
     for (const c of city.circles) {
       const dx = cx - c.x, dz = cz - c.z; if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue;
@@ -460,12 +568,12 @@ function collide(dt) {
     }
   }
   // city edge
-  const lim = -45, hi = SPAN + 45;
-  if (pv.x < lim) push(1, 0, lim - pv.x, pv.x, pv.z); if (pv.x > hi) push(-1, 0, pv.x - hi, pv.x, pv.z);
-  if (pv.z < lim) push(0, 1, lim - pv.z, pv.x, pv.z); if (pv.z > hi) push(0, -1, pv.z - hi, pv.x, pv.z);
+  const B = city.bounds;
+  if (pv.x < B.minX) push(1, 0, B.minX - pv.x, pv.x, pv.z); if (pv.x > B.maxX) push(-1, 0, pv.x - B.maxX, pv.x, pv.z);
+  if (pv.z < B.minZ) push(0, 1, B.minZ - pv.z, pv.x, pv.z); if (pv.z > B.maxZ) push(0, -1, pv.z - B.maxZ, pv.x, pv.z);
   if (impact > 2.5) {
     audio.crash(impact / 15);
-    const dmg = (impact - 2.5) * 0.012; pv.damage = Math.min(1, pv.damage + dmg); custom(save.current).damage = pv.damage;
+    const dmg = (impact - 2.5) * 0.02; if (hitAt && impact > 3.5) dent(hitAt, Math.min(0.13, (impact - 3.5) * 0.012)); pv.damage = Math.min(1, pv.damage + dmg); custom(save.current).damage = pv.damage;
     if (job && job.onboard) job.hits++;
     if (impact > 6) toast('Crash!', 0.6);
     shake = Math.min(0.6, impact / 25);
@@ -493,7 +601,8 @@ const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 12, 1, true
 marker.visible = false; scene.add(marker);
 let paxMesh = null;
 function setMarker(p, color) { marker.position.set(p.x, 0.06, p.z); ringMat.color.set(color); beamMat.color.set(color); marker.visible = true; }
-function routeLen(a, b) {
+function routeLen(a, b) { return Math.hypot(a.x - b.x, a.z - b.z) * 1.3 + 30; }
+function routeLenGrid(a, b) {
   const n = v => [Math.round(v.x / P), Math.round(v.z / P)]; const [ai, aj] = n(a), [bi, bj] = n(b);
   return (Math.abs(ai - bi) + Math.abs(aj - bj)) * P + 30;
 }
@@ -573,6 +682,7 @@ let sayT = 0; function say(t) { $('jobSay').textContent = t; sayT = 6; }
 // red-light detection for the player
 let lastNode = null;
 function checkRed() {
+  if (!city.grid) return;
   const i = Math.round(pv.x / P), j = Math.round(pv.z / P), c = nodePos(i, j);
   const inside = Math.abs(pv.x - c.x) < 7 && Math.abs(pv.z - c.z) < 7;
   if (inside && lastNode !== i + ',' + j) {
@@ -601,26 +711,31 @@ function doAction() {
 const mm = $('mmc'), mmx = mm.getContext('2d');
 let mmBase;
 function buildMinimap() {
-  const s = 0.6, c = document.createElement('canvas'); c.width = c.height = (SPAN + 200) * s; const x = c.getContext('2d');
+  const B = city.bounds, s = Math.min(0.6, 2600 / Math.max(B.maxX - B.minX, B.maxZ - B.minZ));
+  const c = document.createElement('canvas'); c.width = (B.maxX - B.minX) * s; c.height = (B.maxZ - B.minZ) * s; const x = c.getContext('2d');
   x.fillStyle = '#2b3a25'; x.fillRect(0, 0, c.width, c.height);
-  x.translate(100 * s, 100 * s); x.scale(s, s);
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { x.fillStyle = '#4b5058'; x.fillRect(i * P + 7, j * P + 7, 50, 50); }
-  for (const z of Object.values(city.zones)) { x.fillStyle = z.kit === 'LOT_Park' ? '#3f6b35' : '#7a5a1a'; x.fillRect(z.x - 21, z.z - 8 - 21, 42, 42); }
-  x.strokeStyle = '#e8e8e8'; x.lineWidth = 6;
-  for (let i = 0; i <= N; i++) { x.beginPath(); x.moveTo(i * P, 0); x.lineTo(i * P, SPAN); x.stroke(); x.beginPath(); x.moveTo(0, i * P); x.lineTo(SPAN, i * P); x.stroke(); }
-  mmBase = { c, s };
+  x.scale(s, s); x.translate(-B.minX, -B.minZ);
+  if (city.grid) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { x.fillStyle = '#4b5058'; x.fillRect(i * P + 7, j * P + 7, 50, 50); }
+  if (city.id === 'coast') { x.fillStyle = '#1d4f6e'; x.fillRect(B.minX, B.maxZ - 60, B.maxX - B.minX, 200); }
+  for (const z of Object.values(city.zones)) { x.fillStyle = z.kit === 'LOT_Park' ? '#3f6b35' : '#7a5a1a'; x.fillRect(z.x - 18, z.z - 18, 36, 36); }
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const l of city.mapLines()) {
+    x.strokeStyle = l.hw ? '#f0c060' : '#e8e8e8'; x.lineWidth = Math.max(6, l.w * 0.55); x.beginPath();
+    l.pts.forEach(([px, pz], i) => i ? x.lineTo(px, pz) : x.moveTo(px, pz)); x.stroke();
+  }
+  mmBase = { c, s, B };
 }
+let gpsRoute = null, gpsT = 0, gpsFor = null;
 function gpsPath(from, to) {
-  const n = v => [clamp(Math.round(v.x / P), 0, N), clamp(Math.round(v.z / P), 0, N)];
-  const [a, b] = n(from), [c, d] = n(to); const pts = [[a * P, b * P]];
-  pts.push([c * P, b * P]); pts.push([c * P, d * P]); pts.push([to.x, to.z]);
-  return pts;
+  gpsT -= 1 / 60;
+  if (!gpsRoute || gpsFor !== to || gpsT <= 0) { gpsRoute = city.route(from, to); gpsFor = to; gpsT = 1.5; }
+  return gpsRoute;
 }
 function drawMinimap() {
   const W = mm.width, s = mmBase.s, k = 2.2;
   mmx.save(); mmx.clearRect(0, 0, W, W);
   mmx.translate(W / 2, W / 2); mmx.rotate(pv.h - Math.PI / 2 + 0); mmx.scale(k, k);
-  mmx.drawImage(mmBase.c, -(pv.x + 100) * s, -(pv.z + 100) * s);
+  mmx.drawImage(mmBase.c, -(pv.x - mmBase.B.minX) * s, -(pv.z - mmBase.B.minZ) * s);
   mmx.scale(s, s); mmx.translate(-pv.x, -pv.z);
   if (gpsTarget) {
     mmx.strokeStyle = job ? '#ffb21a' : offer ? '#3ddc84' : '#4ea8ff'; mmx.lineWidth = 9; mmx.beginPath();
@@ -657,10 +772,11 @@ $('ov').addEventListener('click', e => {
     night: () => { const c = custom(save.current); c.night = !c.night; applyCustom(player); persist(); openGarage('paint'); },
     up: () => { const c = custom(save.current), u = UPGRADES[v], lvl = c.up[v] + 1, cost = u.cost[lvl];
       if (lvl < u.steps.length && afford(cost)) { spend(cost); c.up[v] = lvl; applyCustom(player); persist(); audio.chime(); } openGarage('perf'); },
-    repair: () => { const cost = Math.round(pv.damage * 1500); if (afford(cost)) { spend(cost); pv.damage = 0; custom(save.current).damage = 0; persist(); } openGarage('perf'); },
+    repair: () => { const cost = Math.round(pv.damage * 1500); if (afford(cost)) { spend(cost); pv.damage = 0; repairVisual(); custom(save.current).damage = 0; persist(); } openGarage('perf'); },
     fuel: () => { const need = 1 - pv.fuel, cost = Math.round(need * 90); if (afford(cost)) { spend(cost); pv.fuel = 1; persist(); audio.chime(); } closeCard(); },
-    tow: () => { spend(Math.min(150, save.money)); const z = city.zones.gas1; Object.assign(pv, { x: z.x, z: z.z + 20, vx: 0, vz: 0, r: 0, h: 0 }); pv.fuel = Math.max(pv.fuel, 0.15); camSnap = true; closeCard(); },
+    tow: () => { spend(Math.min(150, save.money)); const z = city.zones.gas1 || city.spawn; Object.assign(pv, { x: z.x, z: z.z + 20, vx: 0, vz: 0, r: 0, h: 0 }); pv.fuel = Math.max(pv.fuel, 0.15); camSnap = true; closeCard(); },
     sandbox: () => { S.sandbox = !S.sandbox; persist(); toast(S.sandbox ? 'Sandbox: infinite money' : 'Career mode', 1.2); openMenu(); },
+    map: () => { if ((save.map || 'city') === v) { closeCard(); return; } save.map = v; save.fuel[save.current] = pv.fuel; persist(); location.reload(); },
     layout: () => { closeCard(); setEdit(true); },
     reset: () => { localStorage.removeItem('mcd_save_v1'); location.reload(); },
   }[a] || (() => {}))();
@@ -679,6 +795,7 @@ function openMenu() {
     <div class="row"><button class="b pri" data-a="resume">Resume</button><button class="b" data-a="taxi">${taxiOn ? 'End taxi shift' : 'Start taxi shift'}</button>
     <button class="b" data-a="mycars">My cars</button><button class="b" data-a="settings">Settings</button><button class="b ${S.sandbox ? 'pri' : ''}" data-a="sandbox">Sandbox ${S.sandbox ? 'ON' : 'OFF'}</button>${pv.fuel < 0.02 ? '<button class="b" data-a="tow">Call a tow ($150)</button>' : ''}</div>
     <h3>Set GPS</h3><div class="row">${gps}</div>
+    <h3>Maps</h3><div class="row">${Object.entries(MAPS).map(([k, m]) => `<button class="b ${(save.map || 'city') === k ? 'pri' : ''}" data-a="map" data-v="${k}">${m.name} · ${m.size}</button>`).join('')}</div>
     <h3>Controls</h3><p>Touch: steer with the wheel (or slider), right thumb on GAS/BRAKE. Hold BRAKE when stopped to reverse. Drag the view to look around.<br>
     Keyboard: arrows/WASD drive · Space handbrake · C camera · H horn · 1/2 blinkers · 3 hazards · O hood · E enter garage/dealer · R reverse · M menu.</p>`);
 }
@@ -695,6 +812,8 @@ function openSettings() {
     <label>ABS brakes</label>${sel('aidABS', [[1, 'On'], [0, 'Off']])}
     <label>Stability control</label>${sel('aidESC', [[1, 'On'], [0, 'Off']])}
     <label>Time of day</label>${sel('timeMode', [['auto', 'Day/night cycle'], ['day', 'Always day'], ['dusk', 'Sunset'], ['night', 'Always night']])}
+    <label>Weather</label>${sel('weather', [['auto', 'Changing'], ['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm']])}
+    <label>Radio volume</label>${rng('radioVol', 0, 1, 0.05)}
     <label>Units</label>${sel('units', [['kmh', 'km/h'], ['mph', 'mph']])}
     <label>Graphics</label>${sel('quality', [[0, 'Battery saver'], [1, 'Balanced (tablet)'], [2, 'High']])}
     <label>Volume</label>${rng('volume', 0, 1, 0.05)}
@@ -741,7 +860,7 @@ function openFuel() {
 }
 
 // ------------------------------------------------------------------ controls layout
-const DEF_LAYOUT = { steer: [2, 54], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70], bl: [29, 87], br: [66, 87], hood: [19, 42] };
+const DEF_LAYOUT = { steer: [2, 54], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70], bl: [29, 87], br: [66, 87], hood: [19, 42], radio: [27, 42] };
 let editMode = false;
 function applySettings() {
   const isSlider = S.steer === 'slider', isBtn = S.steer === 'buttons';
@@ -756,6 +875,7 @@ function applySettings() {
   }
   if (pv) { pv.manual = manual; pv.aids = { tc: +S.aidTC, abs: +S.aidABS, esc: +S.aidESC }; }
   if (audio) audio.setVolume(S.volume);
+  radio.vol = +S.radioVol;
   $('unit').textContent = S.units === 'mph' ? 'mph' : 'km/h';
 }
 function setEdit(on) {
@@ -840,6 +960,7 @@ function drawDash(dt) {
     x.fillText((pv.mode === 'R' ? 'R' : sp.gears.length > 1 ? 'D' + pv.gear : 'D') + '  ' + (mph ? 'mph' : 'km/h'), H + 24, 215);
     x.fillStyle = '#8a97a8'; x.fillText(S.sandbox ? 'Balance ∞' : 'Balance ' + fmt(save.money), H + 24, H - 70);
     x.fillText('★ ' + save.rep.toFixed(1), H + 24, H - 30);
+    x.fillStyle = '#4ea8ff'; x.fillText('♪ ' + radio.name, H + 24, H - 110);
     const now = new Date(); x.textAlign = 'right'; x.fillStyle = '#e8edf3'; x.font = 'bold 30px sans-serif';
     x.fillText(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), W - 20, 44);
     x.restore(); d.Infotainment.tex.needsUpdate = true;
@@ -851,13 +972,14 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!player) return;
   if (editMode) { renderer.render(scene, camera); return; }
-  city.updateLights(dt); updateTime(dt);
+  city.updateLights(dt); updateTime(dt); updateWeather(dt); radio.update(); blinkClock = (performance.now() % 760) < 380;
   if (!paused) {
     readInput(dt);
     pv.step(dt);
     collide(dt);
-    traffic.update(dt, pv, [{ x: pv.x, z: pv.z, ref: null }]);
-    walkers && walkers.update(dt);
+    traffic.update(dt, pv, [{ x: pv.x, z: pv.z, ref: null }], wet);
+    walkers && walkers.update(dt, pv);
+    updateSmoke(dt);
     updateTaxi(dt); checkRed(); updatePlaces();
   } else { pv.throttle = 0; }
   // visuals
@@ -878,7 +1000,7 @@ function frame(now) {
   ud.lampSets.L.forEach(m => { m.material = bk.L ? litMat : offMat; }); ud.lampSets.R.forEach(m => { m.material = bk.R ? litMat : offMat; });
   if (ud.hood) {
     ud.hoodA += ((hoodOpen ? 1 : 0) - ud.hoodA) * Math.min(1, dt * 3);
-    ud.hood.rotation.z = ud.hoodA * 1.05;
+    ud.hood.rotation.z = ud.hoodA * 1.05 + (pv.damage > 0.5 ? 0.09 : 0);
     if (!hoodOpen && ud.hoodA < 0.01 && ud.engine) ud.engine.visible = false;
     if (hoodOpen && pv.speed > 3) hoodOpen = false;
   }
@@ -908,9 +1030,16 @@ function frame(now) {
     const kit = await load(map.city_kit || 'assets/city_kit.glb', 'kit'); MODELS.kit = kit;
     await Promise.all(CAR_ORDER.map(id => load(map[id] || `assets/cars/${id}.glb`, id).then(g => { MODELS[id] = g; })));
   } catch (e) { $('ptext').textContent = 'Could not load the game files: ' + (e.message || e); return; }
-  city = new City(MODELS.kit.scene, scene, S.quality);
-  traffic = new Traffic(city, makeAICar, TRAFFIC_TYPES, [8, 14, 20][S.quality], rnd);
-  walkers = new Walkers(MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
+  const mapId = MAPS[save.map] ? save.map : 'city';
+  if (mapId === 'city') {
+    city = new City(MODELS.kit.scene, scene, S.quality);
+    traffic = new Traffic(city, makeAICar, TRAFFIC_TYPES, [8, 14, 20][S.quality], rnd);
+    walkers = new Walkers(MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
+  } else {
+    city = new RoadWorld(MODELS.kit.scene, scene, S.quality, mapId);
+    traffic = new RoadTraffic(city, makeAICar, TRAFFIC_TYPES, [10, 18, 26][S.quality] * (mapId === 'coast' ? 1.5 : 1) | 0, rnd);
+    walkers = new RoadWalkers(city, MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
+  }
   buildMinimap();
   scene.traverse(o => { if (o.isMesh && /M_Lamp_Emissive/.test(o.material.name) && !lampMats.includes(o.material)) lampMats.push(o.material); });
   spawnPlayer(save.owned.includes(save.current) || S.sandbox ? save.current : 'meridian');
@@ -920,11 +1049,11 @@ function frame(now) {
   $('ptext').textContent = 'Ready. Best in landscape on a tablet.';
   const go = $('go'); go.style.display = 'block';
   go.onclick = () => {
-    audio.start(); audio.setVolume(S.volume);
+    audio.start(); audio.setVolume(S.volume); radio.init();
     $('splash').style.display = 'none';
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* not allowed */ }
     toast('Drive to the taxi depot sign or press ☰ to start a taxi shift', 3.5);
   };
   requestAnimationFrame(frame);
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; } };

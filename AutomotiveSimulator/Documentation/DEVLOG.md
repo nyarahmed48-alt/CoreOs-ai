@@ -64,3 +64,40 @@
 **Not yet tested**: real performance on the Xiaomi Pad 6S Pro; touch input on real hardware.
 
 **Unfinished / next**: night cycle and headlights, damage visuals, multiplayer, more districts/highway, draco compression, sound polish.
+
+## Session 4 — maps, damage, weather, radio, smarter traffic (2026-12-10)
+**Created**
+- `Game/src/world.js`: non-grid road worlds made from curved road graphs. Includes procedural roads with markings, sidewalks and junctions, buildings and trees placed along the frontage, A* GPS routing, and new traffic and pedestrians for these maps.
+- The 4 maps (Menu → Maps):
+
+  | Map | Size | Layout |
+  |---|---|---|
+  | Meridian City | Medium | Original grid |
+  | Pinebrook | Small | Winding town with cul-de-sacs |
+  | Harbor Bay | Large | Organic city with a 2-lane ring highway |
+  | Coast Highway | Huge | Villages joined by a highway along the sea |
+- `Game/src/radio.js`: 4 procedural stations (chill, synthwave, rock, jazz) plus Off. Use the N key or the RADIO button. Radio volume is in Settings.
+- Crash damage:
+  - The body dents where the car is hit (vertex deformation).
+  - Glass cracks above 30% damage.
+  - The engine smokes above 55%, and the hood stays bent above 50%.
+  - Repair at the garage resets everything.
+- Rain and storms:
+  - Weather can be auto, clear, rain or storm.
+  - Rain falls as visible streaks, roads look wet and darker, and grip drops by up to 30%.
+  - Rain adds fog, dimmer light, rain ambience and thunder.
+- Smarter traffic:
+  - AI cars use blinkers before turning.
+  - They slow down in rain.
+  - On road maps they also reserve junctions, overtake on 2-lane roads and U-turn at dead ends.
+
+**Tested (headless Chromium, SwiftShader)**
+- All 4 maps load with no script errors; traffic spawns (20 to 39 cars).
+- Driving works, and a taxi offer appears after starting a shift.
+- Rain renders, and grip drops as roads get wet.
+- Damage shows on the HUD and smoke appears.
+
+**Not verified**
+- Radio audio (headless has no sound output).
+- Dents seen up close.
+- Phone performance on the large maps.

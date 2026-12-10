@@ -45,6 +45,7 @@ export class Traffic {
     ai.S = new THREE.Vector3(A.x + d[0] * 7 + r[0] * ai.off, 0, A.z + d[1] * 7 + r[1] * ai.off);
     ai.E = new THREE.Vector3(B.x - d[0] * 8 + r[0] * ai.off, 0, B.z - d[1] * 8 + r[1] * ai.off);
     ai.len = ai.S.distanceTo(ai.E); ai.s = 0; ai.committed = false;
+    ai.blink = same(ai.next, r) ? 1 : (ai.next[0] === -r[0] && ai.next[1] === -r[1]) ? -1 : 0;
   }
   startTurn(ai) {
     const d = ai.d, d2 = ai.next, bi = ai.i + d[0], bj = ai.j + d[1];
@@ -61,7 +62,7 @@ export class Traffic {
     ai.clen = ai.curve.getLength(); ai.phase = 'turn'; ai.t = 0;
     ai.plan = { bi, bj, d2, off2, d3 };
   }
-  update(dt, player, others) {
+  update(dt, player, others, wet = 0) {
     const st = this.city.state;
     const all = this.cars.map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
     for (const ai of this.cars) {
@@ -75,7 +76,7 @@ export class Traffic {
         const lat = Math.abs(rx * hz - rz * hx);
         if (lat < (ai.phase === 'turn' ? 2.6 : 2.0)) gap = Math.min(gap, ahead - 5);
       }
-      let target = ai.phase === 'turn' ? (same(ai.d, ai.next) ? ai.cruise : 6.5) : ai.cruise;
+      let target = (ai.phase === 'turn' ? (same(ai.d, ai.next) ? ai.cruise : 6.5) : ai.cruise) * (1 - wet * 0.2);
       if (ai.phase === 'road') {
         const toStop = ai.len - ai.s;
         const light = st[ai.d[0] !== 0 ? 'A' : 'B'];
@@ -121,6 +122,7 @@ export class Traffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' && !same(ai.d, ai.next) ? (same(ai.next, right(ai.d)) ? -0.35 : 0.35) : 0);
       v.setBrake(ai.braking);
+      v.setBlink && v.setBlink(ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
       const far = Math.hypot(ai.x - player.x, ai.z - player.z) > 320;
       v.root.visible = !far;
     }
