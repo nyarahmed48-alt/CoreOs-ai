@@ -290,9 +290,13 @@ export class RoadWorld {
   placeBumps() {
     const R = this.R;
     for (const e of this.g.edges) {
-      if (e.hw || e.len < 70 || R() > 0.45) continue;
-      const s = e.len * (0.35 + R() * 0.3), p = this.at(e, s);
-      this.bumps.push({ x: p.x, z: p.z, fx: p.fx, fz: p.fz, hw: e.hwid });
+      if (e.hw || e.len < 60 || R() > 0.8) continue;
+      // long streets get two or three humps, kept clear of the junctions at each end
+      const n = e.len > 220 ? 3 : e.len > 130 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const s = e.len * ((k + 0.5) / n + (R() - 0.5) * 0.12), p = this.at(e, Math.min(e.len - 25, Math.max(25, s)));
+        this.bumps.push({ x: p.x, z: p.z, fx: p.fx, fz: p.fz, hw: e.hwid });
+      }
     }
   }
   placeTrack() {

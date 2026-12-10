@@ -332,3 +332,8 @@
 - Junction incidents and Traffic police 2 can be directed from the drone (within 70 m).
 - Verified headless: launch → climb to 27 m, 130/137 km/h, auto-dock, junction panel shows and switches to manual from the drone. Not verified: tablet fps, drone sound by ear.
 - Published version 1796938225-e873.
+
+## Session 7l — More speed bumps
+- Meridian (grid) city: 18 → 46 bumps, no repeats on the same block.
+- Other maps: 80% of non-highway streets 60 m+ get a bump; streets over 130 m get 2, over 220 m get 3, kept 25 m clear of junctions. Counts now: town 24, bay 87, coast 29. Highways stay bump-free.
+- Published version 1796938577-8589.

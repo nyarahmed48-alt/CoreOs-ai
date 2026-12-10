@@ -32,8 +32,10 @@ export class City {
     this.spawn = { x: PLACES.taxi.b[0] * P + P / 2, z: PLACES.taxi.b[1] * P + P + 3, h: 0 };
     this.build();
     const RB = rand(77); this.bumps = [];
-    for (let k = 0; k < 18; k++) {
+    const usedB = new Set();
+    for (let k = 0; k < 140 && this.bumps.length < 46; k++) {
       const i = Math.floor(RB() * N), j = Math.floor(RB() * (N + 1)), alongX = RB() < 0.5;
+      const key = `${i},${j},${alongX}`; if (usedB.has(key)) continue; usedB.add(key);
       const x = alongX ? i * P + P / 2 + (RB() - 0.5) * 16 : j * P, z = alongX ? j * P : i * P + P / 2 + (RB() - 0.5) * 16;
       this.bumps.push({ x, z, fx: alongX ? 1 : 0, fz: alongX ? 0 : 1, hw: RW / 2 });
     }
