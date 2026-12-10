@@ -128,7 +128,7 @@ M["bar_r"] = mat("M_Light_BarR", (0.5, 0.0, 0.0), emission=(1.0, 0.02, 0.02), es
 M["bar_b"] = mat("M_Light_BarB", (0.0, 0.05, 0.5), emission=(0.05, 0.2, 1.0), estr=3)
 M["bar_a"] = mat("M_Light_BarA", (0.5, 0.3, 0.0), emission=(1.0, 0.55, 0.0), estr=3)
 M["bar_w"] = mat("M_Light_BarW", (0.8, 0.8, 0.8), emission=(1.0, 1.0, 1.0), estr=1)
-LIV = {"traffic": (0.98, 0.78, 0.02), "police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03), "bus": (0.98, 0.78, 0.02)}
+LIV = {"traffic": (0.98, 0.78, 0.02), "police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03), "bus": (0.98, 0.78, 0.02), "sweeper": (0.95, 0.42, 0.02)}
 if S.get("livery"):
     M["livery"] = mat("M_Livery_" + S["livery"], LIV[S["livery"]], rough=0.35, coat=1.0)
     M["livery2"] = mat("M_Livery_Blue", (0.02, 0.12, 0.55), rough=0.35, coat=1.0)
@@ -648,10 +648,32 @@ if S.get("livery"):
             else:
                 strip(ext, [(x, s_*3, zz) for x in np.linspace(AXLE_R + 0.15, AXLE_F - 0.15, 18)], (0, -s_, 0), 0.08, 0.0015, M["livery"], depth=0.004)
         if S["livery"] == "traffic": continue
-        word = {"police": "POLICE", "dot": "HIGHWAY SERVICE", "medic": "AMBULANCE", "bus": "MERIDIAN TRANSIT"}[S["livery"]]
+        word = {"police": "POLICE", "dot": "HIGHWAY SERVICE", "medic": "AMBULANCE", "bus": "MERIDIAN TRANSIT", "sweeper": "CITY CLEANSING"}[S["livery"]]
         tm = text_mesh(word, 0.11 if len(word) < 10 else 0.075, 0.003, 1.1)
         mtx = on_surface(((AXLE_F + AXLE_R)/2 + 0.05, s_*3, S["handle_z"] - 0.28), (0, -s_, 0), off=0.004)
         if mtx: ext.add_mesh(tm, mtx, M["gloss_black"] if S["livery"] != "medic" else M["bar_w"])
+if S.get("sweeper"):   # hopper body on the bed, two spinning gutter brushes, suction mouth
+    bx0, bx1, bz = S["bed"]; bw = 2 * (hw(-1.5) - 0.05)
+    ext.box((bx1 - bx0 - 0.04, bw, 1.05), loc=((bx0 + bx1) / 2, 0, bz + 0.55), m=M["paint"])
+    ext.box((0.03, bw * 0.9, 0.9), loc=(bx0 - 0.01, 0, bz + 0.52), m=M["satin_black"])          # rear tipping door seam
+    for s_ in (1, -1):
+        ext.box((bx1 - bx0 - 0.1, 0.01, 0.16), loc=((bx0 + bx1) / 2, s_ * (bw / 2 + 0.003), bz + 0.62), m=M["livery"])
+        ext.box((bx1 - bx0 - 0.1, 0.01, 0.05), loc=((bx0 + bx1) / 2, s_ * (bw / 2 + 0.003), bz + 0.45), m=M["satin_black"])
+    ext.cyl(0.10, 0.9, loc=(bx1 - 0.25, -bw / 2 + 0.12, bz + 1.15), rot=(math.pi / 2, 0, 0), m=M["satin_black"])   # hose drum
+    ext.box((0.7, 1.5, 0.10), loc=(-0.2, 0, 0.17), m=M["satin_black"])                                 # suction mouth
+    M["bristle"] = mat("M_Bristle", (0.05, 0.035, 0.02), rough=0.95)
+    bxp = AXLE_F + 0.60
+    for s_, nm in ((1, "L"), (-1, "R")):
+        b = MB()
+        b.cyl(0.24, 0.06, loc=(0, 0, 0.13), m=M["satin_black"], segs=24)
+        b.cyl(0.30, 0.07, loc=(0, 0, 0.06), m=M["bristle"], segs=32, r2=0.24)
+        b.cyl(0.04, 0.22, loc=(0, 0, 0.25), m=M["chrome"], segs=12)
+        for k in range(40):
+            a = k / 40 * 2 * math.pi
+            b.box((0.09, 0.010, 0.025), loc=(math.cos(a) * 0.33, math.sin(a) * 0.33, 0.02), rot=(0, 0.55, a), m=M["bristle"])
+        ob = b.obj(f"{P}_Brush_{nm}", C_EXT)
+        ob.location = (bxp, s_ * (hw(bxp) - 0.12), 0.0)
+        ext.box((0.40, 0.06, 0.06), loc=(bxp - 0.18, s_ * (hw(bxp) - 0.3), 0.30), rot=(0, 0.3, -s_ * 0.6), m=M["satin_black"])   # brush arm
 if S.get("livery") == "bus":   # window pillars, destination sign, entry doors
     M["bus_sign"] = mat("M_BusSign", (1.0, 0.55, 0.05), emission=(1.0, 0.55, 0.05), estr=6)
     for s_ in (1, -1):

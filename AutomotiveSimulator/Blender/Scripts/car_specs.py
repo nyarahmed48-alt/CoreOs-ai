@@ -204,3 +204,6 @@ def _bus():
     return d
 SPECS["transit"] = _bus()
 STYLE["transit"] = ("steel", "truck", "classic", "diesel")
+SPECS["sweep"] = derive("ridge", brand="Corvan", model="Sweep", badge="SWEEP", paint=(0.90, 0.90, 0.88), cls="Street sweeper",
+    lightbar="dot", livery="sweeper", rim_style="steel", sweeper=True, wood=None)
+STYLE["sweep"] = ("steel", "truck", "classic", "diesel")

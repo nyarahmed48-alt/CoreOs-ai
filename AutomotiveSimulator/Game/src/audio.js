@@ -90,10 +90,10 @@ export class Audio {
       set(e.vol.gain, active ? p.gain * (0.03 + 0.12 * Math.min(1, spd / 25) + 0.06 * thr) : 0);
       set(e.turbo.ga.gain, 0); set(e.clat.ga.gain, 0);
     } else {
-      const fire = veh.rpm / 60 * p.cyl / 2;
+      const fire = veh.rpm / 60 * p.cyl / 2 * (s.pitch || 1);   // per-car pitch: <1 = deeper
       set(e.saw.frequency, fire * 0.5, 0.02); set(e.sq.frequency, fire * 0.25, 0.02); set(e.sub.frequency, Math.max(22, fire * 0.125), 0.02);
       set(e.sawG.gain, p.saw * 0.8); set(e.sqG.gain, p.sq * (1 - thr * 0.3)); set(e.subG.gain, 0.95);
-      set(e.lp.frequency, (110 + fire * 0.95 + thr * 650) * p.cut, 0.03);
+      set(e.lp.frequency, (110 + fire * 0.95 + thr * 650) * p.cut * (s.tone || 1), 0.03);
       set(e.rum.frequency, Math.max(20, fire * 0.25), 0.02);
       set(e.rumG.gain, active ? 0.22 * (0.6 + thr) * (1.15 - veh.rpm / s.redline) : 0, 0.05);
       set(e.rn.ga.gain, active ? 0.25 * (0.35 + thr) * (1 - 0.5 * veh.rpm / s.redline) : 0, 0.05);

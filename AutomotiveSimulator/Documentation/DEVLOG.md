@@ -284,3 +284,9 @@
 - **On foot:** a joystick replaces the steering wheel and pedals. Push in any direction to walk relative to the camera; push all the way to jog. The pedals, gear and indicator buttons hide while you walk.
 - **Checked headless:** a 3-way junction cleared by hand (13 cars), a 4-way and a breakdown cleared by AI officers, a full 5-stop bus route paid out, a driving lesson passed (indicators detected), joystick directions.
 - **Not verified:** how many cars the tablet can draw smoothly (auto resolution should help).
+
+## Session 7b: 360° steering, street sweeper, deeper traffic police engine
+- **Steering wheel:** the touch wheel now tracks your finger round and round (angles are unwrapped), so you can spin it a full turn. Full lock is at 360° by default; Settings → Wheel rotation offers 180° to 720°. The on-screen wheel and the 3D cockpit wheel turn by the same amount, and the wheel centres when you let go. Checked with real mouse drags: 90° gives 25% lock, 360° gives full lock.
+- **New vehicle, Corvan Sweep street sweeper:** Built from the Ridge pickup. White with an orange CITY CLEANSING band and amber beacons. It has a hopper body with a tipping door and hose drum, a suction mouth, and two gutter brushes on arms that spin in the game.
+- **Street sweeper job:** litter piles sit along the kerb over a few blocks. Drive the brushes over them below 25 km/h; faster and they miss. Pay is per pile. Checked headless: a full route was swept and paid.
+- **Brannock Vigil:** engine pitch ×0.68 and a darker filter, so it sounds deeper.

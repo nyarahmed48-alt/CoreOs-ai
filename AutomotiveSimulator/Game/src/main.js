@@ -18,7 +18,7 @@ const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
 let seed = 4242; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 // ------------------------------------------------------------------ save
-const DEF_SET = { steer: 'wheel', steerSens: 1, camSens: 1, camDist: 6.5, auto: true, units: 'kmh', quality: -1, volume: 0.8,
+const DEF_SET = { steer: 'wheel', wheelDeg: '360', steerSens: 1, camSens: 1, camDist: 6.5, auto: true, units: 'kmh', quality: -1, volume: 0.8,
   opacity: 0.85, scale: 1, sandbox: false, weather: 'auto', radioVol: 0.5, aidTC: 1, aidABS: 1, aidESC: 1, timeMode: 'auto', vibe: true, autoRes: true, fps: false };
 let save;
 try { save = JSON.parse(localStorage.getItem('mcd_save_v1')); } catch (e) { save = null; }
@@ -174,7 +174,8 @@ function makePlayerCar(id) {
     dash[key] = { cv, x: cv.getContext('2d'), tex };
   }
   const wipers = body.children.filter(c => /_Wiper_\d$/.test(c.name)).map(o => ({ o, q: o.quaternion.clone() }));
-  car.userData = { wipers, hood, engine, blinkMat, hoodA: 0, lampSets, heads, dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
+  const brushes = []; body.traverse(o => { if (/_Brush_[LR]$/.test(o.name)) brushes.push({ o, q: o.quaternion.clone(), s: /_L$/.test(o.name) ? 1 : -1, a: 0 }); });
+  car.userData = { wipers, brushes, hood, engine, blinkMat, hoodA: 0, lampSets, heads, dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
   scene.add(car);
   return car;
 }
@@ -435,13 +436,18 @@ bindHold('radio', () => duty ? toggleRadioPanel() : radioNext()); bindHold('haz'
 canvas.addEventListener('pointerdown', () => { if (RP.on) stopReplay(); });
 // steering wheel / slider
 {
-  const el = ctl('steer'); let id = null, a0 = 0, x0 = 0, base = 0;
+  const el = ctl('steer'); let id = null, a0 = 0, x0 = 0, base = 0, total = 0;
+  const range = () => (Number(S.wheelDeg) || 360) * Math.PI / 180;   // wheel rotation for full lock
   const ang = e => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
-  el.addEventListener('pointerdown', e => { if (editMode) return; e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); a0 = ang(e); x0 = e.clientX; base = -input.touchSteer || 0; });
+  el.addEventListener('pointerdown', e => { if (editMode) return; e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); a0 = ang(e); x0 = e.clientX; base = -input.touchSteer || 0; total = base * range() / S.steerSens; });
   el.addEventListener('pointermove', e => {
     if (e.pointerId !== id) return;
     if (S.steer === 'slider') { const w = el.getBoundingClientRect().width / 2; input.touchSteer = clamp(-(e.clientX - x0) / w * 1.2 * S.steerSens, -1, 1); }
-    else { let d = ang(e) - a0; d = Math.atan2(Math.sin(d), Math.cos(d)); input.touchSteer = clamp(-(base + d / (Math.PI * 0.75) * S.steerSens), -1, 1); }
+    else {   // follow the finger round and round: angles are unwrapped, so the wheel can spin past 180°
+      let d = ang(e) - a0; d = Math.atan2(Math.sin(d), Math.cos(d)); a0 = ang(e);
+      total = clamp(total + d, -range() / S.steerSens, range() / S.steerSens);
+      input.touchSteer = clamp(-(total / range() * S.steerSens), -1, 1);
+    }
   });
   const up = e => { if (e.pointerId === id) { id = null; input.touchSteer = 0; } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -840,6 +846,7 @@ function openSettings() {
   const rng = (k, a, b, st) => `<input type="range" data-s="${k}" min="${a}" max="${b}" step="${st}" value="${S[k]}">`;
   showCard(`<h2>Settings</h2><div class="set">
     <label>Steering</label>${sel('steer', [['wheel', 'Virtual wheel'], ['slider', 'Sliding control'], ['buttons', 'Left / right buttons']])}
+    <label>Wheel rotation (full lock)</label>${sel('wheelDeg', [['180', '180°'], ['270', '270°'], ['360', '360° (one full turn)'], ['540', '540°'], ['720', '720° (two turns)']])}
     <label>Steering sensitivity</label>${rng('steerSens', 0.5, 2, 0.05)}
     <label>Camera sensitivity</label>${rng('camSens', 0.3, 2.5, 0.05)}
     <label>Chase distance</label>${rng('camDist', 4, 12, 0.1)}
@@ -950,7 +957,7 @@ function updateHUD(dt) {
   $('dmgT').innerHTML = (w ? w + ' · ' : '') + hot + tyr + (surfName !== 'road' && !foot ? surfName + ' · ' : '') + `Damage ${Math.round(pv.damage * 100)}%`;
   $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
-  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school' })[duty] + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
+  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school', sweep: 'Street sweeper' })[duty] + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (pv.fuel <= 0 && !overlay && !paused) { toast('Out of fuel — open the menu to call a tow', 2); }
 }
@@ -1088,7 +1095,8 @@ function frame(now) {
     if (k[0] === 'F') p.rotation.y = pv.steer * lock;
     if (p.wheel) { q.setFromAxisAngle(Z, -pv.spin); p.wheel.quaternion.copy(q).multiply(p.base); }
   }
-  if (ud.sw) { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pv.steer * lock * 14); ud.sw.quaternion.copy(ud.swBase).multiply(q); }
+  if (ud.brushes && ud.brushes.length) { const on = pv.speed > 0.3 || duty === 'sweep'; for (const b of ud.brushes) { b.a += (on ? 9 : 0) * b.s * dt; b.o.quaternion.copy(b.q).multiply(q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.a)); } }
+  if (ud.sw) { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pv.steer * (Number(S.wheelDeg) || 360) * Math.PI / 180); ud.sw.quaternion.copy(ud.swBase).multiply(q); }
   const bk = updateBlink(dt);
   ud.lampSets.L.forEach(m => { m.material = bk.L ? litMat : offMat; }); ud.lampSets.R.forEach(m => { m.material = bk.R ? litMat : offMat; });
   if (ud.hood) {
@@ -1103,7 +1111,7 @@ function frame(now) {
   if (aiNight !== lightsOn) { aiNight = lightsOn; aiLights.forEach(m => { m.material = lightsOn ? aiLightNight : sharedAI.light; }); }
   const braking = pv.brake > 0.1 || (pv.mode === 'R' && pv.throttle > 0);
   (ud.mats['M_Light_Brake'] || []).forEach(m => { m.emissiveIntensity = braking ? 4 : 0.15; });
-  if (steerSvg) steerSvg.style.transform = `rotate(${-pv.steer * 160}deg)`;
+  if (steerSvg) steerSvg.style.transform = `rotate(${-pv.steer * (S.steer === 'wheel' ? Number(S.wheelDeg) || 360 : 160)}deg)`;
   updateCamera(dt); updateWipers(dt); splash.userData.update(camera.position.x, camera.position.z, wet); city.sea && city.sea.userData.update(now / 1000);
   updateCabinLight();
   if (cabinOn !== (camMode === 2)) { cabinOn = camMode === 2; audio.setCabin(cabinOn); }
@@ -1235,7 +1243,7 @@ function renderPhone() {
     body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%</div>` +
       [['auto', 'Automatic'], ['clear', '☀ Clear'], ['rain', '🌧 Rain'], ['storm', '⛈ Storm']].map(([k, n]) => `<button class="ph-row ${S.weather === k ? 'sel' : ''}" data-w="${k}"><b>${n}</b></button>`).join('');
   } else if (phoneApp === 'mode') {
-    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
+    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['sweep', '🧹 Street sweeper', 'Clean littered streets with the brush truck'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
       .map(([k, n, d]) => `<button class="ph-row ${(k === duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" data-m="${k}"><b>${n}</b><small>${d}${k !== 'free' ? ' · ' + RANKS[rankOf(k)][0] + ' (' + (save.career[k] || 0) + ' jobs)' : ''}</small></button>`).join('');
   } else if (phoneApp === 'radio') {
     body = back + `<h4>Radio</h4><div class="ph-card">♪ ${radio.name}</div><button class="ph-row" data-r="1"><b>Next station ▶</b></button>`;
@@ -1733,7 +1741,7 @@ function renderTask(dt) {
   if ((taskT -= dt) > 0) return; taskT = 0.25;
   const el = $('taskHUD'); let h = '';
   if (work) h = workHTML();
-  else if (['patrol', 'dot', 'courier', 'bus', 'school'].includes(duty)) h = `<b>${({ patrol: '👮 Patrol', dot: '🚧 Highway service', courier: '📦 Courier', bus: '🚌 Bus driver', school: '🎓 Driving school' })[duty]} · ${RANKS[rankOf(duty)][0]}</b><small>Waiting for the next job…${['patrol', 'dot'].includes(duty) ? ' 📻 (B) to talk' : ''}</small>`;
+  else if (['patrol', 'dot', 'courier', 'bus', 'school', 'sweep'].includes(duty)) h = `<b>${({ patrol: '👮 Patrol', dot: '🚧 Highway service', courier: '📦 Courier', bus: '🚌 Bus driver', school: '🎓 Driving school', sweep: '🧹 Street sweeper' })[duty]} · ${RANKS[rankOf(duty)][0]}</b><small>Waiting for the next job…${['patrol', 'dot'].includes(duty) ? ' 📻 (B) to talk' : ''}</small>`;
   else if (duty === 'police' && incident) {
     const I = incident;
     const shown = I.steps.map((k, i) => [k, i]).filter(([k, i]) => !(k === 'medic' && !I.injured) && i >= I.step - 1 && i <= I.step + 2);
@@ -1764,7 +1772,7 @@ function updateIncidents(dt) {
 }
 let phoneT = 0;
 async function setDuty(m) {
-  const CARFOR = { police: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren' }, want = CARFOR[m] || null;
+  const CARFOR = { police: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren', sweep: 'sweep' }, want = CARFOR[m] || null;
   if ((want || m === 'courier') && city.track) { toast('No work on the race track', 1.2); return; }
   if (foot) toggleFoot();
   if (duty && duty !== m) {   // going off the previous shift
@@ -1780,6 +1788,7 @@ async function setDuty(m) {
     if (m === 'police') { incT = Math.min(incT, 6); toast('🚓 Traffic police: crashes and jams. Get out (🚪) to work the scene. Radio 📻 (B).', 3); rsay('Traffic 12', 'Traffic 12, 10-8, starting shift.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Traffic 12, good morning.', { always: 1 }); }
     else if (m === 'patrol') { toast('👮 Patrol police: speeders, stolen cars and calls. Lights (L) to pull people over.', 3); rsay('Meridian 12', 'Meridian 12, 10-8, on patrol.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Meridian 12.', { always: 1 }); }
     else if (m === 'dot') { toast('🚧 Highway service: beacons on (LIGHTS) at every job, then get out and work.', 3); rsay('Highway 12', 'Highway 12, in service.', { me: 1, always: 1 }); }
+    else if (m === 'sweep') { workT = 3; toast('🧹 Street sweeper: drive the brushes over the litter below 25 km/h. Beacons on (LIGHTS).', 3.2); }
     else if (m === 'bus') { workT = 3; toast('🚌 Bus driver: stop at every stop, open the doors, keep it smooth and on time.', 3); }
     else if (m === 'school') { if (!city.grid) { toast('The driving school is in Meridian City (choose it in Maps)', 2); duty = null; return; } workT = 3; toast('🎓 Driving school: follow the instructor, signal (◀ ▶) before turns, obey limits and lights.', 3.2); }
     else { medT = 6; toast('🚑 On duty: paramedic. Treat patients and get them to Meridian General.', 2.8); rsay('Medic 12', 'Medic 12, in service.', { me: 1, always: 1 }); }
@@ -1869,7 +1878,7 @@ const rankOf = k => { const n = save.career[k] || 0; let r = 0; RANKS.forEach(([
 const careerPay = k => 1 + rankOf(k) * 0.1;
 function careerAdd(k) {
   const before = rankOf(k); save.career[k] = (save.career[k] || 0) + 1; const after = rankOf(k);
-  if (after > before) setTimeout(() => { toast(`⭐ Promoted: ${RANKS[after][0]} ${({ taxi: 'driver', police: 'traffic officer', patrol: 'patrol officer', medic: 'paramedic', dot: 'highway worker', courier: 'courier', bus: 'bus driver', school: 'learner' })[k] || ''} · +${after * 10}% pay`, 3.2); audio.chime(); }, 3500);
+  if (after > before) setTimeout(() => { toast(`⭐ Promoted: ${RANKS[after][0]} ${({ taxi: 'driver', police: 'traffic officer', patrol: 'patrol officer', medic: 'paramedic', dot: 'highway worker', courier: 'courier', bus: 'bus driver', school: 'learner', sweep: 'sweeper' })[k] || ''} · +${after * 10}% pay`, 3.2); audio.chime(); }, 3500);
   persist();
 }
 const pay = (k, amt) => { amt = Math.round(amt * careerPay(k)); if (!S.sandbox) save.money += amt; save.earned = (save.earned || 0) + amt; careerAdd(k); persist(); return amt; };
@@ -1897,7 +1906,7 @@ function animFigure(g, ph, amp, wave) {
   u.legL.rotation.z = s; u.legR.rotation.z = -s; u.armL.rotation.z = -s * 0.8; u.armR.rotation.z = s * 0.8;
   if (wave) { u.armR.rotation.x = -2.6 + Math.sin(performance.now() / 160) * 0.4; u.armR.rotation.z = 0; } else u.armR.rotation.x = 0;
 }
-const UNIFORM = { police: [0x1f2a44, 0xd8f000], patrol: [0x1a2236, null], dot: [0x3a3f46, 0xff7a00], medic: [0x2a5a3a, 0xd8f000], courier: [0x7a2e20, null], bus: [0x1452a0, null], school: [0x34506e, null] };
+const UNIFORM = { police: [0x1f2a44, 0xd8f000], patrol: [0x1a2236, null], dot: [0x3a3f46, 0xff7a00], medic: [0x2a5a3a, 0xd8f000], courier: [0x7a2e20, null], bus: [0x1452a0, null], school: [0x34506e, null], sweep: [0x3a3f46, 0xff7a00] };
 let foot = null;   // { g, x, z, h, ph, v }
 function nearCarDoor() { const g = pv.geo, rx = Math.sin(pv.h), rz = Math.cos(pv.h); return { x: pv.x - rx * (g.halfW + 0.75), z: pv.z - rz * (g.halfW + 0.75) }; }
 function toggleFoot() {
@@ -2149,7 +2158,8 @@ function newWork() {
       work = { kind: 'tow', a, street, stage: 0, steps: ['Drive to the broken-down car', 'Stop next to it and HOOK UP (hold)', 'Tow it to the depot', 'Unhook at the depot'], title: '🛻 Tow a broken-down car', pay: 320 };
     }
     rsay('Dispatch', `${num(ME())}, ${work.title.slice(2).toLowerCase()} on ${street}.`, { always: 1 });
-  } else if (duty === 'bus') newBusRoute();
+  } else if (duty === 'sweep') newSweep();
+  else if (duty === 'bus') newBusRoute();
   else if (duty === 'school') newLesson();
   else if (duty === 'courier') {
     const A = farSpot(80, 380), B = farSpot(250, 900), freight = ['haul', 'ridge', 'atlas', 'tallis', 'warden', 'vigil'].includes(save.current) && rnd() < 0.45;
@@ -2160,7 +2170,7 @@ function newWork() {
   if (work) { audio.chime(); toast(work.title, 2.2); }
 }
 function endWork(ok, msg) {
-  const w = work; if (!w) return; work = null; workT = w.kind === 'bus' || w.kind === 'school' ? 6 : 14 + rnd() * 14; if (w.kind === 'bus') busCleanup(w); marker.visible = false; gpsTarget = null;
+  const w = work; if (!w) return; work = null; workT = w.kind === 'bus' || w.kind === 'school' || w.kind === 'sweep' ? 6 : 14 + rnd() * 14; if (w.kind === 'bus') busCleanup(w); if (w.kind === 'sweep') w.litter.forEach(l => scene.remove(l.m)); marker.visible = false; gpsTarget = null;
   if (w.a) { w.a.rogue = false; w.a.pulled = false; if (w.cruise0 || w.a.cruise0) w.a.cruise = w.a.cruise0; if (w.kind === 'tow') { w.a.stalled = false; w.a.towedBy = null; } }
   if (w.v) setTimeout(() => scene.remove(w.v.root), 4000);
   if (w.g) setTimeout(() => w.g.forEach(o => scene.remove(o)), 4000);
@@ -2180,6 +2190,7 @@ function workTarget() {
   if (w.kind === 'tow') return city.zones.garage || city.zones.taxi || city.spawn;
   if (w.kind === 'courier') return w.stage === 0 ? w.A.road : w.B.road;
   if (w.kind === 'bus') { const st = w.stops[Math.min(w.stage, w.stops.length - 1)]; return st.s.road; }
+  if (w.kind === 'sweep') { const l = w.litter.find(l => !l.done); return l ? { x: l.x, z: l.z } : { x: pv.x, z: pv.z }; }
   if (w.kind === 'school') { const n = w.nodes[Math.min(w.k, w.nodes.length - 1)]; return w.stage === 0 ? nodePos(n[0], n[1]) : { x: pv.x, z: pv.z }; }
   return { x: w.x, z: w.z };
 }
@@ -2220,7 +2231,7 @@ function workAct() {
 }
 function updateWork(dt) {
   updateTrailer(dt);
-  if (!['patrol', 'dot', 'courier', 'bus', 'school'].includes(duty)) { if (work) endWork(false, 'Shift ended'); return; }
+  if (!['patrol', 'dot', 'courier', 'bus', 'school', 'sweep'].includes(duty)) { if (work) endWork(false, 'Shift ended'); return; }
   if (!work) { workT -= dt; if (workT <= 0) { newWork(); if (!work) workT = 5; } return; }
   const w = work, t = workTarget(), d = Math.hypot(t.x - pv.x, t.z - pv.z); w.t = (w.t || 0) + dt;
   if ((w.gpsT = (w.gpsT || 0) - dt) <= 0) { w.gpsT = 0.6; gpsTarget = new THREE.Vector3(t.x, 0, t.z); if (!w.a || w.kind === 'tow') if (w.kind === 'school' && w.stage === 1) marker.visible = false; else setMarker(t, duty === 'courier' ? 0xffb21a : 0x4ea8ff); else marker.visible = false; }
@@ -2249,6 +2260,7 @@ function updateWork(dt) {
     if (w.stage === 1 && d < 40 && (pv.speed < 1 || foot)) { if (emerg > 0) w.stage = 2; else if ((w.nag = (w.nag || 0) - dt) <= 0) { w.nag = 6; toast('Beacons on (LIGHTS) to protect your work zone', 1.6); } }
   } else if (w.kind === 'tow') { if (w.stage === 0 && d < 40) w.stage = 1; if (w.stage === 2 && d < 40) w.stage = 3; }
   else if (w.kind === 'bus') updateBus(w, dt);
+  else if (w.kind === 'sweep') updateSweep(w, dt);
   else if (w.kind === 'school') updateSchool(w, dt);
   else if (w.kind === 'courier') {
     if (w.stage === 1) {
@@ -2267,6 +2279,7 @@ function workHTML() {
   if (w.kind === 'speeder' && w.stage < 2 && w.close > 0) extra = `<div class="lb">Pulling over ${Math.round(w.close / 3 * 100)}%</div>`;
   if (w.kind === 'debris' && w.stage === 2) extra = `<div class="lb">${w.items.length} pieces left</div>`;
   if (w.kind === 'closure' && w.stage === 2) extra = `<div class="lb">${w.placed.length}/${w.ghosts.length} cones placed</div>`;
+  if (w.kind === 'sweep') { const n = w.litter.filter(l => l.done).length; extra = `<div class="lb">${n}/${w.litter.length} swept · ${Math.round(pv.speed * 3.6)} km/h ${pv.speed > 7 ? '⚠ too fast' : '✓'}</div>${bar(n / w.litter.length * 100, '#3ddc84')}`; }
   if (w.kind === 'bus') { const st = w.stops[Math.min(w.stage, w.stops.length - 1)], due = Math.round(st.due - w.t); extra = `<div class="lb">${w.pax} aboard · ${due >= 0 ? 'due in ' + due + ' s' : -due + ' s late'} · comfort ${Math.round(w.comfort)}%</div>${bar(w.comfort, w.comfort > 60 ? '#3ddc84' : '#ffb21a')}`; }
   if (w.kind === 'school') { const turn = w.stage === 0 ? turnAt(w.nodes, w.k) : 0; extra = `<div class="lb">${w.stage === 0 ? (turn === 0 ? '⬆ Straight on' : turn > 0 ? '➡ Turn right' : '⬅ Turn left') + ' · junction ' + Math.min(6, w.k) + '/6 · ' : ''}Score ${Math.round(w.score)} (pass ${w.test ? 80 : 70})</div>${bar(w.score, w.score >= (w.test ? 80 : 70) ? '#3ddc84' : '#ff3b30')}${w.faults.length ? `<small>${w.faults.slice(-2).join(' · ')}</small>` : ''}`; }
   if (w.kind === 'courier' && w.stage === 1) extra = `<div class="lb">Cargo ${Math.round(w.cond)}% · ${Math.max(0, Math.round(w.limit - w.t))} s left</div>${bar(w.cond, w.cond > 60 ? '#3ddc84' : '#ffb21a')}`;
@@ -2606,6 +2619,40 @@ function finishLesson(w) {
 }
 
 const footInJunction = () => { const J = traffic.junc; if (!J || !foot) return false; const c = nodePos(J.i, J.j); return Math.hypot(foot.x - c.x, foot.z - c.z) < 11; };
+// ---------------- street sweeper: litter along a few blocks of kerb; brushes clean it below 25 km/h
+function newSweep() {
+  const A = farSpot(60, 260), B = farSpot(200, 520), pts = city.route(A.road, B.road), litter = [];
+  const mats = [new THREE.MeshStandardMaterial({ color: 0x4a3a22, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x6a7a3a, roughness: 1 })];
+  for (let k = 1; k < pts.length; k++) {
+    const [x0, z0] = pts[k - 1], [x1, z1] = pts[k], L = Math.hypot(x1 - x0, z1 - z0); if (L < 20) continue;
+    const ux = (x1 - x0) / L, uz = (z1 - z0) / L, rx = -uz, rz = ux, off = city.grid ? 5.6 : 3.2;
+    for (let t = 21; t < L - 21 && litter.length < 34; t += 8 + rnd() * 5) {
+      const x = x0 + ux * t + rx * off, z = z0 + uz * t + rz * off, g = new THREE.Group();
+      const blot = new THREE.Mesh(new THREE.CircleGeometry(0.95, 10).rotateX(-Math.PI / 2), mats[0]); blot.scale.set(1, 1, 0.6 + rnd() * 0.5); blot.position.y = 0.025; g.add(blot);
+      for (let p = 0; p < 7; p++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.15), mats[1 + (p % 2)]); m.position.set((rnd() - 0.5) * 1.1, 0.04, (rnd() - 0.5) * 0.8); m.rotation.y = rnd() * 3; g.add(m); }
+      g.position.set(x, 0, z); scene.add(g); litter.push({ x, z, m: g, done: false });
+    }
+  }
+  if (litter.length < 6) { litter.forEach(l => scene.remove(l.m)); return; }
+  work = { kind: 'sweep', litter, stage: 0, t: 0, title: '🧹 Sweep ' + pick(STREETS), street: 'City cleansing', steps: ['Drive to the littered street', 'Sweep along the kerb (below 25 km/h)', 'All clean'], pay: 90 + litter.length * 14 };
+}
+function updateSweep(w, dt) {
+  const left = w.litter.filter(l => !l.done);
+  const fx = Math.cos(pv.h), fz = -Math.sin(pv.h), rx = Math.sin(pv.h), rz = Math.cos(pv.h), g = pv.geo;
+  const front = g.halfL * 0.75;
+  const near = left.length ? Math.min(...left.map(l => Math.hypot(l.x - pv.x, l.z - pv.z))) : 99;
+  if (w.stage === 0 && near < 30) w.stage = 1;
+  if (save.current !== 'sweep') { if ((w.nag = (w.nag || 0) - dt) <= 0) { w.nag = 8; toast('You need the sweeper truck for this', 1.4); } return; }
+  for (const l of left) for (const s of [1, -1]) {
+    const bx = pv.x + fx * front + rx * s * 1.0, bz = pv.z + fz * front + rz * s * 1.0;
+    if (Math.hypot(l.x - bx, l.z - bz) < 1.5) {
+      if (pv.speed > 7) { if ((w.fastT = (w.fastT || 0) - dt) <= 0) { w.fastT = 3; toast('Too fast! The brushes miss it above 25 km/h', 1.4); } continue; }
+      l.done = true; scene.remove(l.m); audio.burst(900, 0.25, 0.14, 'bandpass'); w.swept = (w.swept || 0) + 1; break;
+    }
+  }
+  if (!w.litter.some(l => !l.done)) { w.stage = 2; endWork(true, `Street swept · ${w.litter.length} piles of litter`); }
+  if (emerg === 0 && near < 40 && (w.beaconNag = (w.beaconNag || 0) - dt) <= 0) { w.beaconNag = 12; toast('Beacons on (LIGHTS) while you sweep', 1.4); }
+}
 // ---------------- walking joystick (replaces the wheel and pedals while you are on foot)
 const joyEl = document.createElement('div'); joyEl.id = 'joy'; joyEl.innerHTML = '<div class="knob"></div><small>MOVE</small>'; document.getElementById('ctls').appendChild(joyEl);
 const joy = { x: 0, y: 0, id: null };
