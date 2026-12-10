@@ -733,13 +733,14 @@ function updatePlaces() {
   near = null;
   for (const [k, z] of Object.entries(city.zones)) if (Math.hypot(pv.x - z.x, pv.z - z.z) < z.r) near = k;
   const act = ctl('act');
-  const dl = incidentActLabel() || medicActLabel() || workActLabel();
+  const dl = towerLabel() || incidentActLabel() || medicActLabel() || workActLabel();
   const label = dl || (near && pv.speed < 2 ? (near === 'garage' ? 'GARAGE' : near === 'dealer' ? 'DEALER' : near.startsWith('gas') ? 'REFUEL' : near === 'taxi' ? 'MY CARS' : null) : null);
   act.style.display = label ? 'grid' : 'none'; if (label) act.textContent = label;
   if (gpsTarget && !job && !offer && Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z) < 20) { gpsTarget = null; toast('You have arrived', 1); }
 }
 function doAction() {
   if (overlay) return;
+  if (towerLabel()) { toggleTower(); return; }
   if (incidentActLabel()) { incidentAct(); return; }
   if (medicActLabel()) { med.hold = 1; med.prog = 0; return; }
   if (workActLabel()) { workAct(); return; }
@@ -1648,7 +1649,7 @@ function incidentAct() {
 function resolveIncident(byPlayer) {
   const I = incident; if (!I) return;
   if (!I.towed && I.ai) { I.ai.stalled = false; } if (I.ai2) I.ai2.stalled = false; endJunction(I);
-  I.objs.forEach(o => scene.remove(o)); I.debris.forEach(o => scene.remove(o));
+  towerOff(); I.objs.forEach(o => scene.remove(o)); I.debris.forEach(o => scene.remove(o));
   I.units.forEach(u => { if (u.state === 'scene' || u.state === 'drive' || u.state === 'wait') { if (u.state === 'wait') u.done = true; else unitLeave(u); } });
   if (byPlayer) {
     const tBonus = Math.max(0, 240 - I.t) * 1.2, jam = jamCount();
@@ -1951,6 +1952,7 @@ function footInput(dt) {
     foot.v += ((foot.jogT > 0.5 ? 4.2 : 1.9 * Math.min(1, jm / 0.85)) - foot.v) * Math.min(1, dt * 6);
     if (joy.y > 0.4) foot.cy = cy + wrapA(foot.h - cy) * Math.min(1, dt * 1.4);
   } else foot.cy = foot.h;
+  if (foot.tower) { foot.v = 0; foot.cy = (foot.tcy ??= foot.cy) + 0; foot.tcy += (joy.x * 1.6 - turn * 1.2) * dt; foot.cy = foot.tcy; foot.x = foot.tower.x; foot.z = foot.tower.z; }
   pv.throttle = 0; pv.brake = 1; pv.hand = 1; pv.steer *= 0.9;
 }
 function footBlocked(x, z) {
@@ -1960,7 +1962,7 @@ function footBlocked(x, z) {
   for (const c of city.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true;
   const carHit = (cx, cz, h, g) => circlesOf(cx, cz, h, g).some(([px, pz]) => Math.hypot(x - px, z - pz) < g.halfW * 0.95 + r);
   if (carHit(pv.x, pv.z, pv.h, pv.geo)) return true;
-  for (const a of traffic.cars) if (!a.asleep && Math.abs(a.x - x) < 6 && Math.abs(a.z - z) < 6 && carHit(a.x, a.z, a.h, a.v.geo)) return true;
+  if (!nearManagedJunction(x, z)) for (const a of traffic.cars) if (!a.asleep && Math.abs(a.x - x) < 6 && Math.abs(a.z - z) < 6 && carHit(a.x, a.z, a.h, a.v.geo)) return true;
   for (const u of responders) if (u.ai && Math.abs(u.x - x) < 6 && Math.abs(u.z - z) < 6 && carHit(u.x, u.z, u.h, u.ai.geo)) return true;
   return false;
 }
@@ -1970,10 +1972,10 @@ function updateFoot(dt) {
   if (!footBlocked(nx, nz)) { f.x = nx; f.z = nz; } else if (!footBlocked(nx, f.z)) f.x = nx; else if (!footBlocked(f.x, nz)) f.z = nz; else f.v *= 0.5;
   f.ph += Math.abs(f.v) * dt * 4.2;
   const wave = flowPanelOn();
-  f.g.position.set(f.x, city.groundY(f.x, f.z) + Math.abs(Math.sin(f.ph)) * 0.03 * Math.min(1, Math.abs(f.v)), f.z); f.g.rotation.y = f.h;
+  f.g.position.set(f.x, f.tower ? TOWER_H + 0.12 : city.groundY(f.x, f.z) + Math.abs(Math.sin(f.ph)) * 0.03 * Math.min(1, Math.abs(f.v)), f.z); f.g.rotation.y = f.tower ? f.cy : f.h;
   animFigure(f.g, f.ph, Math.min(0.65, Math.abs(f.v) * 0.24), wave);
   // traffic hitting a pedestrian
-  for (const a of traffic.cars) if (!a.asleep && a.speed > 4 && Math.hypot(a.x - f.x, a.z - f.z) < 1.5) {
+  if (!f.tower && !footInJunction()) for (const a of traffic.cars) if (!a.asleep && a.speed > 4 && Math.hypot(a.x - f.x, a.z - f.z) < 1.5) {
     a.wait = 3; a.speed = 0; toast('💥 Hit by a car! Hospital bill $250', 2.4); shake = 0.5; buzz(300);
     if (!S.sandbox) save.money = Math.max(0, save.money - 250); const d = nearCarDoor(); f.x = d.x; f.z = d.z; break;
   }
@@ -1982,7 +1984,8 @@ function footCamera(dt) {
   const f = foot, yaw = (f.cy ?? f.h) + look.yaw;
   if (look.id === null) { look.yaw *= Math.pow(0.1, dt); look.pitch *= Math.pow(0.2, dt); }
   let pos, tgt;
-  if (camMode === 2) { pos = new THREE.Vector3(f.x, 1.62, f.z); tgt = pos.clone().add(new THREE.Vector3(Math.cos(yaw), -0.05 - look.pitch * 0.6, -Math.sin(yaw))); }
+  if (f.tower) { const C = f.tower.c, a = yaw, D = camMode === 1 ? 24 : 17; pos = new THREE.Vector3(C.x - Math.cos(a) * D, TOWER_H + (camMode === 1 ? 12 : 8) + look.pitch * 6, C.z + Math.sin(a) * D); tgt = new THREE.Vector3(C.x + Math.cos(a) * 3, 0, C.z - Math.sin(a) * 3); }
+  else if (camMode === 2) { pos = new THREE.Vector3(f.x, 1.62, f.z); tgt = pos.clone().add(new THREE.Vector3(Math.cos(yaw), -0.05 - look.pitch * 0.6, -Math.sin(yaw))); }
   else {
     let d = camMode === 1 ? 7 : 4.6, up = 0;
     for (let t = 0.6; t <= d; t += 0.3) if (footBlocked(f.x - Math.cos(yaw) * t, f.z + Math.sin(yaw) * t)) { d = Math.max(1.1, t - 0.4); up = 0.9; break; }
@@ -2000,9 +2003,10 @@ const footDist = (x, z) => foot ? Math.hypot(foot.x - x, foot.z - z) : 1e9;
 // ---------------- traffic control at a scene: choose which side stops and which side goes
 const flowEl = document.createElement('div'); flowEl.id = 'flow'; document.body.appendChild(flowEl);
 flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b && incident && incident.junc && b.dataset.side && b.dataset.side.startsWith('j:')) { const J = incident.junc, k = b.dataset.side.slice(2); if (k === 'stop') J.go.clear(); else if (k === 'next') { const q = incident.jq || {}, cur = [...J.go][0]; let best = null, bq = -1; for (const d of J.ap) { const dk = jKey(d); if (dk === cur && J.ap.length > 1) continue; if ((q[dk] || 0) > bq) { bq = q[dk] || 0; best = dk; } } J.go.clear(); if (best) J.go.add(best); } else if (J.go.has(k) && J.go.size === 1) J.go.clear(); else { J.go.clear(); J.go.add(k); } audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); return; } if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
+const _povV = new THREE.Vector3();
 // angle of a world point as seen from the player's view (0 = straight ahead, + = to the right)
 function povAngle(x, z) {
-  const px = foot ? foot.x : pv.x, pz = foot ? foot.z : pv.z, yaw = foot ? (foot.cy ?? foot.h) + look.yaw : pv.h;
+  camera.getWorldDirection(_povV); const px = camera.position.x, pz = camera.position.z, yaw = Math.atan2(-_povV.z, _povV.x);
   const sx = x - px, sz = z - pz; return Math.atan2(sx * Math.sin(yaw) + sz * Math.cos(yaw), sx * Math.cos(yaw) - sz * Math.sin(yaw));
 }
 const povWord = a => Math.abs(a) < Math.PI / 4 ? '⬆ Ahead' : Math.abs(a) > Math.PI * 3 / 4 ? '⬇ Behind' : a > 0 ? '➡ Right' : '⬅ Left';
@@ -2452,7 +2456,7 @@ function spawnJunctionJam() {
   // flashing amber heads over the junction so the failure is visible from a distance
   const am = new THREE.MeshBasicMaterial({ color: 0xffa000, toneMapped: false });
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), am); m.position.set(c.x + sx * 8.5, 5.4, c.z + sz * 8.5); scene.add(m); I.objs.push(m); }
-  I.amber = am;
+  I.amber = am; buildTower(I);
   incident = I; feedJunction(I, 5);
   if (duty === 'police') {
     gpsTarget = new THREE.Vector3(c.x, 0, c.z);
@@ -2489,7 +2493,7 @@ function updateJunction(I, dt) {
   const box = traffic.cars.filter(a => a.phase === 'turn' && a.plan && a.plan.bi === J.i && a.plan.bj === J.j && a.jFrom);
   J.busy = new Set(box.filter(a => a.speed > 0.3).map(a => a.jFrom));
   for (let x = 0; x < box.length; x++) for (let y = x + 1; y < box.length; y++) {
-    const A = box[x], B = box[y]; if (A.jFrom === B.jFrom) continue;
+    const A = box[x], B = box[y]; if (A.jFrom === B.jFrom || A.squeeze > 0 || B.squeeze > 0) continue;
     if (Math.hypot(A.x - B.x, A.z - B.z) < 2.8 && (J.nearT || 0) <= 0) {
       J.nearT = 5; if (J.mode === 'manual' && I.player) { I.pen += 1; toast('⚠ Near miss in the junction! Stop one side before you let the other go.', 2.2); }
       audio.distantHorn(); setTimeout(() => audio.distantHorn(), 280);
@@ -2500,6 +2504,32 @@ function updateJunction(I, dt) {
   if (J.mode === 'manual' && I.player) for (const d of J.ap) { const k = jKey(d); if (q[k] > 4 && !J.go.has(k) && ((J.honk ||= {})[k] = (J.honk[k] || 0) - dt) <= 0) { J.honk[k] = 10 + rnd() * 6; audio.distantHorn(); } }
 }
 function endJunction(I) { if (I && I.junc && traffic.junc === I.junc) traffic.junc = null; }
+// ---------------- control tower on the corner signal pole of a junction you run by hand
+const TOWER_H = 6.2;
+function buildTower(I) {
+  const c = new THREE.Vector3(I.x, 0, I.z), t = { x: c.x + 10.2, z: c.z + 10.2, c }, g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x5c636c, metalness: 0.7, roughness: 0.4 }), yel = new THREE.MeshStandardMaterial({ color: 0xf2b51a, roughness: 0.6 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, TOWER_H, 10), metal); pole.position.y = TOWER_H / 2; g.add(pole);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 2.6), metal); deck.position.y = TOWER_H; g.add(deck);
+  for (const [w, d, x, z] of [[2.6, 0.06, 0, 1.27], [2.6, 0.06, 0, -1.27], [0.06, 2.6, 1.27, 0], [0.06, 2.6, -1.27, 0]]) { const rl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), yel); rl.position.set(x, TOWER_H + 1.0, z); g.add(rl); }
+  for (const [x, z] of [[1.27, 1.27], [1.27, -1.27], [-1.27, 1.27], [-1.27, -1.27]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.07), yel); p.position.set(x, TOWER_H + 0.5, z); g.add(p); }
+  for (let y = 0.4; y < TOWER_H; y += 0.42) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.04), yel); rung.position.set(0, y, 0.24); g.add(rung); }
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.5), new THREE.MeshStandardMaterial({ color: 0x23303f, roughness: 0.5 })); desk.position.set(-0.6, TOWER_H + 0.55, -0.6); g.add(desk);
+  g.position.set(t.x, 0, t.z); scene.add(g); I.objs.push(g); I.tower = t;
+}
+function towerLabel() {
+  const I = incident; if (!foot || !I || !I.tower || !I.junc || duty !== 'police') return null;
+  if (foot.tower) return 'CLIMB DOWN ▼';
+  return Math.hypot(foot.x - I.tower.x, foot.z - I.tower.z) < 4 && (curStep() === 'junction') ? 'CLIMB TOWER ▲' : null;
+}
+function toggleTower() {
+  const I = incident;
+  if (foot.tower) { foot.x = foot.tower.x - 1.2; foot.z = foot.tower.z - 1.2; foot.h = foot.cy; foot.tower = null; foot.tcy = undefined; toast('Back on the street', 1); }
+  else { const t = I.tower; foot.tower = t; foot.x = t.x; foot.z = t.z; foot.cy = Math.atan2(-(t.c.z - t.z), t.c.x - t.x); foot.tcy = foot.cy; look.yaw = 0; toast('🗼 On the control tower: the whole junction below you. Drag or use the joystick to turn the view.', 3); }
+  camSnap = true; audio.click();
+}
+function towerOff() { if (foot && foot.tower) { foot.x = foot.tower.x - 1.2; foot.z = foot.tower.z - 1.2; foot.tower = null; foot.tcy = undefined; camSnap = true; } }
+
 // ---------------- Traffic police 2: an endless rush-hour post at the busiest crossroads
 let flowPost = false;
 function spawnFlowPost() {
@@ -2513,7 +2543,7 @@ function spawnFlowPost() {
   const I = { junc: J, x: c.x, z: c.z, h: Math.atan2(-ap[0][1], ap[0][0]), K, kind: 'Rush-hour control', steps: ['junction'], step: 0, stepT: 0, hold: 0, prog: 0, req: {}, units: [], objs: [], debris: [], t: 0, pen: 0, street: pick(STREETS) + ' & ' + pick(STREETS), injured: false, player: true, autoT: 1e9, sides: 4, endless: true, earned: 0, paidN: 0, waitT: {} };
   const am = new THREE.MeshBasicMaterial({ color: 0xffa000, toneMapped: false });
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const mm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), am); mm.position.set(c.x + sx * 8.5, 5.4, c.z + sz * 8.5); scene.add(mm); I.objs.push(mm); }
-  I.amber = am; incident = I; flowPost = true;
+  I.amber = am; buildTower(I); incident = I; flowPost = true;
   traffic.add(S.quality > 1 ? 44 : S.quality > 0 ? 34 : 24);   // rush hour: extra cars in town, fed to your junction
   feedJunction(I, 8);
   gpsTarget = new THREE.Vector3(c.x, 0, c.z);
@@ -2677,7 +2707,8 @@ function finishLesson(w) {
   else { endWork(false, `Failed with ${Math.round(w.score)} (need ${passMark})${worst ? ' · ' + worst : ''}`); }
 }
 
-const footInJunction = () => { const J = traffic.junc; if (!J || !foot) return false; const c = nodePos(J.i, J.j); return Math.hypot(foot.x - c.x, foot.z - c.z) < 11; };
+const nearManagedJunction = (x, z) => { const J = traffic.junc; if (!J || J.mode !== 'manual') return false; const c = nodePos(J.i, J.j); return Math.hypot(x - c.x, z - c.z) < 16; };
+const footInJunction = () => { const J = traffic.junc; if (!J || !foot) return false; if (foot.tower) return true; const c = nodePos(J.i, J.j); return Math.hypot(foot.x - c.x, foot.z - c.z) < 16; };
 // ---------------- street sweeper: litter along a few blocks of kerb; brushes clean it below 25 km/h
 function newSweep() {
   const A = farSpot(60, 260), B = farSpot(200, 520), pts = city.route(A.road, B.road), litter = [];

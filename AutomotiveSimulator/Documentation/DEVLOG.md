@@ -307,3 +307,9 @@
 - Breakdown traffic direction: the oncoming side refills every 3 s. Fixed oncoming spawns failing on blocks longer than 34 m. Only the blocked lane swings out, and oncoming cars aren't held inside the junction box (this fixed a deadlock).
 - Junctions under manual control: a side only enters once the box is clear of other sides' moving cars, and cars stuck in a box for 2.5 s squeeze out for 3 s (no more total gridlock).
 - Speed bumps are 10 cm and sharper-edged (were 7 cm), so the body moves about twice as much. Each bump adds a camera jolt and a short phone vibration, and the bump models are taller to match.
+
+### Session 7g — control tower
+- Every junction you run by hand (signal-out jams and Traffic police 2) gets a control tower on the corner signal pole: a ladder, a deck, yellow railings and a desk. Walk up and press CLIMB TOWER ▲ for a high camera over the whole junction; drag or use the joystick to orbit. CLIMB DOWN ▼ brings you back to the street.
+- Inside a junction you control, cars pass through you: no hits, and queued cars don't block your walking.
+- The lane panel now uses the real camera position and direction, so it's right from the tower too.
+- Cars squeezing out of a gridlock no longer count as your near misses.
