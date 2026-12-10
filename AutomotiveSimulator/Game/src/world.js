@@ -1,6 +1,7 @@
 // Road-network worlds: organic towns, sprawling cities and highways built from a node/edge graph
 // (curved roads, junctions, multi-lane highways), dressed with the Blender city kit.
 import * as THREE from 'three';
+import { makeSea } from './water.js';
 
 function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const LANE = 3.5;
@@ -11,6 +12,8 @@ export const MAPS = {
   town: { name: 'Pinebrook', size: 'Small', desc: 'Quiet town of winding streets, houses, cul-de-sacs and pine forest.', seed: 11 },
   bay: { name: 'Harbor Bay', size: 'Large', desc: 'Sprawling irregular city wrapped by a two-lane ring highway.', seed: 23 },
   coast: { name: 'Coast Highway', size: 'Huge', desc: 'Long coastal highway loop through countryside linking two villages.', seed: 37 },
+  track: { name: 'Ridgeline Circuit', size: 'Race track', desc: 'Twisting 4 km road course with curbs, grandstands, lap timer and track-day traffic.', seed: 51 },
+  oval: { name: 'Bayview Speedway', size: 'Race track', desc: 'Flat-out oval with a lap timer. Keep it pinned.', seed: 63 },
 };
 
 // ---------------------------------------------------------------- graph generation
@@ -63,6 +66,16 @@ function makeGraph(id, R) {
     const H = ring(0, 0, 560, 520, 14, 0.12, 2);
     H.forEach((h, k) => { if (k % 2 === 0) { const n = g.nodes[h]; edge(h, nearest(n.x, n.z, border), 1, false, 0.15); } });
     void flat;
+  } else if (id === 'track') {
+    const n = 26, ids = [];
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, r = 360 + 130 * Math.sin(a * 3 + 1) + 60 * Math.sin(a * 5 + 2) + (R() - 0.5) * 50;
+      ids.push(node(Math.cos(a) * r * 1.35, Math.sin(a) * r));
+    }
+    for (let k = 0; k < n; k++) edge(ids[k], ids[(k + 1) % n], 2, true, 0.06);
+    g.track = true;
+  } else if (id === 'oval') {
+    ring(0, 0, 560, 230, 24, 0, 2); g.track = true;
   } else {                                    // coast
     const H = ring(0, 0, 1350, 820, 18, 0.16, 2);
     const v1 = lattice(-650, -150, 3, 3, 72, 15, 0.4, 0.1, 0.15).flat();
@@ -86,7 +99,10 @@ export class RoadWorld {
     this.prepare();
     this.buildRoads();
     this.hash = new Map(); this.taken = [];
-    this.placeLots(); if (id === 'coast') this.water = this.bounds.maxZ - 90; this.dress(); this.instantiate(); this.buildGround();
+    this.track = !!this.g.track; this.bumps = [];
+    if (this.track) this.placeTrack(); else { this.placeLots(); this.placeBumps(); }
+    if (id === 'coast') this.water = this.bounds.maxZ - 90;
+    this.dress(); this.instantiate(); this.buildGround();
   }
   // --- geometry helpers
   prepare() {
@@ -138,24 +154,32 @@ export class RoadWorld {
     }
   }
   buildRoads() {
-    const asph = [], white = [], yellow = [], walk = [], curb = [];
+    const asph = [], white = [], yellow = [], walk = [], curb = [], curbW = [], curbR = [];
+    const N = this.g.nodes, E = this.g.edges;
+    const maxW = n => Math.max(...n.e.map(k => E[k].hwid));
+    const cut = (e, f) => { const A = N[e.a], B = N[e.b], da = f(A), db = f(B); const q = e.raw.filter(p => Math.hypot(p.x - A.x, p.z - A.z) >= da && Math.hypot(p.x - B.x, p.z - B.z) >= db); return q.length > 1 ? q : null; };
     for (const e of this.g.edges) {
-      const h = e.hwid, P = e.pts;
-      this.ribbon(asph, P, -h, h, 0.02);
+      const h = e.hwid;
+      this.ribbon(asph, e.raw, -h, h, 0.02);                                      // asphalt runs into the junction
+      const P = cut(e, n => n.e.length > 2 ? maxW(n) + 1.0 : 0) || e.pts;          // markings stop at the junction box
+      const W = cut(e, n => n.e.length > 2 ? maxW(n) + 3.5 : 0);                   // sidewalks meet the cross street's sidewalk
       this.ribbon(white, P, h - 0.45, h - 0.3, 0.04); this.ribbon(white, P, -h + 0.3, -h + 0.45, 0.04);
-      if (e.lanes === 1) this.ribbon(yellow, P, -0.08, 0.08, 0.04, [3, 5]);
+      if (this.g.track) {
+        for (const sd of [-1, 1]) { this.ribbon(curbW, P, sd > 0 ? h : -h - 1.2, sd > 0 ? h + 1.2 : -h, 0.03); this.ribbon(curbR, P, sd > 0 ? h : -h - 1.2, sd > 0 ? h + 1.2 : -h, 0.035, [2.5, 2.5]); }
+      } else if (e.lanes === 1) this.ribbon(yellow, P, -0.08, 0.08, 0.04, [3, 5]);
       else {
         this.ribbon(yellow, P, -0.3, -0.15, 0.04); this.ribbon(yellow, P, 0.15, 0.3, 0.04);
         for (const s of [-1, 1]) this.ribbon(white, P, s * LANE - 0.07, s * LANE + 0.07, 0.04, [4, 8]);
       }
-      if (!e.hw) { this.ribbon(walk, P, h + 0.25, h + 3.4, 0.12); this.ribbon(walk, P, -h - 3.4, -h - 0.25, 0.12); this.ribbon(curb, P, h, h + 0.25, 0.1); this.ribbon(curb, P, -h - 0.25, -h, 0.1); }
+      if (!e.hw && W) { this.ribbon(walk, W, h + 0.25, h + 3.4, 0.12); this.ribbon(walk, W, -h - 3.4, -h - 0.25, 0.12); this.ribbon(curb, W, h, h + 0.25, 0.1); this.ribbon(curb, W, -h - 0.25, -h, 0.1); }
     }
     const disc = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2).toNonIndexed();
     const junc = [];
     for (const n of this.g.nodes) {
-      if (n.e.length < 2) continue;
+      if (!n.e.length) continue;
+      const rr = n.e.length < 2 ? this.g.edges[n.e[0]].hwid + 3.5 : n.e.length === 2 ? maxW(n) * 1.01 : maxW(n) + 1.5;
       const pa = disc.attributes.position.array;
-      for (let k = 0; k < pa.length; k += 3) junc.push(n.x + pa[k] * (n.jr + 0.5), 0.015, n.z + pa[k + 2] * (n.jr + 0.5));
+      for (let k = 0; k < pa.length; k += 3) junc.push(n.x + pa[k] * rr, 0.015, n.z + pa[k + 2] * rr);
     }
     const tex = this.asphaltTex();
     const asphaltM = new THREE.MeshStandardMaterial({ color: 0x5a5d62, roughness: 0.92, map: tex, name: 'M_Asphalt' });
@@ -172,6 +196,7 @@ export class RoadWorld {
     mk(yellow, new THREE.MeshStandardMaterial({ color: 0xe0b020, roughness: 0.6 }));
     mk(walk, new THREE.MeshStandardMaterial({ color: 0xa8a49a, roughness: 0.95, map: tex }));
     mk(curb, new THREE.MeshStandardMaterial({ color: 0xc8c4ba, roughness: 0.9 }));
+    mk(curbW, new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.7 })); mk(curbR, new THREE.MeshStandardMaterial({ color: 0xc8201a, roughness: 0.7 }));
     this.roadMats.push(asphaltM);
     // spatial hash of road samples for placement clearance
     this.roadHash = new Map();
@@ -253,6 +278,46 @@ export class RoadWorld {
     const lp = this.lanePos(t.e, t.side, t.side > 0 ? t.s : t.e.len - t.s, 1.75);
     this.spawn = { x: lp.x, z: lp.z, h: Math.atan2(-lp.fz, lp.fx) };
   }
+  placeBumps() {
+    const R = this.R;
+    for (const e of this.g.edges) {
+      if (e.hw || e.len < 70 || R() > 0.45) continue;
+      const s = e.len * (0.35 + R() * 0.3), p = this.at(e, s);
+      this.bumps.push({ x: p.x, z: p.z, fx: p.fx, fz: p.fz, hw: e.hwid });
+    }
+  }
+  placeTrack() {
+    const e = this.g.edges[0], s = e.len / 2, p = this.at(e, s);
+    this.startLine = { x: p.x, z: p.z, fx: p.fx, fz: p.fz, hw: e.hwid + 1 };
+    const lp = this.lanePos(e, 1, s - 25, 1.75);
+    this.spawn = { x: lp.x, z: lp.z, h: Math.atan2(-lp.fz, lp.fx) };
+    // chequered line + gantry
+    const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d');
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#eee'; x.fillRect(i * 8, j * 8, 8, 8); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(2 * e.hwid, 1.5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    const rot = Math.atan2(-p.fz, p.fx) + Math.PI / 2;
+    line.position.set(p.x, 0.045, p.z); line.rotation.y = rot; this.scene.add(line);
+    const gm = new THREE.MeshStandardMaterial({ color: 0x22262c, metalness: 0.6, roughness: 0.4 });
+    const ban = new THREE.MeshStandardMaterial({ color: 0xc8201a, roughness: 0.6 });
+    for (const sd of [-1, 1]) {
+      const px = p.x - p.fz * sd * (e.hwid + 2.5), pz = p.z + p.fx * sd * (e.hwid + 2.5);
+      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), gm); pole.position.set(px, 3.5, pz); this.scene.add(pole);
+      this.circles.push({ x: px, z: pz, r: 0.4 });
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 2 * e.hwid + 5), ban); beam.position.set(p.x, 6.6, p.z); beam.rotation.y = Math.atan2(-p.fz, p.fx); this.scene.add(beam);
+    // grandstands along the start straight (outside, right of travel)
+    const seat = new THREE.MeshStandardMaterial({ color: 0x2a5d9e, roughness: 0.7 }), conc = new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.95 });
+    for (const off of [-60, -20, 20, 60]) {
+      const q = this.at(e, Math.max(5, Math.min(e.len - 5, s + off))), sd = -1;
+      const bx = q.x - q.fz * sd * (e.hwid + 16), bz = q.z + q.fx * sd * (e.hwid + 16), ry = Math.atan2(-q.fz, q.fx);
+      for (let k = 0; k < 6; k++) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(34, 1 + k * 1.1, 2.2), k % 2 ? seat : conc);
+        st.position.set(bx - q.fz * sd * k * 2.2, (1 + k * 1.1) / 2, bz + q.fx * sd * k * 2.2); st.rotation.y = ry; this.scene.add(st);
+      }
+      this.obb(bx - q.fz * sd * 5.5, bz + q.fx * sd * 5.5, 17, 7, ry);
+    }
+  }
   tree(x, z, r = 0.5, conifer) {
     const R = this.R;
     this.add(conifer ?? R() < 0.5 ? 'PROP_Tree_Conifer' : 'PROP_Tree_Round', x, z, R() * 6.28, 0.8 + R() * 0.6);
@@ -325,8 +390,7 @@ export class RoadWorld {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x46612f, roughness: 1 }));
     ground.position.set(cx, -0.05, cz); ground.receiveShadow = this.q > 0; this.scene.add(ground);
     if (this.id === 'coast') {
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1d4f6e, roughness: 0.08, metalness: 0.1 }));
-      sea.position.set(cx, -0.02, b.maxZ + 1500 - 60); this.scene.add(sea);
+      const sea = makeSea(6000, 2400); sea.position.set(cx, -0.25, b.maxZ + 1200 - 60); this.scene.add(sea); this.sea = sea;
       const sand = new THREE.Mesh(new THREE.PlaneGeometry(9000, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd8c79a, roughness: 1 }));
       sand.position.set(cx, -0.03, b.maxZ - 60); this.scene.add(sand);
     }
@@ -383,13 +447,13 @@ export class RoadTraffic {
   }
   place(ai) {
     const E = this.w.g.edges, e = E[Math.floor(this.R() * E.length)];
-    this.startEdge(ai, e, this.R() < 0.5 ? 1 : -1, Math.floor(this.R() * e.lanes));
+    this.startEdge(ai, e, this.w.track || this.R() < 0.5 ? 1 : -1, Math.floor(this.R() * e.lanes));
     ai.s = this.R() * e.len * 0.8; ai.speed = ai.cruise * 0.6;
   }
   endNode(e, dir) { return dir > 0 ? e.b : e.a; }
   startEdge(ai, e, dir, lane) {
     ai.e = e; ai.dir = dir; ai.lane = Math.min(lane, e.lanes - 1); ai.off = 1.75 + ai.lane * LANE; ai.s = 0; ai.phase = 'road';
-    ai.cruise = (e.hw ? 24 + this.R() * 7 : 10 + this.R() * 4) * ai.style;
+    ai.cruise = (this.w.track ? 32 + this.R() * 12 : e.hw ? 24 + this.R() * 7 : 10 + this.R() * 4) * ai.style;
     const n = this.w.g.nodes[this.endNode(e, dir)];
     const opts = n.e.filter(k => this.w.g.edges[k] !== e);
     const nk = opts.length ? opts[Math.floor(this.R() * opts.length)] : this.w.g.edges.indexOf(e);
@@ -441,6 +505,7 @@ export class RoadTraffic {
       } else target = Math.min(target, ai.next.e === ai.e ? 4 : 7.5);
       target = Math.min(target, Math.max(0, gap * (ai.style > 1 ? 1.1 : 0.85)));
       if (ai.wait > 0) { ai.wait -= dt; target = 0; }
+      if (ai.stalled) target = 0; else if (ai.yieldT > 0) { ai.yieldT -= dt; target = Math.min(target, 3); }
       const acc = target > ai.speed ? 2.4 * ai.style : -7.5;
       ai.speed = Math.max(0, ai.speed + Math.sign(target - ai.speed) * Math.min(Math.abs(target - ai.speed), Math.abs(acc) * dt));
       ai.braking = target < ai.speed - 0.5 || ai.speed < 0.3;
@@ -475,7 +540,8 @@ export class RoadTraffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' ? -ai.blink * 0.35 : 0);
       v.setBrake(ai.braking);
-      v.setBlink && v.setBlink(ai.lc != null ? (ai.lc > ai.off ? 1 : -1) : ai.blink);
+      v.setBlink && v.setBlink(ai.stalled ? 2 : ai.lc != null ? (ai.lc > ai.off ? 1 : -1) : ai.blink);
+      v.update && v.update(dt);
     }
   }
 }

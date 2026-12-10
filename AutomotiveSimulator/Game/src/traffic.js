@@ -89,6 +89,7 @@ export class Traffic {
       }
       target = Math.min(target, Math.max(0, gap * 0.9));
       if (ai.wait > 0) { ai.wait -= dt; target = 0; }
+      if (ai.stalled) target = 0; else if (ai.yieldT > 0) { ai.yieldT -= dt; target = Math.min(target, 3); }
       const acc = target > ai.speed ? 2.6 : -7;
       ai.speed = Math.max(0, ai.speed + Math.sign(target - ai.speed) * Math.min(Math.abs(target - ai.speed), Math.abs(acc) * dt));
       ai.braking = target < ai.speed - 0.5 || ai.speed < 0.3;
@@ -122,7 +123,8 @@ export class Traffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' && !same(ai.d, ai.next) ? (same(ai.next, right(ai.d)) ? -0.35 : 0.35) : 0);
       v.setBrake(ai.braking);
-      v.setBlink && v.setBlink(ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
+      v.setBlink && v.setBlink(ai.stalled ? 2 : ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
+      v.update && v.update(dt);
       const far = Math.hypot(ai.x - player.x, ai.z - player.z) > 320;
       v.root.visible = !far;
     }

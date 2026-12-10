@@ -47,14 +47,32 @@ export class Audio {
     e.vol = C.createGain(); e.vol.gain.value = 0;
     e.saw.connect(e.sawG); e.sq.connect(e.sqG); e.sub.connect(e.subG);
     [e.sawG, e.sqG, e.subG].forEach(n => n.connect(e.shaper));
-    e.bass = C.createBiquadFilter(); e.bass.type = 'lowshelf'; e.bass.frequency.value = 160; e.bass.gain.value = 9;
-    e.shaper.connect(e.lp); e.lp.connect(e.bass); e.bass.connect(e.am); e.am.connect(e.vol); e.vol.connect(this.out);
+    e.bass = C.createBiquadFilter(); e.bass.type = 'lowshelf'; e.bass.frequency.value = 130; e.bass.gain.value = 14;
+    e.body = C.createBiquadFilter(); e.body.type = 'peaking'; e.body.frequency.value = 75; e.body.Q.value = 1.1; e.body.gain.value = 8;
+    e.cab = C.createBiquadFilter(); e.cab.type = 'lowpass'; e.cab.frequency.value = 18000; e.cab.Q.value = 0.5;
+    e.shaper.connect(e.lp); e.lp.connect(e.bass); e.bass.connect(e.body); e.body.connect(e.am); e.am.connect(e.vol); e.vol.connect(e.cab); e.cab.connect(this.out);
+    e.rum = C.createOscillator(); e.rum.type = 'sine'; e.rumG = C.createGain(); e.rumG.gain.value = 0; e.rum.connect(e.rumG); e.rumG.connect(e.cab); e.rum.start();
+    e.rn = noise('lowpass', 65, 1.2, 0);
     e.turbo = noise('bandpass', 3000, 8, 0);
     e.clat = noise('highpass', 2500, 1, 0);
     [e.saw, e.sq, e.sub, e.lfo].forEach(o => o.start());
     this.horn = null;
     this.setProfile(this.profileName || 'i4');
   }
+  setCabin(on) { if (this.eng && this.eng.cab) this.eng.cab.frequency.setTargetAtTime(on ? 1100 : 18000, this.ctx.currentTime, 0.15); }
+  siren(kind) {
+    if (!this.ctx) return;
+    const C = this.ctx;
+    if (this.sir) { this.sir.o.stop(); this.sir.l.stop(); this.sir = null; }
+    if (!kind) return;
+    const o = C.createOscillator(), l = C.createOscillator(), lg = C.createGain(), g = C.createGain(), f = C.createBiquadFilter();
+    o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0.07;
+    if (kind === 'medic') { l.type = 'square'; l.frequency.value = 1.1; o.frequency.value = 760; lg.gain.value = 190; }
+    else { l.type = 'triangle'; l.frequency.value = 0.32; o.frequency.value = 1000; lg.gain.value = 380; }
+    l.connect(lg); lg.connect(o.frequency); o.connect(f); f.connect(g); g.connect(this.out); o.start(); l.start();
+    this.sir = { o, l, g };
+  }
+  wiper() { this.burst(400, 0.12, 0.05, 'lowpass'); }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
   setProfile(name) { this.profileName = name; this.p = PROFILES[name] || PROFILES.i4; }
   update(veh, dt, active) {
@@ -71,9 +89,12 @@ export class Audio {
       set(e.turbo.ga.gain, 0); set(e.clat.ga.gain, 0);
     } else {
       const fire = veh.rpm / 60 * p.cyl / 2;
-      set(e.saw.frequency, fire * 0.5, 0.02); set(e.sq.frequency, fire * 0.25, 0.02); set(e.sub.frequency, Math.max(28, fire * 0.25), 0.02);
-      set(e.sawG.gain, p.saw); set(e.sqG.gain, p.sq * (1 - thr * 0.3)); set(e.subG.gain, 0.7);
-      set(e.lp.frequency, (160 + fire * 1.3 + thr * 900) * p.cut, 0.03);
+      set(e.saw.frequency, fire * 0.5, 0.02); set(e.sq.frequency, fire * 0.25, 0.02); set(e.sub.frequency, Math.max(22, fire * 0.125), 0.02);
+      set(e.sawG.gain, p.saw * 0.8); set(e.sqG.gain, p.sq * (1 - thr * 0.3)); set(e.subG.gain, 0.95);
+      set(e.lp.frequency, (110 + fire * 0.95 + thr * 650) * p.cut, 0.03);
+      set(e.rum.frequency, Math.max(20, fire * 0.25), 0.02);
+      set(e.rumG.gain, active ? 0.22 * (0.6 + thr) * (1.15 - veh.rpm / s.redline) : 0, 0.05);
+      set(e.rn.ga.gain, active ? 0.25 * (0.35 + thr) * (1 - 0.5 * veh.rpm / s.redline) : 0, 0.05);
       set(e.lfo.frequency, veh.rpm / 120, 0.02);
       const burb = (p.burble + 0.12) * (1 - thr * 0.7) * (veh.rpm < s.redline * 0.6 ? 1 : 0.4);
       e.am.gain.value = 1 - burb; set(e.lfoG.gain, burb);

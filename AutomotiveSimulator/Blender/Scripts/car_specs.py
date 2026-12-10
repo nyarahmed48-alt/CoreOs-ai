@@ -155,5 +155,31 @@ SPECS = {
    rear_line_z=None),
 }
 
+STYLE = {  # rim / steering wheel / dashboard / engine per car
+    "sable": ("multi10", "modern", "binnacle", "i4"), "crest": ("y5", "modern", "classic", "i4t"),
+    "solenne": ("split5", "sport", "wide", "v8"), "aurelle": ("multi10", "modern", "wide", "v8"),
+    "meridian": ("steel", "modern", "classic", "i4"), "wren": ("mesh", "sport", "binnacle", "i4t"),
+    "mote": ("turbine", "modern", "wide", "ev"), "atlas": ("six", "truck", "binnacle", "v8"),
+    "vanta": ("y5", "sport", "wide", "v8"), "ridge": ("six", "truck", "classic", "v8"),
+    "haul": ("steel", "truck", "classic", "diesel"),
+}
+for k, (r, sw, d, e) in STYLE.items():
+    SPECS[k].update(rim_style=r, sw_style=sw, dash_style=d, engine=e)
+
+def derive(base, **kw):
+    d = dict(SPECS[base]); d.update(kw); return d
+SPECS["sentinel"] = derive("sable", brand="Corvan", model="Sentinel", badge="SENTINEL", paint=(0.01, 0.01, 0.012), cls="Police interceptor",
+    lightbar="police", livery="police", push_bar=True, rim_style="steel", wood=None, head_style="slim", dash_style="classic")
+SPECS["warden"] = derive("ridge", model="Warden", badge="WARDEN", paint=(0.9, 0.9, 0.88), cls="Highway service truck (DOT)",
+    lightbar="dot", livery="dot", rim_style="steel")
+SPECS["medic"] = derive("haul", model="Medic", badge="MEDIC", paint=(0.93, 0.93, 0.92), cls="Ambulance", lightbar="medic", livery="medic")
+SPECS["lyra"] = derive("solenne", brand="Aurex", model="Lyra", badge="LYRA GT", paint=(0.55, 0.56, 0.58), cls="Grand tourer coupe",
+    head_style="slim", tail_style="split", rim_style="mesh", sw_style="sport", dash_style="wide", lip=True,
+    GH=(-1.75, 1.0), ZTOP=[(-1.75, 0.99), (-1.45, 1.08), (-1.1, 1.21), (-0.75, 1.30), (-0.4, 1.345), (-0.05, 1.35), (0.25, 1.32), (0.5, 1.22), (0.74, 1.08), (1.0, 0.955)],
+    glass=dict(side=(-1.30, 0.70), b=None, ws=0.30, rw=-0.95), doors=[0.88, -0.78], handles=[(-0.42, -0.60)], trunk_x=-1.78)
+SPECS["tallis"] = derive("crest", brand="Veyra", model="Tallis", badge="TALLIS", paint=(0.22, 0.02, 0.03), cls="Luxury SUV",
+    head_style="bar", tail_style="bar", rim_style="multi10", sw_style="modern", dash_style="wide", engine="v8", wood=(0.12, 0.05, 0.02),
+    ZTOP=[(z[0], z[1] + (0.04 if 0 < i < 8 else 0)) for i, z in enumerate(SPECS["crest"]["ZTOP"])], wheel_r=0.39, info=(0.32, 0.14, 0.02, -0.2))
+
 for k, v in SPECS.items():
     SPECS[k] = {**BASE, **v, "id": k}

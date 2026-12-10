@@ -106,6 +106,28 @@ M["radiator"] = mat("M_Radiator_Core", (0.08, 0.08, 0.085), metallic=0.8, rough=
 M["bay"] = mat("M_EngineBay_Paint", (0.02, 0.025, 0.04), metallic=0.3, rough=0.45)
 M["cabin_cut"] = mat("M_Interior_Trim", (0.02, 0.02, 0.02), rough=0.6)
 M["badge"] = mat("M_Badge_Chrome", (0.95, 0.93, 0.88), metallic=1.0, rough=0.08)
+M["disc_dark"] = mat("M_Brake_DiscVent", (0.03, 0.03, 0.03), metallic=0.6, rough=0.6)
+M["hat"] = mat("M_Brake_Hat", (0.08, 0.08, 0.085), metallic=0.7, rough=0.4)
+M["pad"] = mat("M_Brake_Pad", (0.05, 0.045, 0.04), rough=0.9)
+M["tyre_letter"] = mat("M_Tyre_Lettering", (0.35, 0.35, 0.35), rough=0.7)
+M["washer"] = mat("M_Reservoir_Washer", (0.15, 0.4, 0.9), rough=0.3, transmission=0.5)
+M["yellow"] = mat("M_Plastic_Yellow", (0.95, 0.7, 0.05), rough=0.4)
+M["red_plastic"] = mat("M_Plastic_Red", (0.7, 0.03, 0.02), rough=0.4)
+M["hv"] = mat("M_Cable_HV_Orange", (0.95, 0.35, 0.02), rough=0.45)
+M["copper"] = mat("M_Copper", (0.85, 0.45, 0.25), metallic=1.0, rough=0.3)
+M["headliner"] = mat("M_Headliner_Fabric", (0.36, 0.35, 0.33), rough=0.95)
+M["button"] = mat("M_Button_Backlit", (0.6, 0.62, 0.65), emission=(0.6, 0.8, 1.0), estr=1.0)
+M["hazard"] = mat("M_Button_Hazard", (0.6, 0.02, 0.02), emission=(1.0, 0.1, 0.05), estr=0.5)
+M["belt"] = mat("M_SeatBelt", (0.06, 0.06, 0.065), rough=0.8)
+M["perf"] = mat("M_Leather_Perforated", tuple(c * 0.75 for c in (0.22, 0.075, 0.025)), rough=0.7)
+M["wiper"] = mat("M_Wiper_Black", (0.012, 0.012, 0.013), rough=0.6)
+M["bar_r"] = mat("M_Light_BarR", (0.5, 0.0, 0.0), emission=(1.0, 0.02, 0.02), estr=3)
+M["bar_b"] = mat("M_Light_BarB", (0.0, 0.05, 0.5), emission=(0.05, 0.2, 1.0), estr=3)
+M["bar_a"] = mat("M_Light_BarA", (0.5, 0.3, 0.0), emission=(1.0, 0.55, 0.0), estr=3)
+M["bar_w"] = mat("M_Light_BarW", (0.8, 0.8, 0.8), emission=(1.0, 1.0, 1.0), estr=1)
+LIV = {"police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03)}
+if S.get("livery"):
+    M["livery"] = mat("M_Livery_" + S["livery"], LIV[S["livery"]], rough=0.35, coat=1.0)
 
 # carbon fibre (procedural weave, exported as base colour only)
 def carbon():
@@ -595,7 +617,48 @@ for s in (1, -1):
     sx, sz = S["side_script"]
     mtx = on_surface((sx, s*3, sz), (0, -s, 0), off=0.001)
     if mtx: ext.add_mesh(wm2, mtx @ Matrix.Scale(0.8, 4), M["badge"])
+if S.get("lightbar"):
+    lb = S["lightbar"]
+    rx = -0.10 if S["id"] != "haul" else 1.0
+    rz = interp(ZTOP, rx) + 0.004
+    ext.box((0.26, 1.16, 0.03), loc=(rx, 0, rz + 0.015), m=M["satin_black"])
+    cols = {"police": (M["bar_r"], M["bar_b"]), "dot": (M["bar_a"], M["bar_a"]), "medic": (M["bar_r"], M["bar_r"])}[lb]
+    for i in range(6):
+        for s_, mm in ((1, cols[0]), (-1, cols[1])):
+            ext.box((0.21, 0.075, 0.07), loc=(rx, s_*(0.09 + i*0.082), rz + 0.065), m=mm if i % 3 != 2 or lb == "dot" else M["bar_w"])
+    ext.box((0.22, 0.10, 0.07), loc=(rx, 0, rz + 0.065), m=M["bar_w"])
+    ext.box((0.24, 1.14, 0.012), loc=(rx, 0, rz + 0.106), m=M["lens"])
+if S.get("livery"):
+    for s_ in (1, -1):
+        for zz in (S["handle_z"] - 0.20, S["handle_z"] - 0.36):
+            strip(ext, [(x, s_*3, zz) for x in np.linspace(AXLE_R + 0.15, AXLE_F - 0.15, 18)], (0, -s_, 0), 0.08, 0.0015, M["livery"], depth=0.004)
+        word = {"police": "POLICE", "dot": "HIGHWAY SERVICE", "medic": "AMBULANCE"}[S["livery"]]
+        tm = text_mesh(word, 0.11 if len(word) < 10 else 0.075, 0.003, 1.1)
+        mtx = on_surface(((AXLE_F + AXLE_R)/2 + 0.05, s_*3, S["handle_z"] - 0.28), (0, -s_, 0), off=0.004)
+        if mtx: ext.add_mesh(tm, mtx, M["gloss_black"] if S["livery"] != "medic" else M["bar_w"])
+if S.get("push_bar"):
+    fx = LEN + 0.10
+    for y in (-0.28, 0.28):
+        ext.box((0.05, 0.05, 0.40), loc=(fx, y, 0.50), m=M["satin_black"])
+    ext.box((0.06, 0.70, 0.06), loc=(fx + 0.01, 0, 0.62), m=M["satin_black"])
+    ext.box((0.04, 0.66, 0.10), loc=(fx + 0.03, 0, 0.45), m=M["rubber"])
 exterior = ext.obj(P + "_ExteriorTrim", C_EXT)
+
+# windscreen wipers: origin on the pivot, local Z = glass normal, arm along local +X (rotate about local Z to sweep)
+zp1, zp0 = Vector((ZTOP[-1][0], 0, ZTOP[-1][1])), Vector((ZTOP[-2][0], 0, ZTOP[-2][1]))
+wu = (zp0 - zp1).normalized(); wn = Vector((wu.z, 0, -wu.x)).normalized()
+gw = 2 * 0.60 * hw(zp1.x) * S["gh_w"]
+for i, (py, L) in enumerate(((-0.42 * gw, 0.46 * gw), (0.02 * gw, 0.40 * gw))):
+    wm_ = MB()
+    wm_.cyl(0.022, 0.03, loc=(0, 0, 0.0), m=M["wiper"], segs=16)
+    wm_.box((L * 0.98, 0.014, 0.010), loc=(L * 0.49, 0, 0.022), m=M["wiper"])
+    wm_.box((L * 0.80, 0.020, 0.016), loc=(L * 0.58, -0.015, 0.012), m=M["wiper"])
+    wm_.box((L * 0.80, 0.004, 0.006), loc=(L * 0.58, -0.015, 0.002), m=M["rubber"])
+    wo_ = wm_.obj(f"{P}_Wiper_{i + 1}", C_EXT)
+    X_ = Vector((0, 1, 0)); Z_ = wn; Y_ = Z_.cross(X_)
+    R_ = Matrix((X_, Y_, Z_)).transposed()
+    base = zp1 + wu * 0.05 + wn * 0.02
+    wo_.matrix_world = Matrix.Translation((base.x, py, base.z)) @ R_.to_4x4()
 
 # ----------------------------------------------------------------------------- lights
 lt = MB()
@@ -652,22 +715,67 @@ lights = lt.obj(P + "_Lights", C_LIGHTS)
 
 # ----------------------------------------------------------------------------- wheels (shared mesh = instancing)
 SEG = 32 if GAME else 64
+RIM = S.get("rim_style", "split5")
 def build_wheel():
     w = MB()
     rot = Matrix.Rotation(-math.pi/2, 4, 'X')  # lathe Z -> Y (outboard = +Y)
-    tyre = [(0.252, -0.112), (0.272, -0.124), (0.33, -0.127), (0.350, -0.115), (0.356, -0.085), (0.357, 0.0),
-            (0.356, 0.085), (0.350, 0.115), (0.33, 0.127), (0.272, 0.124), (0.252, 0.112)]
-    w.lathe(tyre, SEG, M["rubber"], rot, closed=True)
+    prof = [(0.252, -0.112), (0.272, -0.124), (0.33, -0.127), (0.346, -0.118), (0.355, -0.098)]
+    for g in (-0.06, -0.02, 0.02, 0.06):  # circumferential tread grooves
+        prof += [(0.357, g - 0.009), (0.348, g - 0.006), (0.348, g + 0.006), (0.357, g + 0.009)]
+    prof += [(0.355, 0.098), (0.346, 0.118), (0.33, 0.127), (0.272, 0.124), (0.252, 0.112)]
+    w.lathe(prof, SEG, M["rubber"], rot, closed=True)
+    for k in range(40):  # lateral sipes / tread blocks
+        a = 2*math.pi*k/40
+        mtx = rot @ Matrix.Rotation(a, 4, 'Z')
+        w.box((0.006, 0.03, 0.22), loc=(0.356, 0, 0), m=M["rubber"], matrix=mtx @ Matrix.Rotation(0.25 if k % 2 else -0.25, 4, 'X'))
+    w.torus(0.30, 0.0035, M["tyre_letter"], rot @ Matrix.Translation((0, 0, 0.127)), 48, 4)   # sidewall ring
+    for k in range(3):   # raised sidewall lettering blocks
+        a = 2*math.pi*k/3
+        for j in range(7):
+            aa = a + (j - 3) * 0.05
+            w.box((0.012, 0.008, 0.003), loc=(0.315*math.cos(aa), 0.315*math.sin(aa), 0.127), rot=(0, 0, aa), m=M["tyre_letter"], matrix=rot)
     barrel = [(0.236, -0.105), (0.256, -0.112), (0.258, -0.10), (0.254, 0.095), (0.262, 0.112), (0.258, 0.118),
               (0.236, 0.110), (0.232, 0.10), (0.226, -0.095)]
     w.lathe(barrel, SEG, M["rim_machined"], rot)
     w.lathe([(0.03, 0.06), (0.075, 0.06), (0.078, 0.09), (0.03, 0.098)], 32, M["rim"], rot)       # hub
-    for k in range(5):  # 5 split spokes
-        for d in (-0.075, 0.075):
-            a = 2*math.pi*k/5 + d
-            mtx = rot @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((0.155, 0, 0.082))
-            w.box((0.17, 0.026, 0.026), m=M["rim"], matrix=mtx @ Matrix.Rotation(-0.10, 4, 'Y'))
-            w.box((0.15, 0.006, 0.003), loc=(0, 0, 0.0135), m=M["rim_machined"], matrix=mtx @ Matrix.Rotation(-0.10, 4, 'Y'))
+    def spoke(a, r0, r1, wd, th=0.024, z=0.082, tilt=-0.10, skew=0.0, m=None, face=True):
+        L = r1 - r0
+        mtx = rot @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation(((r0 + r1)/2, 0, z)) @ Matrix.Rotation(skew, 4, 'Z') @ Matrix.Rotation(tilt, 4, 'Y')
+        w.box((L, wd, th), m=m or M["rim"], matrix=mtx)
+        if face: w.box((L*0.9, wd*0.3, 0.003), loc=(0, 0, th/2 + 0.0015), m=M["rim_machined"], matrix=mtx)
+    if RIM == "split5":
+        for k in range(5):
+            for d in (-0.075, 0.075): spoke(2*math.pi*k/5 + d, 0.07, 0.24, 0.026)
+    elif RIM == "multi10":
+        for k in range(10): spoke(2*math.pi*k/10, 0.07, 0.24, 0.017, face=k % 2 == 0)
+    elif RIM == "y5":
+        for k in range(5):
+            a = 2*math.pi*k/5
+            spoke(a, 0.07, 0.15, 0.03)
+            for d in (-0.13, 0.13):
+                spoke(a + d, 0.14, 0.24, 0.019, skew=-d*1.6)
+    elif RIM == "mesh":
+        for k in range(10):
+            a = 2*math.pi*k/10
+            for d in (-0.3, 0.3): spoke(a, 0.075, 0.24, 0.012, th=0.016, skew=d, face=False)
+        w.lathe([(0.20, 0.08), (0.24, 0.07), (0.24, 0.085), (0.20, 0.093)], SEG, M["rim_machined"], rot)
+    elif RIM == "turbine":
+        w.lathe([(0.075, 0.09), (0.235, 0.07), (0.235, 0.08), (0.075, 0.10)], SEG, M["rim"], rot)
+        for k in range(14):
+            spoke(2*math.pi*k/14, 0.09, 0.23, 0.012, th=0.012, z=0.092, tilt=-0.08, skew=0.55, m=M["rim_machined"], face=False)
+    elif RIM == "six":
+        for k in range(6): spoke(2*math.pi*k/6, 0.07, 0.235, 0.05, th=0.034)
+        w.torus(0.247, 0.008, M["rim"], rot @ Matrix.Translation((0, 0, 0.112)), SEG, 6)   # beadlock ring
+        for k in range(18):
+            a = 2*math.pi*k/18
+            w.cyl(0.005, 0.012, loc=(0.247*math.cos(a), 0.247*math.sin(a), 0.12), m=M["chrome"], segs=6, matrix=rot)
+    elif RIM == "steel":
+        w.lathe([(0.075, 0.09), (0.13, 0.08), (0.17, 0.065), (0.235, 0.06), (0.235, 0.07), (0.17, 0.075), (0.13, 0.09), (0.075, 0.10)], SEG, M["rim"], rot)
+        for k in range(8):
+            a = 2*math.pi*(k + 0.5)/8
+            w.sphere(1.0, loc=(0.152*math.cos(a), 0.152*math.sin(a), 0.075), scale=(0.018, 0.03, 0.006), rot=(0, 0, a), m=M["disc_dark"], segs=12, matrix=rot)
+        w.cyl(0.07, 0.01, loc=(0, 0, 0.1), m=M["rim_machined"], segs=32, matrix=rot)    # hubcap
+    w.lathe([(0.236, 0.105), (0.25, 0.11), (0.25, 0.116), (0.236, 0.112)], SEG, M["rim_machined"], rot)   # lip
     for k in range(5):  # lug nuts
         a = 2*math.pi*(k + 0.5)/5
         w.cyl(0.009, 0.016, loc=(0.045*math.cos(a), 0.045*math.sin(a), 0.098), m=M["chrome"], segs=6, matrix=rot)
@@ -678,12 +786,30 @@ def build_wheel():
 def build_brake(side):
     b = MB()
     rot = Matrix.Rotation(-math.pi/2, 4, 'X')
-    b.lathe([(0.07, -0.03), (0.19, -0.03), (0.19, 0.0), (0.07, 0.0)], 48, M["disc"], rot)
-    b.lathe([(0.05, 0.0), (0.09, 0.0), (0.09, 0.04), (0.05, 0.04)], 32, M["disc"], rot)
-    mtx = Matrix.Rotation(-0.6, 4, 'Y')  # caliper towards rear-top
-    b.box((0.17, 0.07, 0.07), loc=(-0.185, -0.012, 0), m=M["caliper"], matrix=mtx)
-    txt = text_mesh(S["brand"].upper(), 0.022, 0.001)
-    b.add_mesh(txt, mtx @ Matrix.Translation((-0.185, 0.0235, 0)) @ Matrix.Rotation(-math.pi/2, 4, 'X'), M["badge"])
+    b.lathe([(0.10, -0.03), (0.19, -0.03), (0.19, 0.0), (0.10, 0.0)], 48, M["disc"], rot)          # rotor
+    b.lathe([(0.1885, -0.019), (0.1915, -0.019), (0.1915, -0.011), (0.1885, -0.011)], 48, M["disc_dark"], rot)  # vent gap
+    b.lathe([(0.05, -0.005), (0.102, -0.005), (0.102, 0.035), (0.05, 0.035)], 32, M["hat"], rot)    # hat
+    for k in range(5):
+        a = 2*math.pi*k/5
+        b.cyl(0.006, 0.004, loc=(0.075*math.cos(a), 0.075*math.sin(a), 0.037), m=M["chrome"], segs=6, matrix=rot)
+    for ring, r in enumerate((0.125, 0.147, 0.169)):   # cross-drilling
+        for k in range(12):
+            a = 2*math.pi*k/12 + ring*0.17
+            b.cyl(0.0045, 0.002, loc=(r*math.cos(a), r*math.sin(a), 0.0008), m=M["disc_dark"], segs=8, matrix=rot)
+    for k in range(6):   # slots
+        a = 2*math.pi*(k + 0.5)/6
+        b.box((0.07, 0.0035, 0.0016), loc=(0.15*math.cos(a), 0.15*math.sin(a), 0.0008), rot=(0, 0, a + 0.5), m=M["disc_dark"], matrix=rot)
+    mtx = Matrix.Rotation(-0.6, 4, 'Y')  # caliper towards rear-top (radial = -X, tangential = Z)
+    b.box((0.075, 0.032, 0.17), loc=(-0.172, 0.020, 0), m=M["caliper"], matrix=mtx)     # outer half
+    b.box((0.075, 0.030, 0.16), loc=(-0.172, -0.048, 0), m=M["caliper"], matrix=mtx)    # inner half
+    b.box((0.032, 0.10, 0.14), loc=(-0.212, -0.014, 0), m=M["caliper"], matrix=mtx)     # bridge
+    for z in (-0.045, 0.045):
+        b.cyl(0.024, 0.008, loc=(-0.168, 0.038, z), rot=(math.pi/2, 0, 0), m=M["caliper"], segs=20, matrix=mtx)  # piston bulges
+    for y in (0.0035, -0.0335):
+        b.box((0.05, 0.007, 0.13), loc=(-0.165, y, 0), m=M["pad"], matrix=mtx)
+    b.box((0.03, 0.03, 0.2), loc=(-0.13, -0.05, 0), m=M["hat"], matrix=mtx)            # bracket
+    txt = text_mesh(S["brand"].upper(), 0.02, 0.001)
+    b.add_mesh(txt, mtx @ Matrix.Translation((-0.172, 0.0365, 0)) @ Matrix.Rotation(-math.pi/2, 4, 'X') @ Matrix.Rotation(math.pi/2, 4, 'Z'), M["badge"])
     bpy.data.meshes.remove(txt)
     return b
 
@@ -797,6 +923,57 @@ it.box((0.06, 0.24, 0.07), loc=(0.47, 0, 1.17), m=M["gloss_black"])             
 it.box((0.04, 0.03, 0.08), loc=(0.49, 0, 1.23), m=M["gloss_black"])
 for x0, x1 in ((0.85, 0.5), (0.85, -0.6)):
     pass
+DASH = S.get("dash_style", "binnacle")
+def facing(loc, tilt):  # matrix for a disc/torus whose axis faces the driver (-X), tilted like the screens
+    return Matrix.Translation(loc) @ Matrix.Rotation(tilt, 4, 'Y') @ Matrix.Rotation(math.pi/2, 4, 'Y')
+if DASH in ("binnacle", "classic"):
+    for dy in (-0.105, 0.105):
+        c = Vector((0.515, 0.38 + dy, 0.85))
+        it.torus(0.05, 0.004, M["chrome"], facing(c, -0.25), 40, 6)
+        if DASH == "classic":
+            it.torus(0.058, 0.012, M["leather_black"], facing(c + Vector((0.025, 0, 0.01)), -0.25), 40, 8)   # gauge tubes
+else:  # wide: one glass panel holds both screens
+    it.box((0.016, 0.80, 0.135), loc=(0.532, 0.17, 0.85), rot=(0, -0.25, 0), m=M["gloss_black"])
+    it.box((0.006, 0.82, 0.006), loc=(0.528, 0.17, 0.78), rot=(0, -0.25, 0), m=M["alu"])
+# centre vents + HVAC + hazard/start buttons
+for y in (-0.09, 0.09):
+    it.box((0.02, 0.09, 0.05), loc=(0.53, y, 0.745), m=M["satin_black"])
+    for k in range(4):
+        it.box((0.008, 0.085, 0.004), loc=(0.522, y, 0.728 + k*0.011), m=M["alu"])
+it.box((0.02, 0.24, 0.075), loc=(0.535, 0, 0.66), m=M["gloss_black"])
+for y in (-0.085, 0.085):
+    it.cyl(0.022, 0.025, loc=(0.522, y, 0.66), rot=(0, math.pi/2, 0), m=M["alu"], segs=24)
+    it.cyl(0.016, 0.004, loc=(0.508, y, 0.66), rot=(0, math.pi/2, 0), m=M["gloss_black"], segs=24)
+for k in range(5):
+    it.box((0.006, 0.022, 0.012), loc=(0.523, -0.044 + k*0.022, 0.638), m=M["button"])
+it.box((0.008, 0.028, 0.02), loc=(0.523, 0, 0.69), m=M["hazard"])
+it.cyl(0.017, 0.012, loc=(0.515, 0.20, 0.74), rot=(0, math.pi/2, 0), m=M["alu"], segs=24)          # start button
+it.torus(0.017, 0.002, M["hazard"], facing(Vector((0.508, 0.20, 0.74)), 0), 24, 4)
+it.box((0.004, 0.42, 0.004), loc=(0.508, -0.40, 0.69), m=M["gloss_black"])                         # glovebox seam
+it.box((0.012, 0.08, 0.016), loc=(0.505, -0.40, 0.72), m=M["chrome"])
+for y in (-0.055, 0.055):                                                                       # cupholders
+    it.cyl(0.035, 0.012, loc=(0.03, y, 0.574), m=M["gloss_black"], segs=24)
+    it.cyl(0.03, 0.013, loc=(0.03, y, 0.575), m=M["carpet"], segs=24)
+it.box((0.16, 0.11, 0.006), loc=(0.44, 0, 0.575), m=M["satin_black"])                             # wireless pad
+for s_ in (1, -1):
+    for k in range(4 if s_ > 0 else 1):                                                            # window switches
+        it.box((0.03, 0.02, 0.008), loc=(0.20 - k*0.035, s_*0.74, 0.785), m=M["gloss_black"])
+    it.box((0.09, 0.02, 0.03), loc=(0.42, s_*0.745, 0.74), m=M["chrome"])                         # door pull
+    it.cyl(0.07, 0.008, loc=(0.35, s_*0.763, 0.50), rot=(math.pi/2, 0, 0), m=M["satin_black"], segs=32)   # speaker grille
+    for k in range(5):
+        it.box((0.11, 0.004, 0.006), loc=(0.35, s_*0.758, 0.47 + k*0.015), m=M["alu"])
+# headliner, visors, dome light, seat belts (follow this car's roof line)
+rz = lambda x: interp(ZTOP, x + DX) - DZ
+xs = np.linspace(-0.75, 0.30, 6)
+hz = min(rz(x) for x in xs) - 0.05
+it.box((1.05, 1.30, 0.02), loc=(-0.22, 0, hz), m=M["headliner"])
+it.box((0.08, 0.18, 0.015), loc=(0.0, 0, hz - 0.015), m=M["button"])
+for s_ in (1, -1):
+    vz = rz(0.30) - 0.07
+    it.box((0.16, 0.36, 0.02), loc=(0.33, s_*0.36, vz), rot=(0, 0.35, 0), m=M["headliner"])
+    it.box((0.04, 0.08, 0.004), loc=(0.33, s_*0.36, vz - 0.012), rot=(0, 0.35, 0), m=M["gloss_black"])
+    it.pipe([(-0.42, s_*0.72, min(1.12, hz - 0.05)), (-0.25, s_*0.60, 0.95), (-0.12, s_*0.45, 0.75), (-0.02, s_*0.20, 0.56)], 0.007, M["belt"])
+    it.box((0.03, 0.04, 0.06), loc=(-0.42, s_*0.72, min(1.12, hz - 0.05)), m=M["satin_black"])
 interior = it.obj(P + "_Interior", C_INT, mods=soft(0.006, 2))
 
 def seat(mb, x, y, w=0.50, rear=False):
@@ -807,7 +984,11 @@ def seat(mb, x, y, w=0.50, rear=False):
     mb.box((0.12, w, 0.62 if not rear else 0.46), loc=(0, 0, 0.31), m=M["leather"], matrix=back)
     for s in (1, -1):
         mb.box((0.16, 0.07, 0.52), loc=(0.01, s*(w/2 - 0.02), 0.28), m=M["leather_black"], matrix=back)
+    mb.box((0.40, w*0.5, 0.012), loc=(x, y, 0.535), m=M["perf"])
+    mb.box((0.012, w*0.5, 0.40 if not rear else 0.30), loc=(0.065, 0, 0.30), m=M["perf"], matrix=back)
     if not rear:
+        for s in (1, -1):
+            mb.cyl(0.006, 0.08, loc=(-0.01, s*0.07, 0.62), m=M["chrome"], segs=8, matrix=back)
         mb.box((0.10, 0.27, 0.18), loc=(-0.02, 0, 0.72), m=M["leather_black"], matrix=back)
         mb.box((0.004, 0.012, 0.012), loc=(0.055, 0, 0.72), m=M["chrome"], matrix=back)
     else:
@@ -820,17 +1001,50 @@ if S["rear_seats"]:
 sm.box((0.30, 0.20, 0.35), loc=(-0.76, 0, 0.55), m=M["leather_black"])
 seats = sm.obj(P + "_Seats", C_INT, mods=soft(0.02, 1) if GAME else soft(0.025, 3, 1))
 
+SWS = S.get("sw_style", "modern")
 sw = MB()
-sw.torus(0.180, 0.018, M["leather_black"], segs=64, rsegs=12)
-sw.cyl(0.062, 0.05, loc=(0, 0, 0.02), m=M["leather_black"], segs=32)
-for a in (math.pi/2, -math.pi/2, math.pi):
+if SWS == "sport":   # flat-bottom rim
+    pts = []
+    for k in range(40):
+        a = 2*math.pi*k/40
+        x, y = 0.185*math.cos(a), 0.185*math.sin(a)
+        pts.append((max(x, -0.155), y * (0.93 if x < -0.15 else 1.0), 0))
+    sw.pipe(pts, 0.021, M["leather_black"], cyclic=True, res=6)
+    sw.box((0.03, 0.012, 0.044), loc=(0.185, 0, 0), m=M["eng_red"])           # 12 o'clock marker
+else:
+    sw.torus(0.185, 0.020, M["leather_black"], segs=64, rsegs=12)
+for s_ in (1, -1):                                                              # thumb grips
+    sw.sphere(1.0, loc=(0.03, s_*0.178, 0.006), scale=(0.035, 0.016, 0.024), m=M["leather_black"], segs=12)
+# airbag hub (pillow) + bezel
+sw.cyl(0.06, 0.04, loc=(0, 0, 0.01), m=M["leather_black"], segs=32)
+sw.sphere(1.0, loc=(0.0, 0, 0.034), scale=(0.072 if SWS != "truck" else 0.085, 0.085 if SWS != "truck" else 0.10, 0.026), m=M["leather_black"], segs=24)
+sw.pipe([(0.074*math.cos(t), 0.088*math.sin(t), 0.03) for t in np.linspace(0, 2*math.pi, 24, endpoint=False)], 0.003, M["alu"], cyclic=True, res=4)
+side_spokes = (math.pi/2, -math.pi/2) if SWS != "truck" else (math.pi/2 - 0.35, math.pi/2 + 0.35, -math.pi/2 + 0.35, -math.pi/2 - 0.35)
+for a in side_spokes:
     mtx = Matrix.Rotation(a, 4, 'Z')
-    sw.box((0.12, 0.045, 0.018), loc=(0.12, 0, 0.012), m=M["leather_black"], matrix=mtx)
-    sw.box((0.10, 0.01, 0.004), loc=(0.12, 0, 0.023), m=M["alu"], matrix=mtx)
-for s in (1, -1):
-    sw.box((0.03, 0.06, 0.004), loc=(0.05, s*0.19, -0.03), m=M["alu"])  # paddles
+    sw.box((0.11, 0.07 if SWS != "truck" else 0.045, 0.02), loc=(0.13, 0, 0.012), m=M["leather_black"], matrix=mtx @ Matrix.Rotation(-math.pi/2, 4, 'Z'))
+if SWS != "truck":   # button pads on the horizontal spokes (left: audio/phone, right: cruise/cluster)
+    for s_ in (1, -1):
+        c = Vector((0.0, s_*0.122, 0.024))
+        sw.box((0.064, 0.062, 0.006), loc=c, m=M["gloss_black"])
+        sw.box((0.004, 0.07, 0.004), loc=c + Vector((-0.036, 0, 0)), m=M["alu"])
+        sw.cyl(0.012, 0.005, loc=c + Vector((0, 0, 0.004)), m=M["button"], segs=16)
+        for dx, dy in ((0.02, 0), (-0.02, 0), (0, 0.02), (0, -0.02)):
+            sw.box((0.010, 0.010, 0.004), loc=c + Vector((dx, dy, 0.004)), m=M["button"])
+        for dx in (0.022, -0.022):
+            sw.box((0.014, 0.010, 0.004), loc=c + Vector((dx, s_*0.024, 0.004)), m=M["button"])
+# lower V spoke with metal insert
+for s_ in (1, -1):
+    sw.box((0.12, 0.024, 0.016), loc=(-0.12, s_*0.035, 0.008), rot=(0, 0, -s_*0.30), m=M["leather_black"])
+    sw.box((0.10, 0.008, 0.004), loc=(-0.12, s_*0.035, 0.018), rot=(0, 0, -s_*0.30), m=M["alu"])
+if SWS == "sport":
+    for s_ in (1, -1):
+        sw.box((0.03, 0.07, 0.004), loc=(0.05, s_*0.19, -0.03), m=M["alu"])  # paddles
 sw.cyl(0.022, 0.25, loc=(0, 0, -0.14), m=M["gloss_black"], segs=24)      # column
-logo(sw, Matrix.Translation((0, 0, 0.046)) @ Matrix.Rotation(-math.pi/2, 4, 'Z'), M["badge"], 0.002, 0.024)
+sw.box((0.05, 0.10, 0.06), loc=(0, 0, -0.07), m=M["satin_black"])          # column shroud
+for s_ in (1, -1):
+    sw.box((0.012, 0.09, 0.012), loc=(0.02, s_*0.09, -0.06), rot=(0, 0, s_*0.15), m=M["satin_black"])  # stalks
+logo(sw, Matrix.Translation((0, 0, 0.061)) @ Matrix.Rotation(-math.pi/2, 4, 'Z'), M["badge"], 0.002, 0.024)
 steering = sw.obj(P + "_SteeringWheel", C_INT, loc=(0.36, 0.38, 0.86))
 steering.rotation_euler = (0, -1.22, 0)
 
@@ -902,6 +1116,45 @@ def build_engine():
     parts["ENG_VX8_Accessories"] = (a, ())
     return parts
 
+def build_engine_alt(kind):
+    parts = {}
+    e = MB()
+    if kind == "ev":   # electric drive unit + inverter
+        e.box((0.50, 0.70, 0.24), loc=(0, 0, 0.16), m=M["eng_alu"])
+        e.cyl(0.16, 0.30, loc=(0, 0.15, 0.20), rot=(math.pi/2, 0, 0), m=M["eng_alu"], segs=32)
+        e.box((0.40, 0.50, 0.10), loc=(0, 0, 0.36), m=M["eng_cover"])
+        t = text_mesh("HIGH VOLTAGE", 0.03, 0.001, 1.2)
+        e.add_mesh(t, Matrix.Translation((0, 0, 0.412)) @ Matrix.Rotation(math.pi/2, 4, 'Z'), M["yellow"])
+        for y in (-0.15, 0.0, 0.15):
+            e.pipe([(0.20, y, 0.36), (0.32, y, 0.30), (0.35, y * 1.4, 0.10)], 0.018, M["hv"])
+        parts["ENG_EDrive"] = (e, ())
+        return parts
+    # transverse inline-4 (FWD style): crank along Y
+    e.box((0.30, 0.50, 0.26), loc=(0, 0, 0.18), m=M["eng_alu"])
+    e.box((0.28, 0.46, 0.07), loc=(0, 0, 0.04), m=M["eng_alu"])
+    hd = Matrix.Translation((0.0, 0, 0.35)) @ Matrix.Rotation(0.15, 4, 'Y')
+    e.box((0.26, 0.48, 0.09), m=M["eng_alu"], matrix=hd)
+    e.box((0.22, 0.46, 0.05), loc=(0, 0, 0.065), m=M["eng_cover"], matrix=hd)
+    for k in range(4):
+        y = -0.165 + k*0.11
+        e.cyl(0.022, 0.06, loc=(0.0, y, 0.10), m=M["eng_red"] if kind != "diesel" else M["satin_black"], segs=12, matrix=hd)
+        e.pipe([(-0.13, y, 0.33), (-0.20, y, 0.30), (-0.24, y * 0.5, 0.22)], 0.02, M["exhaust"])           # exhaust manifold
+        e.pipe([(0.13, y, 0.36), (0.22, y, 0.38), (0.26, y * 0.7, 0.30)], 0.02, M["eng_alu"])             # intake runners
+    e.box((0.08, 0.40, 0.10), loc=(0.27, 0, 0.30), m=M["eng_alu"])                                      # plenum
+    e.box((0.04, 0.44, 0.20), loc=(-0.25, 0, 0.24), m=M["exhaust"])                                     # heat shield
+    e.box((0.18, 0.36, 0.03), loc=(0, 0, 0.475), m=M["eng_cover"])                                      # cover
+    t = text_mesh(S["brand"].upper() + (" 2.0T" if kind == "i4t" else " 2.5"), 0.028, 0.001, 1.2)
+    e.add_mesh(t, Matrix.Translation((0, 0, 0.492)) @ Matrix.Rotation(math.pi/2, 4, 'Z'), M["badge"])
+    for (px, pz), r in (((0.0, 0.10), 0.07), ((0.12, 0.30), 0.045), ((-0.10, 0.28), 0.045)):        # belt end
+        e.cyl(r, 0.03, loc=(px, 0.27, pz), rot=(math.pi/2, 0, 0), m=M["eng_alu"], segs=24)
+    e.cyl(0.05, 0.12, loc=(0.12, 0.22, 0.30), rot=(math.pi/2, 0, 0), m=M["alu"], segs=20)              # alternator
+    e.cyl(0.04, 0.05, loc=(0.18, -0.20, 0.42), m=M["yellow"], segs=16)                                  # oil cap
+    if kind == "i4t":
+        e.torus(0.05, 0.025, M["exhaust"], Matrix.Translation((-0.28, 0.0, 0.22)) @ Matrix.Rotation(math.pi/2, 4, 'X'), 24, 8)
+        e.pipe([(-0.28, 0.06, 0.26), (-0.1, 0.30, 0.45), (0.25, 0.30, 0.40), (0.30, 0.18, 0.32)], 0.03, M["hose"])
+    parts["ENG_I4_Block"] = (e, ())
+    return parts
+
 if HOOD:
     eng_root = bpy.data.objects.new("ENG_VX8_Root", None)
     C_ENG.objects.link(eng_root); eng_root.empty_display_size = 0.3
@@ -910,8 +1163,47 @@ if HOOD:
         ez = FLOOR - 0.05; room = min(HOOD_Z0, HOOD_Z1) - 0.05 - ez
         es = max(0.45, min(1.0, room / 0.5, (BAY_L - 0.1) / 0.72, (BAY_W - 0.1) / 0.8))
         eng_root.location = (BAY_X - 0.04, 0, ez); eng_root.scale = (es, es, es)
-    for nm, (mb, mods) in build_engine().items():
+    ETYPE = S.get("engine", "v8")
+    for nm, (mb, mods) in (build_engine() if ETYPE == "v8" or HERO else build_engine_alt(ETYPE)).items():
         o = mb.obj(nm, C_ENG, mods=mods if HERO else ()); o.parent = eng_root
+    if not HERO:
+        bpy.context.view_layer.update()
+        bay = MB(); top = min(HOOD_Z0, HOOD_Z1) - 0.07; ez = FLOOR - 0.05
+        x0, x1 = HOOD_X0 + 0.06, HOOD_X1 - 0.06; yw = BAY_W / 2 - 0.05
+        rh = max(0.18, top - ez - 0.12)
+        bay.box((0.05, BAY_W - 0.12, rh), loc=(x1 - 0.02, 0, ez + 0.12 + rh/2), m=M["radiator"])            # radiator
+        bay.box((0.03, BAY_W - 0.06, 0.04), loc=(x1 - 0.03, 0, ez + 0.12 + rh + 0.02), m=M["satin_black"])  # core support
+        bay.cyl(min(0.16, rh*0.45), 0.04, loc=(x1 - 0.07, 0, ez + 0.12 + rh/2), rot=(0, math.pi/2, 0), m=M["satin_black"], segs=32)  # fan
+        for s_ in (1, -1):
+            sy_ = s_ * (yw - 0.05)
+            bay.cyl(0.075, top - ez - 0.12, loc=(AXLE_F, sy_, (top + ez + 0.12)/2 - 0.02), m=M["bay"], segs=24)   # strut tower
+            bay.cyl(0.05, 0.02, loc=(AXLE_F, sy_, top - 0.02), m=M["eng_red"], segs=16)
+            for k in range(3):
+                a = 2*math.pi*k/3
+                bay.cyl(0.008, 0.015, loc=(AXLE_F + 0.06*math.cos(a), sy_ + 0.06*math.sin(a), top - 0.03), m=M["chrome"], segs=6)
+            bay.pipe([(x0 + 0.05, sy_ * 0.92, top - 0.06), (AXLE_F, sy_ * 0.80, top - 0.08), (x1 - 0.12, sy_ * 0.85, top - 0.10)], 0.012, M["hose"])  # loom
+        bx, by, bz = x0 + 0.16, -(yw - 0.16), top - 0.12                                                    # battery
+        bay.box((0.24, 0.17, 0.18), loc=(bx, by, bz), m=M["satin_black"])
+        bay.box((0.25, 0.175, 0.02), loc=(bx, by, bz + 0.09), m=M["cabin_cut"])
+        bay.cyl(0.014, 0.03, loc=(bx + 0.07, by + 0.05, bz + 0.11), m=M["red_plastic"], segs=12)
+        bay.cyl(0.014, 0.03, loc=(bx - 0.07, by + 0.05, bz + 0.11), m=M["satin_black"], segs=12)
+        bay.pipe([(bx + 0.07, by + 0.05, bz + 0.12), (bx + 0.18, by + 0.1, bz + 0.10), (bx + 0.3, by + 0.2, ez + 0.2)], 0.01, M["red_plastic"])
+        bay.box((0.20, 0.14, 0.10), loc=(x0 + 0.14, yw - 0.14, top - 0.08), m=M["satin_black"])           # fuse box
+        bay.box((0.18, 0.004, 0.06), loc=(x0 + 0.14, yw - 0.21, top - 0.07), m=M["gloss_black"])
+        bay.cyl(0.11, 0.08, loc=(x0 + 0.02, 0.36, top - 0.18), rot=(0, math.pi/2, 0), m=M["satin_black"], segs=32)  # brake booster
+        bay.cyl(0.025, 0.14, loc=(x0 + 0.12, 0.36, top - 0.16), rot=(0, math.pi/2, 0), m=M["eng_alu"], segs=16)     # master cylinder
+        bay.box((0.08, 0.06, 0.06), loc=(x0 + 0.12, 0.36, top - 0.10), m=M["coolant"])                    # brake fluid
+        bay.cyl(0.018, 0.02, loc=(x0 + 0.12, 0.36, top - 0.06), m=M["yellow"], segs=12)
+        bay.cyl(0.06, 0.13, loc=(x1 - 0.22, yw - 0.12, top - 0.10), m=M["coolant"], segs=24)              # coolant
+        bay.cyl(0.03, 0.03, loc=(x1 - 0.22, yw - 0.12, top - 0.02), m=M["yellow"], segs=16)
+        bay.box((0.16, 0.10, 0.14), loc=(x1 - 0.20, -(yw - 0.08), top - 0.10), m=M["washer"])            # washer fluid
+        bay.cyl(0.025, 0.02, loc=(x1 - 0.20, -(yw - 0.08), top - 0.02), m=M["washer"], segs=12)
+        bay.box((0.26, 0.20, 0.12), loc=(x1 - 0.42, -(yw - 0.24), top - 0.10), m=M["satin_black"])       # airbox
+        bay.pipe([(x1 - 0.55, -(yw - 0.24), top - 0.10), (BAY_X, -0.15, top - 0.08), (BAY_X - 0.05, 0.0, top - 0.12)], 0.04, M["hose"])
+        bay.torus(0.016, 0.004, M["yellow"], Matrix.Translation((BAY_X - 0.12, 0.10, top - 0.04)) @ Matrix.Rotation(math.pi/2, 4, 'X'), 16, 4)  # dipstick
+        bay.box((0.08, 2*yw + 0.08, 0.06), loc=(HOOD_X0 + 0.02, 0, top), m=M["bay"])                     # cowl
+        bo = bay.obj("ENG_Bay_Ancillaries", C_ENG)
+        bo.parent = eng_root; bo.matrix_parent_inverse = eng_root.matrix_world.inverted()
 
     if HERO:
         bay = MB()  # bay ancillaries, in car space

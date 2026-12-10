@@ -1,24 +1,24 @@
-Brannock Crest (game build) triangles: 94,754
+Brannock Crest (game build) triangles: 122,998
+   27,744  VEH_Crest_Interior
    17,432  VEH_Crest_ExteriorTrim
-   13,968  ENG_VX8_ExhaustTurbo
    10,242  VEH_Crest_Body
-    8,800  ENG_VX8_Intake
-    6,480  VEH_Crest_Interior
-    4,464  ENG_VX8_Accessories
+    9,964  ENG_I4_Block
+    5,452  VEH_Crest_SteeringWheel
+    5,044  VEH_Crest_Wheel_FL
+    5,044  VEH_Crest_Wheel_FR
+    5,044  VEH_Crest_Wheel_RL
+    5,044  VEH_Crest_Wheel_RR
+    4,160  VEH_Crest_Brake_FL
+    4,160  VEH_Crest_Brake_FR
+    4,160  VEH_Crest_Brake_RL
+    4,160  VEH_Crest_Brake_RR
+    3,932  ENG_Bay_Ancillaries
     3,176  VEH_Crest_Glass
-    2,592  VEH_Crest_Wheel_FL
-    2,592  VEH_Crest_Wheel_FR
-    2,592  VEH_Crest_Wheel_RL
-    2,592  VEH_Crest_Wheel_RR
-    2,440  VEH_Crest_SteeringWheel
-    2,384  VEH_Crest_Brake_FL
-    2,384  VEH_Crest_Brake_FR
-    2,384  VEH_Crest_Brake_RL
-    2,384  VEH_Crest_Brake_RR
     2,196  VEH_Crest_Hood
+    2,084  VEH_Crest_Seats
     1,916  VEH_Crest_Greenhouse
     1,848  VEH_Crest_Lights
-    1,364  VEH_Crest_Seats
-      520  ENG_VX8_Block
+       96  VEH_Crest_Wiper_1
+       96  VEH_Crest_Wiper_2
         2  VEH_Crest_Screen_Cluster
         2  VEH_Crest_Screen_Infotainment

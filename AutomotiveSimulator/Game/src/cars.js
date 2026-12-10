@@ -34,9 +34,27 @@ export const CARS = {
   vanta: { name: 'Aurex Vanta', cls: 'Supercar', price: 95000, mass: 1450, kw: 600, nm: 650, idle: 1000, redline: 8700,
     gears: [3.1, 2.2, 1.7, 1.36, 1.12, 0.94, 0.79], final: 3.6, drive: 'RWD', mu: 1.3, cg: 0.4, wf: 0.42, brake: 1.3, lock: 0.52,
     cda: 0.55, down: 0.9, sound: 'v10', desc: 'Mid-engined V10 that screams to 8,700 rpm.' },
+  lyra: { name: 'Aurex Lyra GT', cls: 'Grand tourer coupe', price: 42000, mass: 1620, kw: 420, nm: 600, idle: 800, redline: 7600,
+    gears: [3.9, 2.6, 1.9, 1.48, 1.2, 1.0, 0.82, 0.68], final: 3.3, drive: 'RWD', mu: 1.18, cg: 0.45, wf: 0.5, brake: 1.2, lock: 0.56,
+    cda: 0.6, sound: 'v8tt', soft: 0.85, desc: 'Pillarless twin-turbo V8 coupe with a fastback roof and mesh wheels.' },
+  tallis: { name: 'Veyra Tallis', cls: 'Luxury SUV', price: 38000, mass: 2400, kw: 390, nm: 750, idle: 650, redline: 6400,
+    gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.2, drive: 'AWD', mu: 1.0, cg: 0.72, wf: 0.54, brake: 1.05, lock: 0.58,
+    cda: 0.95, sound: 'v8tt', soft: 1.25, desc: 'Air-sprung luxury SUV: wide dual screens, wood trim and a V8.' },
+  sentinel: { name: 'Corvan Sentinel', cls: 'Police interceptor', price: 22000, mass: 1750, kw: 300, nm: 450, idle: 750, redline: 6800,
+    gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.3, drive: 'AWD', mu: 1.08, cg: 0.55, wf: 0.56, brake: 1.15, lock: 0.6,
+    cda: 0.66, sound: 'v8na', soft: 0.95, service: 'police', desc: 'Pursuit-rated sedan with light bar, siren and push bar.' },
+  warden: { name: 'Brannock Warden', cls: 'Highway service truck', price: 17000, mass: 2500, kw: 300, nm: 560, idle: 650, redline: 6000,
+    gears: [4.0, 2.5, 1.6, 1.2, 1.0, 0.8], final: 3.4, drive: 'AWD', mu: 0.95, cg: 0.8, wf: 0.56, brake: 0.9, lock: 0.58,
+    cda: 1.05, sound: 'v8na', soft: 1.2, service: 'dot', desc: 'Highway department pickup with amber beacons. Clears road debris and jams.' },
+  medic: { name: 'Corvan Medic', cls: 'Ambulance', price: 18000, mass: 3100, kw: 140, nm: 450, idle: 750, redline: 4600,
+    gears: [4.2, 2.5, 1.6, 1.15, 0.9, 0.72], final: 3.7, drive: 'RWD', mu: 0.9, cg: 0.9, wf: 0.55, brake: 0.85, lock: 0.58,
+    cda: 1.25, sound: 'diesel', soft: 1.3, service: 'medic', desc: 'Emergency ambulance on the Haul platform.' },
 };
-export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'solenne', 'aurelle', 'vanta'];
-export const TRAFFIC_TYPES = ['sable', 'crest', 'meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'sable', 'solenne', 'crest', 'aurelle', 'wren', 'sable', 'meridian', 'crest', 'atlas', 'mote', 'vanta', 'haul'];
+export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'warden', 'medic', 'sentinel', 'solenne', 'tallis', 'lyra', 'aurelle', 'vanta'];
+export const DASH = { sable: 'binnacle', crest: 'classic', solenne: 'wide', aurelle: 'wide', meridian: 'classic', wren: 'binnacle', mote: 'wide', atlas: 'binnacle', vanta: 'wide', ridge: 'classic', haul: 'classic', warden: 'classic', medic: 'classic', sentinel: 'classic', lyra: 'wide', tallis: 'wide' };
+export const SERVICE = { police: 'sentinel', dot: 'warden', medic: 'medic', fire: 'warden', tow: 'warden' };
+export const BOOT_TRAFFIC = ['sable', 'crest', 'meridian', 'wren', 'haul', 'atlas'];
+export const TRAFFIC_TYPES = ['tallis', 'lyra', 'sable', 'crest', 'meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'sable', 'solenne', 'crest', 'aurelle', 'wren', 'sable', 'meridian', 'crest', 'atlas', 'mote', 'vanta', 'haul'];
 export const PAINTS = ['#0d2a5c', '#0a0a0c', '#e8e8e6', '#9aa0a6', '#7a0d12', '#d9a00a', '#0f4d47', '#d2491a', '#2d3a2a', '#5b2a6e', '#1f6fb2', '#c9c1ad'];
 export const RIMS = ['#2a2c30', '#c8cacc', '#0a0a0a', '#8a6a3a', '#b01818', '#e8e8e8'];
 export const LEATHERS = ['#5a2410', '#0e0d0d', '#6e1212', '#c8b89a', '#28344a'];

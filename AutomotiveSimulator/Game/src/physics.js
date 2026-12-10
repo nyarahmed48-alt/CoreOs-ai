@@ -148,4 +148,41 @@ export class Vehicle {
     const s2 = this.spec;
     this.fuel = Math.max(0, this.fuel - dt * (0.000012 + this.throttle * s2.kw * 0.00000045));
   }
+  // Suspension: sprung body (heave, pitch, roll) on four spring/damper corners. road(x, z) -> road height.
+  // Soft, lightly damped so bumps, braking and cornering are felt in the cabin.
+  suspend(dt, road) {
+    const s = this.sus || (this.sus = { z: 0, vz: 0, p: 0, vp: 0, r: 0, vr: 0, w: [0, 0, 0, 0], wl: null });
+    const g = this.geo, m = this.mass, soft = this.spec.soft || 1;
+    const om = 2 * Math.PI * 1.5 / soft, K = m * om * om / 4, C = 2 * 0.3 * Math.sqrt(K * m / 4);
+    const Ip = m * g.a * g.b * 0.9, Ir = m * g.halfW * g.halfW * 0.6, hcg = this.spec.cg * 0.55;
+    const fx = Math.cos(this.h), fz = -Math.sin(this.h), rx = -fz, rz = fx, yw = g.halfW * 0.82;
+    const cx = [g.a, g.a, -g.b, -g.b], cy = [-yw, yw, -yw, yw];
+    const rd = [0, 0, 0, 0];
+    for (let i = 0; i < 4; i++) rd[i] = road(this.x + fx * cx[i] + rx * cy[i], this.z + fz * cx[i] + rz * cy[i]);
+    const vr = s.wl ? rd.map((v, i) => (v - s.wl[i]) / Math.max(dt, 1e-3)) : [0, 0, 0, 0];
+    s.wl = rd; s.w = rd;
+    const n = 3, h = dt / n;
+    for (let k = 0; k < n; k++) {
+      let F = 0, Mp = m * this.ax * hcg, Mr = -m * this.ay * hcg;
+      for (let i = 0; i < 4; i++) {
+        const zc = s.z + s.p * cx[i] - s.r * cy[i], vc = s.vz + s.vp * cx[i] - s.vr * cy[i];
+        const f = Math.max(-m * 2.4, K * (rd[i] - zc) + C * (vr[i] - vc));
+        F += f; Mp += f * cx[i]; Mr -= f * cy[i];
+      }
+      s.vz += F / m * h; s.vp += Mp / Ip * h; s.vr += Mr / Ir * h;
+      s.z += s.vz * h; s.p += s.vp * h; s.r += s.vr * h;
+    }
+    s.z = Math.max(-0.12, Math.min(0.12, s.z)); s.p = Math.max(-0.09, Math.min(0.09, s.p)); s.r = Math.max(-0.09, Math.min(0.09, s.r));
+    return s;
+  }
+}
+
+// Speed bumps: { x, z, fx, fz, hw } -> 7 cm hump, 0.5 m long. Fine road texture adds a few millimetres.
+export function roadHeight(bumps, x, z) {
+  let h = 0.0035 * Math.sin(x * 2.9 + z * 1.3) * Math.sin(z * 3.7 - x * 0.9) + 0.002 * Math.sin(x * 11.3 + z * 7.1);
+  for (const b of bumps) {
+    const dx = x - b.x, dz = z - b.z, al = dx * b.fx + dz * b.fz;
+    if (al > -0.25 && al < 0.25 && Math.abs(-dx * b.fz + dz * b.fx) < b.hw) h += 0.07 * Math.pow(Math.cos(al * Math.PI * 2), 1.2);
+  }
+  return h;
 }

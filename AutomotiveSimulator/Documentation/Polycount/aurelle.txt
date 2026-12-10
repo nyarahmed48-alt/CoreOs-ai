@@ -1,24 +1,27 @@
-Veyra Aurelle (game build) triangles: 84,538
+Veyra Aurelle (game build) triangles: 123,346
+   21,240  VEH_Aurelle_Interior
    13,968  ENG_VX8_ExhaustTurbo
    11,120  VEH_Aurelle_ExteriorTrim
    10,318  VEH_Aurelle_Body
     8,800  ENG_VX8_Intake
-    6,480  VEH_Aurelle_Interior
+    5,472  VEH_Aurelle_SteeringWheel
+    4,884  VEH_Aurelle_Wheel_FL
+    4,884  VEH_Aurelle_Wheel_FR
+    4,884  VEH_Aurelle_Wheel_RL
+    4,884  VEH_Aurelle_Wheel_RR
     4,464  ENG_VX8_Accessories
+    3,932  ENG_Bay_Ancillaries
     3,808  VEH_Aurelle_Glass
-    2,612  VEH_Aurelle_Wheel_FL
-    2,612  VEH_Aurelle_Wheel_FR
-    2,612  VEH_Aurelle_Wheel_RL
-    2,612  VEH_Aurelle_Wheel_RR
-    2,460  VEH_Aurelle_SteeringWheel
+    2,948  VEH_Aurelle_Brake_FL
+    2,948  VEH_Aurelle_Brake_FR
+    2,948  VEH_Aurelle_Brake_RL
+    2,948  VEH_Aurelle_Brake_RR
     2,424  VEH_Aurelle_Hood
+    2,084  VEH_Aurelle_Seats
     2,044  VEH_Aurelle_Lights
     1,628  VEH_Aurelle_Greenhouse
-    1,364  VEH_Aurelle_Seats
-    1,172  VEH_Aurelle_Brake_FL
-    1,172  VEH_Aurelle_Brake_FR
-    1,172  VEH_Aurelle_Brake_RL
-    1,172  VEH_Aurelle_Brake_RR
       520  ENG_VX8_Block
+       96  VEH_Aurelle_Wiper_1
+       96  VEH_Aurelle_Wiper_2
         2  VEH_Aurelle_Screen_Cluster
         2  VEH_Aurelle_Screen_Infotainment

@@ -31,6 +31,12 @@ export class City {
     this.bounds = { minX: -45, minZ: -45, maxX: SPAN + 45, maxZ: SPAN + 45 };
     this.spawn = { x: PLACES.taxi.b[0] * P + P / 2, z: PLACES.taxi.b[1] * P + P + 3, h: 0 };
     this.build();
+    const RB = rand(77); this.bumps = [];
+    for (let k = 0; k < 18; k++) {
+      const i = Math.floor(RB() * N), j = Math.floor(RB() * (N + 1)), alongX = RB() < 0.5;
+      const x = alongX ? i * P + P / 2 + (RB() - 0.5) * 16 : j * P, z = alongX ? j * P : i * P + P / 2 + (RB() - 0.5) * 16;
+      this.bumps.push({ x, z, fx: alongX ? 1 : 0, fz: alongX ? 0 : 1, hw: RW / 2 });
+    }
     this.roadMats = []; this.meshes.forEach(m => { if (m.material.name === 'M_Asphalt' && !this.roadMats.includes(m.material)) this.roadMats.push(m.material); });
   }
   add(name, x, z, rotY = 0, y = 0, collide = true, scale = 1) {

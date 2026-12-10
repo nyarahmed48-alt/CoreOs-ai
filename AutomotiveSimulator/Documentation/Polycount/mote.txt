@@ -1,24 +1,24 @@
-Kestrel Mote (game build) triangles: 83,468
-   13,968  ENG_VX8_ExhaustTurbo
+Kestrel Mote (game build) triangles: 98,892
+   21,240  VEH_Mote_Interior
     9,692  VEH_Mote_Body
-    8,800  ENG_VX8_Intake
     8,164  VEH_Mote_ExteriorTrim
-    6,480  VEH_Mote_Interior
-    4,464  ENG_VX8_Accessories
+    5,460  VEH_Mote_SteeringWheel
+    5,116  VEH_Mote_Wheel_FL
+    5,116  VEH_Mote_Wheel_FR
+    5,116  VEH_Mote_Wheel_RL
+    5,116  VEH_Mote_Wheel_RR
+    3,932  ENG_Bay_Ancillaries
     3,844  VEH_Mote_Hood
     3,656  VEH_Mote_Glass
-    2,600  VEH_Mote_Wheel_FL
-    2,600  VEH_Mote_Wheel_FR
-    2,600  VEH_Mote_Wheel_RL
-    2,600  VEH_Mote_Wheel_RR
-    2,448  VEH_Mote_SteeringWheel
+    3,568  ENG_EDrive
+    3,464  VEH_Mote_Brake_FL
+    3,464  VEH_Mote_Brake_FR
+    3,464  VEH_Mote_Brake_RL
+    3,464  VEH_Mote_Brake_RR
     1,836  VEH_Mote_Lights
     1,692  VEH_Mote_Greenhouse
-    1,688  VEH_Mote_Brake_FL
-    1,688  VEH_Mote_Brake_FR
-    1,688  VEH_Mote_Brake_RL
-    1,688  VEH_Mote_Brake_RR
-      748  VEH_Mote_Seats
-      520  ENG_VX8_Block
+    1,292  VEH_Mote_Seats
+       96  VEH_Mote_Wiper_1
+       96  VEH_Mote_Wiper_2
         2  VEH_Mote_Screen_Cluster
         2  VEH_Mote_Screen_Infotainment

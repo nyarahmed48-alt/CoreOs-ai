@@ -1,24 +1,24 @@
-Corvan Meridian (game build) triangles: 87,566
-   13,968  ENG_VX8_ExhaustTurbo
+Corvan Meridian (game build) triangles: 118,810
+   27,744  VEH_Meridian_Interior
    11,544  VEH_Meridian_ExteriorTrim
    10,310  VEH_Meridian_Body
-    8,800  ENG_VX8_Intake
-    6,480  VEH_Meridian_Interior
-    4,464  ENG_VX8_Accessories
+    8,020  ENG_I4_Block
+    6,284  VEH_Meridian_Wheel_FL
+    6,284  VEH_Meridian_Wheel_FR
+    6,284  VEH_Meridian_Wheel_RL
+    6,284  VEH_Meridian_Wheel_RR
+    5,456  VEH_Meridian_SteeringWheel
+    3,932  ENG_Bay_Ancillaries
     3,800  VEH_Meridian_Glass
+    3,680  VEH_Meridian_Brake_FL
+    3,680  VEH_Meridian_Brake_FR
+    3,680  VEH_Meridian_Brake_RL
+    3,680  VEH_Meridian_Brake_RR
     2,768  VEH_Meridian_Hood
-    2,596  VEH_Meridian_Wheel_FL
-    2,596  VEH_Meridian_Wheel_FR
-    2,596  VEH_Meridian_Wheel_RL
-    2,596  VEH_Meridian_Wheel_RR
-    2,444  VEH_Meridian_SteeringWheel
-    1,904  VEH_Meridian_Brake_FL
-    1,904  VEH_Meridian_Brake_FR
-    1,904  VEH_Meridian_Brake_RL
-    1,904  VEH_Meridian_Brake_RR
+    2,084  VEH_Meridian_Seats
     1,628  VEH_Meridian_Greenhouse
     1,472  VEH_Meridian_Lights
-    1,364  VEH_Meridian_Seats
-      520  ENG_VX8_Block
+       96  VEH_Meridian_Wiper_1
+       96  VEH_Meridian_Wiper_2
         2  VEH_Meridian_Screen_Cluster
         2  VEH_Meridian_Screen_Infotainment

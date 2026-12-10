@@ -1,0 +1,27 @@
+Brannock Warden (game build) triangles: 143,330
+   27,744  VEH_Warden_Interior
+   16,760  VEH_Warden_ExteriorTrim
+   13,968  ENG_VX8_ExhaustTurbo
+   10,080  VEH_Warden_Body
+    8,800  ENG_VX8_Intake
+    6,280  VEH_Warden_Wheel_FL
+    6,280  VEH_Warden_Wheel_FR
+    6,280  VEH_Warden_Wheel_RL
+    6,280  VEH_Warden_Wheel_RR
+    5,164  VEH_Warden_SteeringWheel
+    4,464  ENG_VX8_Accessories
+    4,160  VEH_Warden_Brake_FL
+    4,160  VEH_Warden_Brake_FR
+    4,160  VEH_Warden_Brake_RL
+    4,160  VEH_Warden_Brake_RR
+    3,932  ENG_Bay_Ancillaries
+    3,384  VEH_Warden_Glass
+    2,092  VEH_Warden_Lights
+    1,820  VEH_Warden_Greenhouse
+    1,354  VEH_Warden_Hood
+    1,292  VEH_Warden_Seats
+      520  ENG_VX8_Block
+       96  VEH_Warden_Wiper_1
+       96  VEH_Warden_Wiper_2
+        2  VEH_Warden_Screen_Cluster
+        2  VEH_Warden_Screen_Infotainment

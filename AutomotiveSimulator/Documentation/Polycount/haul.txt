@@ -1,24 +1,24 @@
-Corvan Haul (game build) triangles: 79,120
-   13,968  ENG_VX8_ExhaustTurbo
+Corvan Haul (game build) triangles: 109,900
+   27,744  VEH_Haul_Interior
    10,234  VEH_Haul_Body
-    8,800  ENG_VX8_Intake
+    8,020  ENG_I4_Block
     7,412  VEH_Haul_ExteriorTrim
-    6,480  VEH_Haul_Interior
-    4,464  ENG_VX8_Accessories
+    6,284  VEH_Haul_Wheel_FL
+    6,284  VEH_Haul_Wheel_FR
+    6,284  VEH_Haul_Wheel_RL
+    6,284  VEH_Haul_Wheel_RR
+    5,168  VEH_Haul_SteeringWheel
+    3,932  ENG_Bay_Ancillaries
+    3,680  VEH_Haul_Brake_FL
+    3,680  VEH_Haul_Brake_FR
+    3,680  VEH_Haul_Brake_RL
+    3,680  VEH_Haul_Brake_RR
     2,844  VEH_Haul_Greenhouse
-    2,596  VEH_Haul_Wheel_FL
-    2,596  VEH_Haul_Wheel_FR
-    2,596  VEH_Haul_Wheel_RL
-    2,596  VEH_Haul_Wheel_RR
-    2,444  VEH_Haul_SteeringWheel
-    1,904  VEH_Haul_Brake_FL
-    1,904  VEH_Haul_Brake_FR
-    1,904  VEH_Haul_Brake_RL
-    1,904  VEH_Haul_Brake_RR
+    1,292  VEH_Haul_Seats
     1,264  VEH_Haul_Lights
     1,114  VEH_Haul_Hood
       824  VEH_Haul_Glass
-      748  VEH_Haul_Seats
-      520  ENG_VX8_Block
+       96  VEH_Haul_Wiper_1
+       96  VEH_Haul_Wiper_2
         2  VEH_Haul_Screen_Cluster
         2  VEH_Haul_Screen_Infotainment

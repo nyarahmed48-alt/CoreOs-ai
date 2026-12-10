@@ -101,3 +101,47 @@
 - Radio audio (headless has no sound output).
 - Dents seen up close.
 - Phone performance on the large maps.
+
+## Session 5: tracks, police duty, phone, deeper realism
+
+**Added**
+- **Tracks:** Ridgeline Circuit (road course) and Bayview Speedway (oval). Each has curbs, a start gantry, grandstands, a chequered line, a lap timer that saves your best lap, and fast AI racers.
+- **Phone (P / 📱):**
+  - Call police, traffic police, DOT, tow, ambulance or fire. A responder drives in with flashing lights and a siren, and clears the jam.
+  - Pick the weather (auto / clear / rain / storm).
+  - Choose a job (free / taxi / police), plus radio, time and map apps.
+- **Traffic jams and police mode:**
+  - Breakdowns and collisions stall cars with hazards on and cones placed around them.
+  - In police mode you drive the Sentinel cruiser and get GPS to each incident.
+  - At the scene, stop with your lights on (L) to direct traffic, clear the jam and get paid.
+  - Traffic yields to your lights.
+- **Cockpit:**
+  - Three dashboard styles: classic analog, binnacle, and wide digital.
+  - Telltales, clock, odometer and temperature.
+  - Cruise control (K), 3D windshield wipers with screen raindrops (V), a hazard switch that lights up (G), and head sway.
+- **Blender, all cars:**
+  - Seven rim designs. Tyres have tread, sipes and sidewall lettering.
+  - Cross-drilled vented brake discs with two-piece calipers.
+  - Three steering wheel styles. The modern style follows the reference images: airbag hub, button pads, V lower spoke.
+  - Detailed interior: vents, HVAC, headliner, visors, seat belts, perforated seats, speakers, switches.
+  - Wipers.
+  - Full engine bays: battery, fuse box, reservoirs, radiator, fan, strut towers, booster, airbox and wiring. Engines come as i4, turbo i4, diesel, V8 or EV drive unit.
+- **New cars:** Aurex Lyra GT, Veyra Tallis SUV, Sentinel police cruiser, Warden DOT truck and Medic ambulance (16 cars in total). Cars stream in lazily after boot.
+- **Speed bumps:** a Blender prop, on every city map. They don't cause damage, but you feel them through the suspension.
+- **Suspension:** sensitive four-corner spring/damper. Body heave, pitch and roll come from load transfer and the road surface, and you can feel them in first person.
+- **Audio:** deeper engine with a sub-octave, low-shelf boost and rumble, muffled inside the cabin; sirens; wiper sound.
+- **Water:** physically based sea with two scrolling normal layers and a swell; rain splashes on the ground.
+- **Fix:** roads and sidewalks no longer look cut off at junctions or bends on road-network maps.
+
+**Tested (headless Chromium, SwiftShader)**
+- City, Harbor Bay and track maps load with no script errors.
+- An incident spawns and a dispatch call returns an ETA.
+- Police duty: lights on at the scene, then it resolves and pays (+$479).
+- The track spawns racers, and the start line, curbs and grandstands render.
+- Rain, the 3D wipers and the modern steering wheel render in cockpit view.
+- Junction fix confirmed in screenshots.
+
+**Not verified**
+- All audio (headless has no sound output).
+- Performance on the Xiaomi tablet. Car GLBs grew from about 1 MB to 3–4.5 MB each because of the extra detail.
+- Responder arrival filmed end-to-end; coast water look up close; cruise on a real device.
