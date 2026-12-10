@@ -10,7 +10,7 @@ export class Vehicle {
     this.gear = 1; this.mode = 'D'; this.rpm = spec.idle || 0; this.shiftT = 0;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0;
     this.slip = 0; this.spin = 0; this.damage = 0; this.fuel = 1; this.revCut = 0; this.shifted = 0;
-    this.manual = false; this.lastLong = 0;
+    this.manual = false; this.aids = { tc: 1, abs: 1, esc: 1 }; this.tcA = 0; this.absA = 0; this.escA = 0; this.lastLong = 0;
     this.setTune(tune);
   }
   setTune(t) {
@@ -83,6 +83,27 @@ export class Vehicle {
     if (this.hand > 0) Fxr -= this.hand * m * G * 0.5 * Math.tanh(u * 3);
     const muF = this.mu, muR = this.mu * (this.hand > 0 ? 0.5 : 1);
     const capF = muF * Nf, capR = muR * Nr;
+    // --- driver aids
+    let tcA = 0, absA = 0, escA = 0;
+    if (this.aids.esc && Math.abs(u) > 4) {
+      const rk = u * Math.tan(delta) / g.wb, rmax = muR * G / Math.abs(u);
+      const target = Math.max(-rmax, Math.min(rmax, rk));
+      const over = Math.abs(this.r) - Math.abs(target);
+      if (over > 0.12 || Math.abs(Math.atan2(w + this.r * g.b, Math.abs(u))) > 0.14) {
+        escA = 1; this.r += (target - this.r) * Math.min(1, dt * 4);
+        if (drive > 0) { Fxf *= 0.5; Fxr *= 0.5; }
+      }
+    }
+    if (this.aids.tc && drive > 0) {
+      const lat = 1 - 0.5 * this.slip;
+      if (Fxf > capF * 0.95 * lat) { Fxf = capF * 0.95 * lat; tcA = 1; }
+      if (Fxr > capR * 0.92 * lat) { Fxr = capR * 0.92 * lat; tcA = 1; }
+    }
+    if (this.aids.abs && this.brake > 0.05 && Math.abs(u) > 2) {
+      if (-Fxf * Math.sign(u) > capF * 0.85) { Fxf = -Math.sign(u) * capF * 0.85; absA = 1; }
+      if (this.hand <= 0 && -Fxr * Math.sign(u) > capR * 0.85) { Fxr = -Math.sign(u) * capR * 0.85; absA = 1; }
+    }
+    this.tcA = Math.max(tcA, this.tcA - dt * 3); this.absA = Math.max(absA, this.absA - dt * 3); this.escA = Math.max(escA, this.escA - dt * 3);
     let spinF = 0, spinR = 0;
     if (Math.abs(Fxf) > capF) { spinF = Math.abs(Fxf) - capF; Fxf = Math.sign(Fxf) * capF; }
     if (Math.abs(Fxr) > capR) { spinR = Math.abs(Fxr) - capR; Fxr = Math.sign(Fxr) * capR; }

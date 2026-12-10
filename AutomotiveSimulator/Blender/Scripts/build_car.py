@@ -803,7 +803,14 @@ steering = sw.obj(P + "_SteeringWheel", C_INT, loc=(0.36, 0.38, 0.86))
 steering.rotation_euler = (0, -1.22, 0)
 
 screen(P + "_Screen_Cluster", 0.34, 0.106, (0.525, 0.38, 0.85), -0.25, img_cluster)
-screen(P + "_Screen_Infotainment", 0.30, 0.17, (0.47, 0, 0.80), -0.30, img_info)
+iw, ih, idz, itilt = S.get("info", (0.30, 0.17, 0.0, -0.30))
+screen(P + "_Screen_Infotainment", iw, ih, (0.47 - idz * 0.25, 0, 0.80 + idz), itilt, img_info)
+if S.get("wood"):  # wood / trim sweep across the dash and console (spec option)
+    wd = MB(); wcol = S["wood"]
+    M["wood"] = mat("M_Trim_Wood", wcol, rough=0.35, coat=0.6, coat_rough=0.08)
+    wd.box((0.05, 1.20, 0.035), loc=(0.42, -0.08, 0.72), m=M["wood"])
+    wd.box((0.62, 0.035, 0.03), loc=(0.10, -0.17, 0.56), m=M["wood"], matrix=Matrix.Rotation(0.18, 4, 'Y'))
+    wd.obj(P + "_Interior_Wood", C_INT)
 
 # ----------------------------------------------------------------------------- engine: VX8 4.0 twin-turbo V8
 def build_engine():

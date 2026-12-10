@@ -16,7 +16,7 @@ let seed = 4242; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0)
 
 // ------------------------------------------------------------------ save
 const DEF_SET = { steer: 'wheel', steerSens: 1, camSens: 1, camDist: 6.5, auto: true, units: 'kmh', quality: -1, volume: 0.8,
-  opacity: 0.85, scale: 1, sandbox: false };
+  opacity: 0.85, scale: 1, sandbox: false, aidTC: 1, aidABS: 1, aidESC: 1, timeMode: 'auto' };
 let save;
 try { save = JSON.parse(localStorage.getItem('mcd_save_v1')); } catch (e) { save = null; }
 if (!save) save = { money: 2500, owned: ['meridian'], current: 'meridian', custom: {}, rep: 4.0, ratings: [], trips: 0, earned: 0, set: {}, layout: {}, fuel: {} };
@@ -57,6 +57,27 @@ sun.castShadow = S.quality > 0; sun.shadow.mapSize.set(2048, 2048); sun.shadow.r
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 450 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 
+// ------------------------------------------------------------------ day / night
+let tod = 12.5, night = 0, lightsOn = false;
+const fogDay = new THREE.Color(0xb9c7d4), fogDusk = new THREE.Color(0xd09a72), fogNight = new THREE.Color(0x0b1020);
+let lampMats = [];
+function updateTime(dt) {
+  tod = S.timeMode === 'auto' ? (tod + dt / 50) % 24 : { day: 13, dusk: 18.9, night: 23 }[S.timeMode] ?? 13;   // 20-minute day
+  const el = Math.sin((tod - 6.2) / 12 * Math.PI);            // sun elevation proxy: 1 noon, -1 midnight
+  const elev = Math.max(-0.25, el) * 70;                       // degrees
+  sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elev), THREE.MathUtils.degToRad(210 + (tod - 12) * 8));
+  su.sunPosition.value.copy(sunDir);
+  const day = THREE.MathUtils.smoothstep(el, -0.12, 0.35);
+  night = 1 - THREE.MathUtils.smoothstep(el, -0.2, 0.08);
+  sun.intensity = 2.8 * day; hemi.intensity = 0.2 + 0.3 * day;
+  hemi.color.setRGB(0.55 + 0.26 * day, 0.62 + 0.27 * day, 1);
+  renderer.toneMappingExposure = 0.45 + 0.55 * day;
+  scene.environmentIntensity = 0.12 + 0.88 * day;
+  const dusk = Math.max(0, 1 - Math.abs(el - 0.05) / 0.25) * (1 - night);
+  scene.fog.color.copy(fogDay).lerp(fogDusk, dusk).lerp(fogNight, night);
+  lightsOn = night > 0.25;
+  lampMats.forEach(m => { m.emissiveIntensity = 0.2 + night * 6; });
+}
 // ------------------------------------------------------------------ loading
 const loader = new GLTFLoader();
 const prog = {}; const total = CAR_ORDER.length + 1;
@@ -128,6 +149,12 @@ function makePlayerCar(id) {
     }
   const sw = body.children.find(c => /_SteeringWheel$/.test(c.name));
   const lampSets = lamps;
+  const heads = [];
+  for (const sz of [-1, 1]) {
+    const L = new THREE.SpotLight(0xfff3dd, 0, 70, 0.5, 0.45, 1.2);
+    L.position.set(bb.max.x - 0.15, bb.min.y + (bb.max.y - bb.min.y) * 0.4, sz * (bb.max.z - 0.35));
+    L.target.position.set(bb.max.x + 12, -1.2, sz * 0.8); body.add(L, L.target); heads.push(L);
+  }
   const sock = body.children.find(c => /SOCKET_Camera_FirstPerson/.test(c.name));
   const dash = {};
   for (const [key, w, h] of [['Cluster', 1024, 320], ['Infotainment', 800, 450]]) {
@@ -137,7 +164,7 @@ function makePlayerCar(id) {
     list.forEach(m => { m.map = tex; m.emissiveMap = tex; m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 1; m.color.set(0); m.needsUpdate = true; });
     dash[key] = { cv, x: cv.getContext('2d'), tex };
   }
-  car.userData = { hood, engine, blinkMat, hoodA: 0, lampSets, dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
+  car.userData = { hood, engine, blinkMat, hoodA: 0, lampSets, heads, dash, id, off, body, pivots, mats, sw, swBase: sw && sw.quaternion.clone(), sock, geo };
   scene.add(car);
   return car;
 }
@@ -187,6 +214,8 @@ function aiTemplate(id) {
   t.geo = geo;
   return (aiCache[id] = t);
 }
+const aiLights = []; let aiNight = false;
+const aiLightNight = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const sharedAI = {
   glass: new THREE.MeshStandardMaterial({ color: 0x0b1216, metalness: 0.3, roughness: 0.05, envMapIntensity: 1.5 }),
   light: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0x332222, roughness: 0.2 }),
@@ -199,7 +228,7 @@ function makeAICar(id) {
   const paint = new THREE.MeshStandardMaterial({ color: id === 'meridian' && rnd() < 0.7 ? 0xd9a00a : PAINTS[Math.floor(rnd() * PAINTS.length)], metalness: 0.55, roughness: 0.3, envMapIntensity: 1.3 });
   const brake = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff0000, emissiveIntensity: 0.1 });
   const add = (geo, mat) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = S.quality > 1; off.add(m); };
-  add(t.paint, paint); add(t.glass, sharedAI.glass); add(t.light, sharedAI.light); add(t.brake, brake); add(t.misc, sharedAI.misc);
+  add(t.paint, paint); add(t.glass, sharedAI.glass); add(t.light, sharedAI.light); if (t.light) aiLights.push(off.children[off.children.length - 1]); add(t.brake, brake); add(t.misc, sharedAI.misc);
   const pv = t.wheelPos.map((p, k) => { const g = new THREE.Group(); g.position.copy(p); const m = new THREE.Mesh(t.wheel, sharedAI.wheel); m.quaternion.copy(t.wheelQ[k]); g.add(m); off.add(g); return { g, m, q: t.wheelQ[k] }; });
   scene.add(root);
   const Z = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
@@ -235,6 +264,7 @@ function spawnPlayer(id, at) {
   Object.assign(pv, { x: p.x, z: p.z, h: p.h });
   applyCustom(player);
   pv.manual = S.auto === false || S.auto === 'false';
+  pv.aids = { tc: +S.aidTC, abs: +S.aidABS, esc: +S.aidESC };
   audio.setProfile(CARS[id].sound);
   save.current = id; persist();
   camSnap = true;
@@ -661,6 +691,10 @@ function openSettings() {
     <label>Camera sensitivity</label>${rng('camSens', 0.3, 2.5, 0.05)}
     <label>Chase distance</label>${rng('camDist', 4, 12, 0.1)}
     <label>Gearbox</label>${sel('auto', [['true', 'Automatic'], ['false', 'Manual (+ / −)']])}
+    <label>Traction control</label>${sel('aidTC', [[1, 'On'], [0, 'Off']])}
+    <label>ABS brakes</label>${sel('aidABS', [[1, 'On'], [0, 'Off']])}
+    <label>Stability control</label>${sel('aidESC', [[1, 'On'], [0, 'Off']])}
+    <label>Time of day</label>${sel('timeMode', [['auto', 'Day/night cycle'], ['day', 'Always day'], ['dusk', 'Sunset'], ['night', 'Always night']])}
     <label>Units</label>${sel('units', [['kmh', 'km/h'], ['mph', 'mph']])}
     <label>Graphics</label>${sel('quality', [[0, 'Battery saver'], [1, 'Balanced (tablet)'], [2, 'High']])}
     <label>Volume</label>${rng('volume', 0, 1, 0.05)}
@@ -720,7 +754,7 @@ function applySettings() {
     el.style.left = p[0] + '%'; el.style.top = p[1] + '%';
     el.style.opacity = S.opacity; el.style.transform = `scale(${S.scale})`;
   }
-  if (pv) pv.manual = manual;
+  if (pv) { pv.manual = manual; pv.aids = { tc: +S.aidTC, abs: +S.aidABS, esc: +S.aidESC }; }
   if (audio) audio.setVolume(S.volume);
   $('unit').textContent = S.units === 'mph' ? 'mph' : 'km/h';
 }
@@ -746,7 +780,9 @@ function updateHUD(dt) {
   $('rpmB').style.width = clamp(pv.rpm / pv.spec.redline * 100, 0, 100) + '%';
   $('rpmT').textContent = pv.spec.sound === 'ev' ? Math.round(Math.abs(pv.throttle) * pv.spec.kw) + ' kW' : Math.round(pv.rpm / 100) * 100;
   $('fuelB').style.width = pv.fuel * 100 + '%'; $('fuelL').textContent = pv.spec.sound === 'ev' ? 'Battery' : 'Fuel';
-  $('dmgT').textContent = `Damage ${Math.round(pv.damage * 100)}%`;
+  const w = [pv.tcA > 0.05 ? '<b style="color:#ffb21a">TC</b>' : '', pv.absA > 0.05 ? '<b style="color:#ffb21a">ABS</b>' : '', pv.escA > 0.05 ? '<b style="color:#ffb21a">ESC</b>' : '',
+    !pv.aids.tc ? '<span style="color:#888">TC OFF</span>' : '', night > 0.3 || lightsOn ? '<b style="color:#4ea8ff">◐</b>' : ''].filter(Boolean).join(' ');
+  $('dmgT').innerHTML = (w ? w + ' · ' : '') + `Damage ${Math.round(pv.damage * 100)}%`;
   $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
   const m = $('mode'); m.textContent = taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn ? 'taxi' : '';
@@ -781,6 +817,9 @@ function drawDash(dt) {
     x.fillStyle = pv.fuel < 0.15 ? '#ff4a3d' : '#3ddc84'; x.fillRect(W * 0.38, H * 0.72, W * 0.24 * pv.fuel, 16);
     x.fillStyle = '#8a97a8'; x.font = '24px sans-serif'; x.fillText((ev ? 'Battery ' : 'Fuel ') + Math.round(pv.fuel * 100) + '%', W / 2, H * 0.72 + 48);
     if (blinkOn) { x.fillStyle = '#3ddc84'; x.font = 'bold 60px sans-serif'; if (blink === -1 || blink === 2) x.fillText('◀', W * 0.38, 70); if (blink === 1 || blink === 2) x.fillText('▶', W * 0.62, 70); }
+    x.font = 'bold 28px sans-serif'; x.fillStyle = '#ffb21a';
+    if (pv.tcA > 0.05) x.fillText('TC', W * 0.38, H - 20); if (pv.absA > 0.05) x.fillText('ABS', W / 2, H - 20); if (pv.escA > 0.05) x.fillText('ESC', W * 0.62, H - 20);
+    if (night > 0.3 || lightsOn) { x.fillStyle = '#4ea8ff'; x.fillText('◐ LIGHTS', W * 0.5, 130); }
     if (pv.hand > 0) { x.fillStyle = '#ff4a3d'; x.font = 'bold 30px sans-serif'; x.fillText('(P) BRAKE', W / 2, 50); }
     if (pv.damage > 0.3) { x.fillStyle = '#ffb21a'; x.font = 'bold 26px sans-serif'; x.fillText('CHECK ENGINE', W / 2, 90); }
     d.Cluster.tex.needsUpdate = true;
@@ -812,7 +851,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!player) return;
   if (editMode) { renderer.render(scene, camera); return; }
-  city.updateLights(dt);
+  city.updateLights(dt); updateTime(dt);
   if (!paused) {
     readInput(dt);
     pv.step(dt);
@@ -843,6 +882,10 @@ function frame(now) {
     if (!hoodOpen && ud.hoodA < 0.01 && ud.engine) ud.engine.visible = false;
     if (hoodOpen && pv.speed > 3) hoodOpen = false;
   }
+  ud.heads.forEach(L => { L.intensity = lightsOn ? 2500 : 0; });
+  (ud.mats['M_Light_Head'] || []).forEach(m => { m.emissiveIntensity = lightsOn ? 6 : 2; });
+  (ud.mats['M_Light_Tail'] || []).forEach(m => { m.emissiveIntensity = lightsOn ? 3 : 1.6; });
+  if (aiNight !== lightsOn) { aiNight = lightsOn; aiLights.forEach(m => { m.material = lightsOn ? aiLightNight : sharedAI.light; }); }
   const braking = pv.brake > 0.1 || (pv.mode === 'R' && pv.throttle > 0);
   (ud.mats['M_Light_Brake'] || []).forEach(m => { m.emissiveIntensity = braking ? 4 : 0.15; });
   if (steerSvg) steerSvg.style.transform = `rotate(${-pv.steer * 160}deg)`;
@@ -869,6 +912,7 @@ function frame(now) {
   traffic = new Traffic(city, makeAICar, TRAFFIC_TYPES, [8, 14, 20][S.quality], rnd);
   walkers = new Walkers(MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
   buildMinimap();
+  scene.traverse(o => { if (o.isMesh && /M_Lamp_Emissive/.test(o.material.name) && !lampMats.includes(o.material)) lampMats.push(o.material); });
   spawnPlayer(save.owned.includes(save.current) || S.sandbox ? save.current : 'meridian');
   applySettings();
   city.updateLights(0);
@@ -883,4 +927,4 @@ function frame(now) {
   };
   requestAnimationFrame(frame);
 })();
-window.__game = { get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; } };

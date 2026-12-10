@@ -16,6 +16,12 @@ export const CARS = {
   ridge: { name: 'Brannock Ridge', cls: 'Pickup truck', price: 15000, mass: 2350, kw: 300, nm: 560, idle: 650, redline: 6000,
     gears: [4.0, 2.5, 1.6, 1.2, 1.0, 0.8], final: 3.4, drive: 'AWD', mu: 0.95, cg: 0.8, wf: 0.56, brake: 0.9, lock: 0.58,
     cda: 1.05, sound: 'v8na', desc: 'Big naturally aspirated V8 and four-wheel drive.' },
+  sable: { name: 'Corvan Sable', cls: 'Mid-size sedan', price: 12000, mass: 1580, kw: 168, nm: 250, idle: 750, redline: 6600,
+    gears: [5.25, 3.03, 1.95, 1.46, 1.22, 1.0, 0.81, 0.67], final: 2.8, drive: 'FWD', mu: 1.0, cg: 0.55, wf: 0.60, brake: 1.0, lock: 0.62,
+    cda: 0.62, sound: 'i4', taxiBonus: 1.1, desc: 'Smooth, quiet family sedan with a wood-trimmed cabin and floating screen.' },
+  crest: { name: 'Brannock Crest', cls: 'Mid-size crossover', price: 16000, mass: 1900, kw: 186, nm: 380, idle: 750, redline: 6300,
+    gears: [4.7, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, 0.85], final: 3.2, drive: 'AWD', mu: 0.98, cg: 0.68, wf: 0.58, brake: 1.0, lock: 0.6,
+    cda: 0.9, sound: 'i4t', taxiBonus: 1.15, desc: 'Roomy crossover with a tall portrait touchscreen and all-wheel drive.' },
   atlas: { name: 'Brannock Atlas', cls: 'SUV', price: 19000, mass: 2150, kw: 260, nm: 500, idle: 700, redline: 6200,
     gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.3, drive: 'AWD', mu: 1.0, cg: 0.72, wf: 0.54, brake: 1.0, lock: 0.6,
     cda: 0.95, sound: 'i6', desc: 'Turbo straight-six family SUV with all-wheel drive.' },
@@ -29,8 +35,8 @@ export const CARS = {
     gears: [3.1, 2.2, 1.7, 1.36, 1.12, 0.94, 0.79], final: 3.6, drive: 'RWD', mu: 1.3, cg: 0.4, wf: 0.42, brake: 1.3, lock: 0.52,
     cda: 0.55, down: 0.9, sound: 'v10', desc: 'Mid-engined V10 that screams to 8,700 rpm.' },
 };
-export const CAR_ORDER = ['meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'solenne', 'aurelle', 'vanta'];
-export const TRAFFIC_TYPES = ['meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'solenne', 'aurelle', 'wren', 'meridian', 'atlas', 'mote'];
+export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'solenne', 'aurelle', 'vanta'];
+export const TRAFFIC_TYPES = ['sable', 'crest', 'meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'sable', 'solenne', 'crest', 'aurelle', 'wren', 'sable', 'meridian', 'crest', 'atlas', 'mote', 'vanta', 'haul'];
 export const PAINTS = ['#0d2a5c', '#0a0a0c', '#e8e8e6', '#9aa0a6', '#7a0d12', '#d9a00a', '#0f4d47', '#d2491a', '#2d3a2a', '#5b2a6e', '#1f6fb2', '#c9c1ad'];
 export const RIMS = ['#2a2c30', '#c8cacc', '#0a0a0a', '#8a6a3a', '#b01818', '#e8e8e8'];
 export const LEATHERS = ['#5a2410', '#0e0d0d', '#6e1212', '#c8b89a', '#28344a'];
