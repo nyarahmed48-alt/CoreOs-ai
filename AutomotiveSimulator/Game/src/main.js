@@ -275,6 +275,7 @@ function applyCustom(car) {
 }
 function spawnPlayer(id, at) {
   const prev = player ? { x: pv.x, z: pv.z, h: pv.h } : null;
+  if (drone) { scene.remove(drone.m); drone = null; droneSound(false); }
   if (player) scene.remove(player);
   player = makePlayerCar(id);
   const c = custom(id);
@@ -288,7 +289,7 @@ function spawnPlayer(id, at) {
   pv.aids = { tc: +S.aidTC, abs: +S.aidABS, esc: +S.aidESC };
   audio.setProfile(CARS[id].sound);
   save.current = id; persist();
-  camSnap = true;
+  camSnap = true; mountDrone(); if (typeof updateFootControls === 'function' && joyEl) updateFootControls();
 }
 
 // ------------------------------------------------------------------ blinkers & hood
@@ -504,6 +505,7 @@ function updateCabinLight() {
   cabinLight.intensity = camMode === 2 ? 1.6 + night * 0.6 : 0;
 }
 function updateCamera(dt) {
+  if (drone && !window.__freeCam) { droneCamera(dt); return; }
   if (foot && !window.__freeCam) { footCamera(dt); return; }
   if (window.__freeCam) { const c = window.__freeCam; camera.position.set(...c.p); camera.lookAt(...c.t); camera.fov = c.fov || 60; camera.updateProjectionMatrix(); return; }
   const ud = player.userData, g = ud.geo;
@@ -733,13 +735,14 @@ function updatePlaces() {
   near = null;
   for (const [k, z] of Object.entries(city.zones)) if (Math.hypot(pv.x - z.x, pv.z - z.z) < z.r) near = k;
   const act = ctl('act');
-  const dl = towerLabel() || incidentActLabel() || medicActLabel() || workActLabel();
+  const dl = (drone ? (drone.phase === 'home' ? null : 'RETURN DRONE ⤓') : null) || towerLabel() || incidentActLabel() || medicActLabel() || workActLabel();
   const label = dl || (near && pv.speed < 2 ? (near === 'garage' ? 'GARAGE' : near === 'dealer' ? 'DEALER' : near.startsWith('gas') ? 'REFUEL' : near === 'taxi' ? 'MY CARS' : null) : null);
   act.style.display = label ? 'grid' : 'none'; if (label) act.textContent = label;
   if (gpsTarget && !job && !offer && Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z) < 20) { gpsTarget = null; toast('You have arrived', 1); }
 }
 function doAction() {
   if (overlay) return;
+  if (drone) { recallDrone(); return; }
   if (towerLabel()) { toggleTower(); return; }
   if (incidentActLabel()) { incidentAct(); return; }
   if (medicActLabel()) { med.hold = 1; med.prog = 0; return; }
@@ -910,7 +913,7 @@ function openFuel() {
 }
 
 // ------------------------------------------------------------------ controls layout
-const DEF_LAYOUT = {steer: [2, 52], left: [3, 74], right: [16, 74], gas: [89, 56], brake: [78, 64], hand: [79, 40], gear: [90, 38], up: [69, 44], down: [69, 58], act: [44, 70], bl: [29, 87], br: [66, 87], door: [26, 41], cam: [27.5, 2.2], horn: [33.1, 2.2], hood: [38.7, 2.2], radio: [44.3, 2.2], cruise: [49.9, 2.2], wipe: [55.5, 2.2], siren: [61.1, 2.2], haz: [66.7, 2.2], phone: [72.3, 2.2], menu: [77.9, 2.2]};
+const DEF_LAYOUT = {steer: [2, 52], left: [3, 74], right: [16, 74], gas: [89, 56], brake: [78, 64], hand: [79, 40], gear: [90, 38], up: [69, 44], down: [69, 58], act: [44, 70], bl: [29, 87], br: [66, 87], door: [26, 41], drone: [26, 29], dup: [88, 38], ddn: [88, 60], cam: [27.5, 2.2], horn: [33.1, 2.2], hood: [38.7, 2.2], radio: [44.3, 2.2], cruise: [49.9, 2.2], wipe: [55.5, 2.2], siren: [61.1, 2.2], haz: [66.7, 2.2], phone: [72.3, 2.2], menu: [77.9, 2.2]};
 const LAYOUT_V = 4;   // bump to reset saved positions when the default layout changes
 if (save.layoutV !== LAYOUT_V) { save.layout = {}; save.layoutV = LAYOUT_V; }
 let editMode = false;
@@ -958,7 +961,7 @@ function updateHUD(dt) {
   $('dmgT').innerHTML = (w ? w + ' · ' : '') + hot + tyr + (surfName !== 'road' && !foot ? surfName + ' · ' : '') + `Damage ${Math.round(pv.damage * 100)}%`;
   $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
-  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school', sweep: 'Street sweeper' })[duty] + (flowPost && duty === 'police' ? ' 2' : '') + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
+  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school', sweep: 'Street sweeper' })[duty] + (flowPost && duty === 'police' ? ' 2' : '') + (drone ? ' · 🛸' : '') + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (pv.fuel <= 0 && !overlay && !paused) { toast('Out of fuel — open the menu to call a tow', 2); }
 }
@@ -1071,7 +1074,7 @@ function frame(now) {
   if (RP.on) { updateTime(dt); stepReplay(dt); renderer.render(scene, camera); return; }
   city.updateLights(dt); updateTime(dt); updateWeather(dt); radio.update(); blinkClock = (performance.now() % 760) < 380;
   if (!paused) {
-    if (foot) footInput(dt); else readInput(dt);
+    if (foot) footInput(dt); else if (drone) droneHold(); else readInput(dt);
     pv.step(dt); updateSuspension(dt);
     collide(dt);
     traffic.update(dt, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet);
@@ -1607,7 +1610,7 @@ function updateIncident(dt) {
   else if (st.radio) { if (radioStepDone(I, k)) nextStep(); else if (!I.req[k] && I.stepT > 25 && (I.nag = (I.nag || 0) - dt) <= 0) { I.nag = 20; toast('Use the police radio (📻 / B) to ' + st.txt.toLowerCase(), 2); } }
   else if (k === 'junction') {
     const J = I.junc;
-    if (foot && footDist(I.x, I.z) < 40) {
+    if ((foot && footDist(I.x, I.z) < 40) || droneNear(I, 70)) {
       if (J.mode !== 'manual') { J.mode = 'manual'; J.go.clear(); feedJunction(I, 2); I.feedT = 0; toast('You are in charge. Tap a side to let it GO, tap again to STOP it.', 2.6); }
       if ((I.feedT += dt) > (I.endless ? 2.5 : 22)) { I.feedT = 0; const q = junctionQueues(J); if (Object.values(q).reduce((a, b) => a + b, 0) < (I.endless ? 30 : 5)) feedJunction(I, I.endless ? 3 : 2); }
       if (I.endless) { flowPostTick(I, dt); return; }
@@ -1616,7 +1619,7 @@ function updateIncident(dt) {
     } else { if (J.mode === 'manual' && footDist(I.x, I.z) > 60) J.mode = 'out'; if ((I.footNag = (I.footNag || 0) - dt) <= 0 && d < 60) { I.footNag = 8; toast('Get out (🚪 OUT) and walk into the junction to direct traffic', 1.8); } }
   }
   else if (k === 'direct') {
-    if (foot && footDist(I.x, I.z) < 45) {
+    if ((foot && footDist(I.x, I.z) < 45) || droneNear(I, 70)) {
       if (!I.flow) { I.flow = { with: 'stop', against: 'go' }; feedScene(I, 10, 8); I.feedT = 0; }
       if ((I.feedT += dt) > 6 && (I.qWith || 0) < 6) { I.feedT = 0; feedScene(I, 6, 0); }
       if ((I.feedA = (I.feedA || 0) + dt) > 3 && (I.qAg || 0) < 5) { I.feedA = 0; feedScene(I, 0, 5); }
@@ -1922,6 +1925,7 @@ function nearCarDoor() { const g = pv.geo, rx = Math.sin(pv.h), rz = Math.cos(pv
 function toggleFoot() {
   if (overlay) return;
   if (!foot) {
+    if (drone) { toast('Bring the drone home first (RETURN)', 1.4); return; }
     if (pv.speed > 1.2) { toast('Stop the car first', 1); return; }
     if (trail && trail.kind === 'tow') { /* towed car stays hooked */ }
     const [top, vest] = UNIFORM[duty || (taxiOn ? 'courier' : '')] || [0x34506e, null];
@@ -2017,7 +2021,7 @@ function povAngle(x, z, ox, oz) {   // direction of (x,z) from the scene centre 
   const sx = x - px, sz = z - pz; return Math.atan2(sx * Math.sin(yaw) + sz * Math.cos(yaw), sx * Math.cos(yaw) - sz * Math.sin(yaw));
 }
 const povWord = a => Math.abs(a) < Math.PI / 4 ? '⬆ Ahead' : Math.abs(a) > Math.PI * 3 / 4 ? '⬇ Behind' : a > 0 ? '➡ Right' : '⬅ Left';
-function flowPanelOn() { const I = incident; return !!(I && duty === 'police' && foot && (curStep() === 'direct' || curStep() === 'junction') && footDist(I.x, I.z) < 45); }
+function flowPanelOn() { const I = incident; return !!(I && duty === 'police' && (curStep() === 'direct' || curStep() === 'junction') && ((foot && footDist(I.x, I.z) < 45) || droneNear(I, 70))); }
 let flowT = 0;
 function renderFlow(force) {
   const on = flowPanelOn(); flowEl.style.display = on ? (incident.junc ? 'grid' : 'flex') : 'none'; if (!on) { flowEl.classList.remove('j'); return; }
@@ -2511,6 +2515,155 @@ function updateJunction(I, dt) {
   if (J.mode === 'manual' && I.player) for (const d of J.ap) { const k = jKey(d); if (q[k] > 4 && !J.go.has(k) && ((J.honk ||= {})[k] = (J.honk[k] || 0) - dt) <= 0) { J.honk[k] = 10 + rnd() * 6; audio.distantHorn(); } }
 }
 function endJunction(I) { if (I && I.junc && traffic.junc === I.junc) traffic.junc = null; }
+// ---------------- patrol drone: rides in the Vigil's roof carrier, launch when stopped, fly it from the car
+let drone = null, droneSnd = null;
+const DRONE = { vmax: 24, boost: 38, vz: 10, range: 650, bat: 300 };
+const droneIn = { up: 0, down: 0 };
+const droneHudEl = document.createElement('div'); droneHudEl.id = 'droneHud'; document.body.appendChild(droneHudEl);
+for (const [k, key] of [['dup', 'up'], ['ddn', 'down']]) {
+  const el = document.getElementById('ctl-' + k);
+  el.addEventListener('pointerdown', e => { if (editMode) return; e.preventDefault(); el.setPointerCapture(e.pointerId); droneIn[key] = 1; el.classList.add('on'); });
+  const off = () => { droneIn[key] = 0; el.classList.remove('on'); };
+  el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
+}
+bindHold('drone', () => drone ? recallDrone() : launchDrone());
+addEventListener('keydown', e => { if (e.code === 'KeyX' && !e.repeat && player) drone ? recallDrone() : launchDrone(); });
+const droneNear = (I, r) => !!(drone && drone.phase !== 'lift' && Math.hypot(drone.x - I.x, drone.z - I.z) < r);
+function droneDock() { let d = null; player && player.traverse(o => { if (!d && o.name && o.name.endsWith('_DroneDock')) d = o; }); return d; }
+function prepDrone(m) {
+  const u = { rot: [], blur: [] };
+  m.traverse(o => {
+    const n = o.name || '';
+    if (/Drone_Rotor_\d/.test(n)) u.rot.push(o);
+    else if (/Drone_Blur_\d/.test(n)) { u.blur.push(o); o.traverse(c => { if (c.material) { c.material = c.material.clone(); c.material.transparent = true; c.material.depthWrite = false; c.material.opacity = 0; } }); }
+    else if (n === 'Drone_LED_R') u.R = o; else if (n === 'Drone_LED_B') u.B = o; else if (n === 'Drone_LED_W') u.W = o; else if (n === 'Drone_Cam') u.cam = o;
+    if (o.isMesh) { o.castShadow = S.quality > 0; }
+  });
+  m.userData.d = u; m.scale.setScalar(1.3); return m;
+}
+function mountDrone() {
+  const dk = droneDock(); player.userData.dock = dk; player.userData.droneMesh = null;
+  if (!dk) return;
+  dk.visible = false;
+  ensureModel('drone').then(g => {
+    if (player.userData.dock !== dk || drone) return;
+    const m = prepDrone(g.scene.clone(true)); m.position.copy(dk.position); dk.parent.add(m); player.userData.droneMesh = m;
+    const u = m.userData.d; u.blur.forEach(b => b.visible = false); updateFootControls();
+  }).catch(() => {});
+}
+const dockWorld = () => { const v = new THREE.Vector3(); (player.userData.dock || player).getWorldPosition(v); return v; };
+function launchDrone() {
+  if (drone) return;
+  const m = player.userData.droneMesh;
+  if (!m) { toast('No drone on this car. The Brannock Vigil (traffic police) carries one.', 2.4); return; }
+  if (foot) { toast('Get back in the car to fly the drone', 1.6); return; }
+  if (pv.speed > 1) { toast('Stop the car to launch the drone', 1.4); return; }
+  const wp = new THREE.Vector3(); m.getWorldPosition(wp);
+  m.parent.remove(m); scene.add(m); m.position.copy(wp);
+  drone = { m, x: wp.x, y: wp.y, z: wp.z, vx: 0, vy: 0, vz: 0, h: pv.h, cy: pv.h, rpm: 0, t: 0, phase: 'lift', bat: Math.min(1, (save.droneBat ?? 1)), p: 0, r: 0, boostT: 0, warn: 0 };
+  pv.vx = pv.vz = 0; cruise = 0; look.yaw = 0; look.pitch = 0;
+  droneSound(true); audio.click();
+  toast('🛸 Drone up! Joystick flies, ▲ ▼ height, drag to look, push the stick all the way for boost.', 3.4);
+  camSnap = true; updateFootControls();
+}
+function recallDrone() { if (!drone || drone.phase === 'home') return; drone.phase = 'home'; toast('Drone returning to the car…', 1.6); }
+function dockDrone() {
+  const d = drone, dk = player.userData.dock; if (!d) return;
+  scene.remove(d.m); d.m.position.copy(dk.position); d.m.rotation.set(0, 0, 0); dk.parent.add(d.m);
+  const u = d.m.userData.d; u.blur.forEach(b => b.visible = false); [u.R, u.B, u.W].forEach(o => o && (o.visible = true));
+  save.droneBat = d.bat; drone = null; droneSound(false); audio.click(); toast('Drone docked and clamped', 1.4);
+  camSnap = true; updateFootControls();
+}
+function droneHold() { pv.throttle = 0; pv.brake = 1; pv.hand = 1; pv.steer *= 0.9; }
+function droneSound(on) {
+  const A = audio; if (!A.ctx || !A.master) return;
+  if (on && !droneSnd) {
+    const c = A.ctx, o1 = c.createOscillator(), o2 = c.createOscillator(), o3 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth'; o3.type = 'triangle'; o1.frequency.value = 160; o2.frequency.value = 164; o3.frequency.value = 80;
+    f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.6; g.gain.value = 0;
+    [o1, o2, o3].forEach(o => { o.connect(f); o.start(); }); f.connect(g); g.connect(A.master);
+    droneSnd = { o1, o2, o3, f, g };
+  }
+  if (!on && droneSnd) { const s = droneSnd, t = A.ctx.currentTime; s.g.gain.setTargetAtTime(0, t, 0.25); setTimeout(() => { try { s.o1.stop(); s.o2.stop(); s.o3.stop(); } catch (e) { /* stopped */ } }, 1500); droneSnd = null; }
+}
+function droneBlocked(x, z, y) {   // inside a building footprint, below its roof
+  for (const b of city.boxes) if (x > b.minX - 0.5 && x < b.maxX + 0.5 && z > b.minZ - 0.5 && z < b.maxZ + 0.5 && y < (b.h ?? 14) + 0.5) return b;
+  return null;
+}
+function updateDrone(dt) {
+  const d = drone, k = input.keys, dw = dockWorld(); d.t += dt;
+  let tvx = 0, tvy = 0, tvz = 0;
+  if (d.phase === 'lift') { tvy = 3.2; if (d.y > dw.y + 2.6) d.phase = 'fly'; }
+  else if (d.phase === 'home') {
+    const hx = dw.x - d.x, hz = dw.z - d.z, hd = Math.hypot(hx, hz), above = dw.y + (hd > 1 ? 4 : 0) - d.y;
+    const sp = Math.min(DRONE.vmax, hd * 1.6 + 0.3);
+    tvx = hd > 0.05 ? hx / hd * sp : 0; tvz = hd > 0.05 ? hz / hd * sp : 0;
+    tvy = clamp(above * 1.8, -4, DRONE.vz);
+    if (hd < 1 && d.y > dw.y + 2.5) tvy = -3.5;
+    if (hd < 0.12 && Math.abs(d.y - dw.y) < 0.1) { dockDrone(); return; }
+    if (hd < 1.2) { d.x += hx * Math.min(1, dt * 4); d.z += hz * Math.min(1, dt * 4); }
+  } else {
+    let jx = joy.x, jy = joy.y;
+    jy += (k.ArrowUp || k.KeyW ? 1 : 0) - (k.ArrowDown || k.KeyS ? 1 : 0); jx += (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
+    const mag = Math.min(1, Math.hypot(jx, jy)); if (mag > 1e-3 && Math.hypot(jx, jy) > 1) { const n = Math.hypot(jx, jy); jx /= n; jy /= n; }
+    d.boostT = mag > 0.92 ? d.boostT + dt : 0;
+    const vmax = d.boostT > 0.6 ? DRONE.boost : DRONE.vmax, cy = d.cy;
+    const mx = Math.cos(cy) * jy + Math.sin(cy) * jx, mz = -Math.sin(cy) * jy + Math.cos(cy) * jx;
+    tvx = mx * vmax; tvz = mz * vmax;
+    tvy = ((droneIn.up || k.KeyR || k.Space ? 1 : 0) - (droneIn.down || k.KeyF || k.KeyC ? 1 : 0)) * DRONE.vz;
+    const far = Math.hypot(d.x - dw.x, d.z - dw.z);
+    if (far > DRONE.range) { const ux = (dw.x - d.x) / far, uz = (dw.z - d.z) / far, out = tvx * -ux + tvz * -uz; if (out > 0) { tvx += ux * out; tvz += uz * out; } if ((d.warn -= dt) <= 0) { d.warn = 3; toast('📡 Signal edge: the drone can\'t go further from the car', 1.6); } }
+    if (d.bat < 0.1) { d.phase = 'home'; toast('🔋 Drone battery low, coming home', 2); }
+  }
+  const ka = Math.min(1, dt * (d.phase === 'fly' ? 2.4 : 3.5));
+  d.vx += (tvx - d.vx) * ka; d.vz += (tvz - d.vz) * ka; d.vy += (tvy - d.vy) * Math.min(1, dt * 3);
+  d.bat = Math.max(0, d.bat - dt / DRONE.bat * (1 + Math.hypot(d.vx, d.vz) / 60));
+  // move with collisions: ground and buildings
+  let nx = d.x + d.vx * dt, nz = d.z + d.vz * dt, ny = d.y + d.vy * dt;
+  if (d.phase !== 'home') {
+    if (droneBlocked(nx, d.z, ny)) { nx = d.x; d.vx *= -0.2; }
+    if (droneBlocked(nx, nz, ny)) { nz = d.z; d.vz *= -0.2; }
+    if (droneBlocked(nx, nz, ny)) { ny = d.y; d.vy = Math.max(0, d.vy); }
+  }
+  const gy = city.groundY(nx, nz) + 0.3; if (ny < gy && d.phase !== 'home') { ny = gy; d.vy = Math.max(0, d.vy); }
+  ny = Math.min(ny, 140);
+  d.x = nx; d.z = nz; d.y = ny;
+  // heading follows travel when moving, else the camera
+  const sp = Math.hypot(d.vx, d.vz), th = sp > 2.5 ? Math.atan2(-d.vz, d.vx) : d.cy;
+  d.h += wrapA(th - d.h) * Math.min(1, dt * 3);
+  const fx = Math.cos(d.h), fz = -Math.sin(d.h), along = d.vx * fx + d.vz * fz, lat = d.vx * -fz + d.vz * fx;
+  d.p += (-clamp(along / DRONE.boost, -1, 1) * 0.42 - d.p) * Math.min(1, dt * 5);
+  d.r += (clamp(lat / DRONE.boost, -1, 1) * 0.38 - d.r) * Math.min(1, dt * 5);
+  // look: rotor spin, blur discs, strobes, hover bob
+  const u = d.m.userData.d, thrust = 0.55 + Math.min(1, sp / DRONE.boost) * 0.35 + Math.max(0, d.vy) / DRONE.vz * 0.25;
+  d.rpm += ((d.phase === 'lift' && d.t < 0.6 ? d.t / 0.6 : 1) * thrust * 160 - d.rpm) * Math.min(1, dt * 4);
+  u.rot.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * d.rpm * dt; });
+  u.blur.forEach(b => { b.visible = d.rpm > 30; b.traverse(c => { if (c.material) c.material.opacity = clamp((d.rpm - 30) / 200, 0, 0.35); }); });
+  const st = (d.t * 3) % 1; if (u.R) u.R.visible = st < 0.25 || (st > 0.5 && st < 0.6); if (u.B) u.B.visible = (st > 0.25 && st < 0.5) || st > 0.75;
+  d.m.position.set(d.x, d.y + Math.sin(d.t * 2.3) * 0.03, d.z);
+  d.m.rotation.order = 'YZX'; d.m.rotation.set(d.r, d.h, d.p);
+  if (droneSnd) { const t = audio.ctx.currentTime, f = 140 + d.rpm * 0.9 + sp * 1.5; droneSnd.o1.frequency.setTargetAtTime(f, t, 0.08); droneSnd.o2.frequency.setTargetAtTime(f * 1.025, t, 0.08); droneSnd.o3.frequency.setTargetAtTime(f / 2, t, 0.08); droneSnd.g.gain.setTargetAtTime(0.05 + Math.min(0.08, d.rpm / 2000), t, 0.1); }
+  const dist = Math.hypot(d.x - dw.x, d.z - dw.z), alt = d.y - city.groundY(d.x, d.z), kmh = Math.hypot(sp, d.vy) * 3.6;
+  droneHudEl.innerHTML = `🛸 <b>DRONE</b> · ${Math.round(kmh)} km/h${d.boostT > 0.6 ? ' <b>BOOST</b>' : ''} · alt ${Math.round(alt)} m · ${Math.round(dist)} m from car · <span class="${d.bat < 0.2 ? 'lo' : ''}">🔋 ${Math.round(d.bat * 100)}%</span>`;
+}
+function droneCamera(dt) {
+  const d = drone;
+  if (look.id === null && look.yaw) { d.cy += look.yaw; look.yaw = 0; }
+  const yaw = d.cy + look.yaw; let pos, tgt;
+  if (camMode === 2) {   // gimbal camera
+    pos = new THREE.Vector3(d.x + Math.cos(d.h) * 0.2, d.y + 0.05, d.z - Math.sin(d.h) * 0.2);
+    tgt = pos.clone().add(new THREE.Vector3(Math.cos(yaw), -0.3 - look.pitch, -Math.sin(yaw)));
+  } else {
+    const D = camMode === 1 ? 9 : 3.6, H = camMode === 1 ? 3.5 : 1.0;
+    pos = new THREE.Vector3(d.x - Math.cos(yaw) * D, d.y + H + look.pitch * 5, d.z + Math.sin(yaw) * D);
+    pos.y = Math.max(pos.y, city.groundY(pos.x, pos.z) + 0.6);
+    tgt = new THREE.Vector3(d.x + Math.cos(yaw) * 2, d.y + 0.3, d.z - Math.sin(yaw) * 2);
+  }
+  const k = camSnap ? 1 : 1 - Math.exp(-dt * 12); camSnap = false;
+  camPos.lerp(pos, k); camLook.lerp(tgt, 1 - Math.exp(-dt * 18)); camera.position.copy(camPos); camera.lookAt(camLook);
+  camera.fov += (60 + Math.min(14, Math.hypot(d.vx, d.vz) * 0.35) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+}
+
 // ---------------- control tower on the corner signal pole of a junction you run by hand
 const TOWER_H = 6.2;
 function buildTower(I) {
@@ -2766,7 +2919,11 @@ const joy = { x: 0, y: 0, id: null };
   joyEl.addEventListener('pointerup', up); joyEl.addEventListener('pointercancel', up);
 }
 function updateFootControls() {
-  const on = !!foot;
+  const on = !!foot || !!drone;
+  const dk = ctl('drone'); if (dk) { dk.style.display = player && player.userData.droneMesh && !foot ? 'grid' : drone ? 'grid' : 'none'; dk.textContent = drone ? '⤓ RETURN' : '🛸 DRONE'; }
+  for (const k of ['dup', 'ddn']) { const b = ctl(k); if (b) b.style.display = drone ? 'grid' : 'none'; }
+  const hud = document.getElementById('droneHud'); if (hud) hud.style.display = drone ? 'block' : 'none';
+  const cl = document.getElementById('cluster'); if (cl) cl.style.visibility = on ? 'hidden' : ''; const db = ctl('door'); if (db) db.style.display = drone ? 'none' : '';
   joyEl.style.display = on ? 'grid' : 'none';
   for (const k of ['steer', 'left', 'right', 'gas', 'brake', 'hand', 'gear', 'up', 'down', 'bl', 'br']) { const b = ctl(k); if (b) b.style.visibility = on ? 'hidden' : ''; }
   const st = ctl('steer'); if (st && on) { const r = st.getBoundingClientRect(); joyEl.style.left = Math.max(10, r.left + r.width / 2 - 85) + 'px'; joyEl.style.top = Math.max(60, r.top + r.height / 2 - 85) + 'px'; }
@@ -2775,7 +2932,7 @@ function updateFootControls() {
 // ---------------- frame hook for all v6 systems
 function updateV6(dt) {
   updateSurface(dt);
-  if (!paused) { if (foot) updateFoot(dt); updateFlow(dt); updateWork(dt); updateLaw(dt); updateRush(dt); recordReplay(dt); }
+  if (!paused) { if (drone) updateDrone(dt); if (foot) updateFoot(dt); updateFlow(dt); updateWork(dt); updateLaw(dt); updateRush(dt); recordReplay(dt); }
   renderFlow(false); updateGlow(); updatePerf(dt);
   const lim = $('limit'); if (lim) { lim.style.display = limitNow && !city.track ? 'grid' : 'none'; lim.textContent = S.units === 'mph' ? Math.round(limitNow * 0.621 / 5) * 5 : limitNow; lim.classList.toggle('over', pv.speed * 3.6 > limitNow + 5); }
 }
@@ -2821,4 +2978,4 @@ function updateV6(dt) {
   requestAnimationFrame(frame);
   for (const id of CAR_ORDER) await ensureModel(id).catch(() => {});   // rest of the line-up in the background
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get blink() { return blink; }, setBlinkRaw: b => { blink = b; } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get drone() { return drone; }, droneSim: (n, dt = 0.05) => { for (let i = 0; i < n && drone; i++) updateDrone(dt); return drone ? [drone.phase, +drone.y.toFixed(1)] : 'docked'; }, get blink() { return blink; }, setBlinkRaw: b => { blink = b; } };

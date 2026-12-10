@@ -636,6 +636,23 @@ if S.get("lightbar"):
             ext.box((0.21, 0.075, 0.07), loc=(rx, s_*(0.09 + i*0.082), rz + 0.065), m=mm if i % 3 != 2 or lb == "dot" else M["bar_w"])
     ext.box((0.22, 0.10, 0.07), loc=(rx, 0, rz + 0.065), m=M["bar_w"])
     ext.box((0.24, 1.14, 0.012), loc=(rx, 0, rz + 0.106), m=M["lens"])
+if S.get("drone_rack"):   # roof carrier for the patrol drone: rails, tray, landing pad, four clamp handles
+    x0, x1 = -1.78, -0.52; xc = (x0 + x1) / 2; rz = interp(ZTOP, xc) + 0.004
+    for s_ in (1, -1):
+        ext.box((x1 - x0, 0.05, 0.035), loc=(xc, s_ * 0.42, rz + 0.022), m=M["satin_black"])
+        for x in (x0 + 0.08, x1 - 0.08): ext.box((0.08, 0.07, 0.05), loc=(x, s_ * 0.42, interp(ZTOP, x) + 0.012), m=M["alu"])
+    ext.box((0.92, 0.78, 0.03), loc=(xc, 0, rz + 0.052), m=M["alu"])
+    ext.box((0.66, 0.66, 0.012), loc=(xc, 0, rz + 0.072), m=M["satin_black"])
+    for y in (-0.11, 0.11): ext.box((0.30, 0.045, 0.004), loc=(xc, y, rz + 0.079), m=M["yellow"])       # H marking
+    ext.box((0.045, 0.22, 0.004), loc=(xc, 0, rz + 0.079), m=M["yellow"])
+    for sx in (1, -1):
+        for sy in (1, -1):
+            cx, cy = xc + sx * 0.37, sy * 0.37
+            ext.box((0.05, 0.05, 0.17), loc=(cx, cy, rz + 0.14), m=M["yellow"])                           # upright
+            ext.box((0.15, 0.045, 0.04), loc=(cx - sx * 0.05, cy - sy * 0.05, rz + 0.225), rot=(0, 0, math.atan2(sy, sx)), m=M["satin_black"])   # hook
+            ext.box((0.03, 0.03, 0.03), loc=(cx, cy, rz + 0.07), m=M["bar_a"])                            # status lamp
+    dk = MB(); dk.box((0.02, 0.02, 0.02), loc=(0, 0, 0), m=M["satin_black"])
+    ob = dk.obj(f"{P}_DroneDock", C_EXT); ob.location = (xc, 0, rz + 0.08)
 if S.get("livery"):
     for s_ in (1, -1):
         for zz in (S["handle_z"] - 0.20, S["handle_z"] - 0.36):

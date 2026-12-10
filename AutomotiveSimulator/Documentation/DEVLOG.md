@@ -324,3 +324,11 @@
 
 ### Session 7j — lane buttons flipped
 - Ahead/Behind and Left/Right came out swapped from the tower. Angles were measured from the camera position, which sits behind the near road, and the best-fit had a tie on a diagonal view. Now each side's direction is measured from the junction (or breakdown) centre against the camera's facing, the fit uses squared error, and the tower camera starts looking straight down a road. Checked by projecting each queue to the screen: Ahead at the top, Behind at the bottom, Left on the left, Right on the right, also with the view turned 40°.
+
+## Session 7k — Vigil redesign + drone mode
+- **Vigil (traffic police car) redesigned**: Y-spoke rims, hammer headlights, full-width tail bar, front lip, roof drone carrier (rails, alu tray, H-pad, 4 yellow clamp handles, amber lamps). Much faster: 440 kW / 720 Nm, mass 2050 kg, mu 1.08.
+- **Kestrel drone** (`build_drone.py`): white shell, graphite belly, tinted canopy, carbon arms, yellow rotor guards, skids, gimbal camera, nav LEDs, red/blue strobes. Spinning rotors with blur discs.
+- **Drone mode**: stop the Vigil, tap 🛸 DRONE (or X) to launch. Joystick to fly, ▲/▼ to climb/descend, push the stick fully for boost (~137 km/h). 650 m range, battery with auto-return under 10%, building/ground collision, chase cam and FPV (CAM). RETURN flies it home and docks it on the roof.
+- Junction incidents and Traffic police 2 can be directed from the drone (within 70 m).
+- Verified headless: launch → climb to 27 m, 130/137 km/h, auto-dock, junction panel shows and switches to manual from the drone. Not verified: tablet fps, drone sound by ear.
+- Published version 1796938225-e873.
