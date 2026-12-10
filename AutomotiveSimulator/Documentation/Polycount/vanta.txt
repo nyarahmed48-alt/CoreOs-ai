@@ -1,4 +1,4 @@
-Aurex Vanta (game build) triangles: 82,604
+Aurex Vanta (game build) triangles: 81,784
    13,968  ENG_VX8_ExhaustTurbo
    10,382  VEH_Vanta_Body
     8,800  ENG_VX8_Intake
@@ -12,8 +12,8 @@ Aurex Vanta (game build) triangles: 82,604
     2,600  VEH_Vanta_Wheel_RR
     2,448  VEH_Vanta_SteeringWheel
     2,430  VEH_Vanta_Hood
-    2,420  VEH_Vanta_Lights
     1,692  VEH_Vanta_Greenhouse
+    1,600  VEH_Vanta_Lights
     1,468  VEH_Vanta_Brake_FL
     1,468  VEH_Vanta_Brake_FR
     1,468  VEH_Vanta_Brake_RL

@@ -1,4 +1,4 @@
-Veyra Aurelle (game build) triangles: 84,914
+Veyra Aurelle (game build) triangles: 84,538
    13,968  ENG_VX8_ExhaustTurbo
    11,120  VEH_Aurelle_ExteriorTrim
    10,318  VEH_Aurelle_Body
@@ -12,7 +12,7 @@ Veyra Aurelle (game build) triangles: 84,914
     2,612  VEH_Aurelle_Wheel_RR
     2,460  VEH_Aurelle_SteeringWheel
     2,424  VEH_Aurelle_Hood
-    2,420  VEH_Aurelle_Lights
+    2,044  VEH_Aurelle_Lights
     1,628  VEH_Aurelle_Greenhouse
     1,364  VEH_Aurelle_Seats
     1,172  VEH_Aurelle_Brake_FL

@@ -1,4 +1,4 @@
-Kestrel Wren (game build) triangles: 84,252
+Kestrel Wren (game build) triangles: 83,080
    13,968  ENG_VX8_ExhaustTurbo
     9,908  VEH_Wren_Body
     8,800  ENG_VX8_Intake
@@ -12,13 +12,13 @@ Kestrel Wren (game build) triangles: 84,252
     2,600  VEH_Wren_Wheel_RL
     2,600  VEH_Wren_Wheel_RR
     2,448  VEH_Wren_SteeringWheel
-    2,388  VEH_Wren_Lights
     1,788  VEH_Wren_Greenhouse
     1,688  VEH_Wren_Brake_FL
     1,688  VEH_Wren_Brake_FR
     1,688  VEH_Wren_Brake_RL
     1,688  VEH_Wren_Brake_RR
     1,364  VEH_Wren_Seats
+    1,216  VEH_Wren_Lights
       520  ENG_VX8_Block
         2  VEH_Wren_Screen_Cluster
         2  VEH_Wren_Screen_Infotainment

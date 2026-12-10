@@ -1,4 +1,4 @@
-Brannock Atlas (game build) triangles: 93,108
+Brannock Atlas (game build) triangles: 92,644
    15,068  VEH_Atlas_ExteriorTrim
    13,968  ENG_VX8_ExhaustTurbo
    10,234  VEH_Atlas_Body
@@ -11,12 +11,12 @@ Brannock Atlas (game build) triangles: 93,108
     2,592  VEH_Atlas_Wheel_RL
     2,592  VEH_Atlas_Wheel_RR
     2,440  VEH_Atlas_SteeringWheel
-    2,420  VEH_Atlas_Lights
     2,384  VEH_Atlas_Brake_FL
     2,384  VEH_Atlas_Brake_FR
     2,384  VEH_Atlas_Brake_RL
     2,384  VEH_Atlas_Brake_RR
     2,214  VEH_Atlas_Hood
+    1,956  VEH_Atlas_Lights
     1,820  VEH_Atlas_Greenhouse
     1,364  VEH_Atlas_Seats
       520  ENG_VX8_Block

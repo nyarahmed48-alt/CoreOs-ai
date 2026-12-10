@@ -599,23 +599,55 @@ exterior = ext.obj(P + "_ExteriorTrim", C_EXT)
 
 # ----------------------------------------------------------------------------- lights
 lt = MB()
+HS = S.get("head_style", "bar"); TS = S.get("tail_style", "bar")
+def lamp_disc(x, y, z, nrm, r, ring=True, drl_ring=False, mat=None):
+    h_ = hit((x, y, z), nrm)
+    if not h_: return
+    p, n = h_
+    mtx = Matrix.Translation(p + n*0.004) @ frame(n).to_4x4()
+    if ring: lt.cyl(r + 0.008, 0.004, m=M["chrome"], matrix=mtx, segs=24)
+    lt.cyl(r, 0.005, loc=(0, 0, 0.001), m=mat or M["head_lamp"], matrix=mtx, segs=24)
+    if drl_ring: lt.cyl(r * 0.55, 0.006, loc=(0, 0, 0.002), m=M["drl"], matrix=mtx, segs=24)
 for s in (1, -1):
-    ys = np.linspace(hl_y0, hl_y1, 20)
-    strip(lt, [(FX, s*y, hl_z) for y in ys], (-1, 0, 0), 0.042, 0.003, M["lamp_housing"], depth=0.03)
-    strip(lt, [(FX, s*y, hl_z) for y in ys], (-1, 0, 0), 0.044, 0.006, M["lens"], depth=0.004)
-    strip(lt, [(FX, s*y, hl_z + 0.03) for y in np.linspace(hl_y0 + 0.04, hl_y1, 20)], (-1, 0, 0), 0.0055, 0.0055, M["drl"])
-    for y in (hl_y0 + 0.4*(hl_y1 - hl_y0), hl_y0 + 0.65*(hl_y1 - hl_y0)):
-        h_ = hit((FX, s*y, hl_z - 0.007), (-1, 0, 0))
-        if not h_: continue
-        p, n = h_
-        mtx = Matrix.Translation(p + n*0.0035) @ frame(n).to_4x4()
-        lt.cyl(0.020, 0.004, m=M["chrome"], matrix=mtx, segs=24)
-        lt.cyl(0.013, 0.005, loc=(0, 0, 0.001), m=M["head_lamp"], matrix=mtx, segs=24)
+    y0, y1, z = hl_y0, hl_y1, hl_z
+    if HS == "round":                       # classic twin round lamps
+        rr = min(0.06, (y1 - y0) / 4.2)
+        for y in (y0 + rr * 1.3, y1 - rr * 1.3):
+            lamp_disc(FX, s*y, z, (-1, 0, 0), rr, drl_ring=True)
+    elif HS == "square":                    # tall block lamp with three projectors
+        strip(lt, [(FX, s*y, z) for y in np.linspace(y0, y1, 16)], (-1, 0, 0), 0.085, 0.003, M["lamp_housing"], depth=0.03)
+        strip(lt, [(FX, s*y, z) for y in np.linspace(y0, y1, 16)], (-1, 0, 0), 0.088, 0.006, M["lens"], depth=0.004)
+        for k in range(3): lamp_disc(FX, s*(y0 + (k + 0.5) * (y1 - y0) / 3), z - 0.01, (-1, 0, 0), 0.022, ring=False)
+        strip(lt, [(FX, s*y, z + 0.032) for y in np.linspace(y0 + 0.02, y1 - 0.02, 16)], (-1, 0, 0), 0.008, 0.0065, M["drl"])
+    elif HS in ("slim", "lightbar"):        # razor-thin LED line, lamps hidden low in a dark pocket
+        strip(lt, [(FX, s*y, z + 0.02) for y in np.linspace(y0, y1, 20)], (-1, 0, 0), 0.012, 0.006, M["drl"], depth=0.01)
+        strip(lt, [(FX, s*y, z - 0.07) for y in np.linspace(y0 + 0.05, y1 - 0.1, 12)], (-1, 0, 0), 0.045, 0.004, M["lamp_housing"], depth=0.03)
+        for y in (y0 + 0.4 * (y1 - y0), y0 + 0.62 * (y1 - y0)): lamp_disc(FX, s*y, z - 0.07, (-1, 0, 0), 0.016, ring=False)
+    else:                                   # "bar" / "hammer": swept lamp bar
+        ys = np.linspace(y0, y1, 20)
+        strip(lt, [(FX, s*y, z) for y in ys], (-1, 0, 0), 0.042, 0.003, M["lamp_housing"], depth=0.03)
+        strip(lt, [(FX, s*y, z) for y in ys], (-1, 0, 0), 0.044, 0.006, M["lens"], depth=0.004)
+        strip(lt, [(FX, s*y, z + 0.03) for y in np.linspace(y0 + 0.04, y1, 20)], (-1, 0, 0), 0.0055, 0.0055, M["drl"])
+        for y in (y0 + 0.4*(y1 - y0), y0 + 0.65*(y1 - y0)): lamp_disc(FX, s*y, z - 0.007, (-1, 0, 0), 0.013, mat=M["head_lamp"])
+        if HS == "hammer":                  # C-shaped fang dropping from the outer end into the bumper
+            strip(lt, [(FX, s*(y1 - 0.02), zz) for zz in np.linspace(z + 0.03, z - 0.22, 14)], (-1, 0, 0), 0.008, 0.0065, M["drl"])
+            strip(lt, [(FX, s*y, z - 0.22) for y in np.linspace(y1 - 0.02, y1 - 0.14, 8)], (-1, 0, 0), 0.008, 0.0065, M["drl"])
+    # --- tail
     tz, ty = S["tail"]
-    strip(lt, [(-FX, s*y, tz) for y in np.linspace(ty*0.45, ty, 16)], (1, 0, 0), 0.04, 0.004, M["tail_lens"], depth=0.03)
-    strip(lt, [(-FX, s*y, tz - 0.02) for y in np.linspace(ty*0.6, ty*0.95, 8)], (1, 0, 0), 0.008, 0.0065, M["brake_lamp"])
+    if TS == "round":
+        for y in (ty * 0.62, ty * 0.88): lamp_disc(-FX, s*y, tz, (1, 0, 0), 0.045, mat=M["tail_lens"], drl_ring=False)
+    elif TS == "vertical":                  # tall corner lamps (trucks, vans, crossovers)
+        for zz in np.linspace(tz - 0.16, tz + 0.12, 3):
+            strip(lt, [(-FX, s*y, zz) for y in np.linspace(ty * 0.82, ty, 6)], (1, 0, 0), 0.085, 0.004, M["tail_lens"], depth=0.03)
+        strip(lt, [(-FX, s*ty * 0.9, zz) for zz in np.linspace(tz - 0.22, tz + 0.18, 10)], (1, 0, 0), 0.012, 0.0065, M["brake_lamp"])
+    else:
+        strip(lt, [(-FX, s*y, tz) for y in np.linspace(ty*0.45, ty, 16)], (1, 0, 0), 0.04, 0.004, M["tail_lens"], depth=0.03)
+        strip(lt, [(-FX, s*y, tz - 0.02) for y in np.linspace(ty*0.6, ty*0.95, 8)], (1, 0, 0), 0.008, 0.0065, M["brake_lamp"])
 tz, ty = S["tail"]
-strip(lt, [(-FX, y, tz) for y in np.linspace(-ty, ty, 48)], (1, 0, 0), 0.007, 0.0065, M["tail"])
+if TS in ("bar", "vertical"):
+    strip(lt, [(-FX, y, tz) for y in np.linspace(-ty, ty, 48)], (1, 0, 0), 0.007, 0.0065, M["tail"])
+if HS == "lightbar":                        # full-width light bar across the nose
+    strip(lt, [(FX, y, hl_z + 0.02) for y in np.linspace(-hl_y0, hl_y0, 30)], (-1, 0, 0), 0.008, 0.006, M["drl"])
 lights = lt.obj(P + "_Lights", C_LIGHTS)
 
 # ----------------------------------------------------------------------------- wheels (shared mesh = instancing)

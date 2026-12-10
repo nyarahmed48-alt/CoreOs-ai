@@ -10,7 +10,7 @@ BASE = dict(shoulder=(0.95, 0.88), gh_w=0.875, tumble=0.16, rear_seats=True, seg
 
 SPECS = {
 
- "sable": dict(brand="Corvan", model="Sable", badge="SABLE", paint=(0.03, 0.30, 0.38), cls="Mid-size sedan",
+ "sable": dict(head_style="hammer", tail_style="bar", brand="Corvan", model="Sable", badge="SABLE", paint=(0.03, 0.30, 0.38), cls="Mid-size sedan",
    wood=(0.16, 0.07, 0.03), info=(0.30, 0.17, 0.05, -0.15), tumble=0.17,
    L=2.46,
    ZB=[(-2.46, 0.44), (-2.36, 0.34), (-2.15, 0.26), (-1.9, 0.20), (-1.55, 0.18), (1.65, 0.18), (2.0, 0.20), (2.3, 0.25), (2.46, 0.33)],
@@ -24,7 +24,7 @@ SPECS = {
    diffuser=0.30, exhaust=[-0.50, 0.50], exhaust_z=0.30, trunk_x=-1.55, rear_line_z=0.83,
    rear_logo_z=0.93, wordmark_z=0.75, side_script=(1.10, 0.58)),
 
- "crest": dict(brand="Brannock", model="Crest", badge="CREST", paint=(0.20, 0.24, 0.20), cls="Mid-size crossover", roof_rails=True,
+ "crest": dict(head_style="lightbar", tail_style="bar", brand="Brannock", model="Crest", badge="CREST", paint=(0.20, 0.24, 0.20), cls="Mid-size crossover", roof_rails=True,
    info=(0.17, 0.29, 0.06, -0.12), shoulder=(0.97, 0.92), gh_w=0.89, tumble=0.12,
    L=2.39,
    ZB=[(-2.39, 0.50), (-2.30, 0.40), (-2.08, 0.32), (-1.8, 0.27), (1.7, 0.27), (2.0, 0.30), (2.27, 0.37), (2.39, 0.47)],
@@ -36,7 +36,7 @@ SPECS = {
    doors=[1.0, -0.32, -1.04], sill_z=0.36, handle_z=1.0, handles=[(0.38, 0.20), (-0.64, -0.82)],
    mirror=(0.95, 1.05, 1.17), head=(0.86, 0.50, 0.90), tail=(1.06, 0.92), grille=(0.70, 0.50), grille_h=0.17, intake=0.42,
    diffuser=0.42, exhaust=[-0.55, 0.55], exhaust_z=0.40, rear_logo_z=1.20, wordmark_z=0.95, side_script=(1.15, 0.74)),
- "solenne": dict(brand="Veyra", model="Solenne", badge="SOLENNE S", paint=(0.012, 0.035, 0.11), cls="Luxury sports sedan",
+ "solenne": dict(head_style="bar", tail_style="bar", brand="Veyra", model="Solenne", badge="SOLENNE S", paint=(0.012, 0.035, 0.11), cls="Luxury sports sedan",
    L=2.50,
    ZB=[(-2.50, 0.40), (-2.40, 0.32), (-2.20, 0.25), (-1.95, 0.20), (-1.6, 0.175), (1.7, 0.175), (2.05, 0.19), (2.30, 0.23), (2.50, 0.34)],
    ZT=[(-2.50, 0.72), (-2.44, 0.87), (-2.30, 0.965), (-2.0, 1.0), (-1.6, 1.0), (-1.3, 0.985), (0.0, 0.955), (1.0, 0.935), (1.6, 0.865), (2.1, 0.80), (2.35, 0.74), (2.50, 0.60)],
@@ -49,7 +49,7 @@ SPECS = {
    diffuser=0.30, exhaust=[-0.56, -0.43, 0.43, 0.56], exhaust_z=0.29, trunk_x=-1.48, rear_line_z=0.80, lip=True,
    rear_logo_z=0.90, wordmark_z=0.74, side_script=(1.10, 0.58)),
 
- "aurelle": dict(brand="Veyra", model="Aurelle", badge="AURELLE", paint=(0.006, 0.006, 0.008), cls="Luxury limousine",
+ "aurelle": dict(head_style="square", tail_style="bar", brand="Veyra", model="Aurelle", badge="AURELLE", paint=(0.006, 0.006, 0.008), cls="Luxury limousine",
    L=2.65,
    ZB=[(-2.65, 0.42), (-2.55, 0.34), (-2.35, 0.26), (-2.05, 0.20), (-1.7, 0.18), (1.8, 0.18), (2.2, 0.20), (2.45, 0.25), (2.65, 0.36)],
    ZT=[(-2.65, 0.78), (-2.59, 0.92), (-2.44, 1.01), (-2.1, 1.04), (-1.7, 1.04), (-1.4, 1.03), (0.0, 1.00), (1.1, 0.985), (1.7, 0.93), (2.25, 0.87), (2.50, 0.81), (2.65, 0.66)],
@@ -62,7 +62,7 @@ SPECS = {
    diffuser=0.31, exhaust=[-0.50, 0.50], exhaust_z=0.29, trunk_x=-1.65, rear_line_z=0.84,
    rear_logo_z=0.96, wordmark_z=0.78, side_script=(1.25, 0.60)),
 
- "meridian": dict(brand="Corvan", model="Meridian", badge="MERIDIAN", paint=(0.85, 0.55, 0.02), cls="Taxi sedan", taxi_sign=True,
+ "meridian": dict(head_style="round", tail_style="split", brand="Corvan", model="Meridian", badge="MERIDIAN", paint=(0.85, 0.55, 0.02), cls="Taxi sedan", taxi_sign=True,
    L=2.37,
    ZB=[(-2.37, 0.42), (-2.25, 0.33), (-2.05, 0.27), (-1.8, 0.21), (-1.5, 0.19), (1.5, 0.19), (1.9, 0.21), (2.2, 0.26), (2.37, 0.38)],
    ZT=[(-2.37, 0.76), (-2.31, 0.90), (-2.18, 0.98), (-1.9, 1.01), (-1.5, 1.01), (-1.2, 1.0), (0.0, 0.98), (0.95, 0.96), (1.5, 0.90), (2.0, 0.84), (2.25, 0.78), (2.37, 0.64)],
@@ -75,7 +75,7 @@ SPECS = {
    diffuser=0.32, exhaust=[-0.45], exhaust_z=0.30, trunk_x=-1.40, rear_line_z=0.82,
    rear_logo_z=0.93, wordmark_z=0.76, side_script=(1.05, 0.60)),
 
- "wren": dict(brand="Kestrel", model="Wren", badge="WREN", paint=(0.45, 0.02, 0.025), cls="Hatchback",
+ "wren": dict(head_style="slim", tail_style="split", brand="Kestrel", model="Wren", badge="WREN", paint=(0.45, 0.02, 0.025), cls="Hatchback",
    L=2.03,
    ZB=[(-2.03, 0.42), (-1.95, 0.32), (-1.75, 0.24), (-1.5, 0.20), (1.3, 0.20), (1.65, 0.23), (1.9, 0.28), (2.03, 0.38)],
    ZT=[(-2.03, 0.85), (-1.98, 0.95), (-1.85, 0.98), (-1.5, 0.97), (0.0, 0.95), (0.75, 0.94), (1.2, 0.86), (1.65, 0.79), (1.9, 0.74), (2.03, 0.62)],
@@ -88,7 +88,7 @@ SPECS = {
    diffuser=0.32, exhaust=[-0.40], exhaust_z=0.31, rear_logo_z=1.10, wordmark_z=0.80, side_script=(0.95, 0.62),
    spoiler_lip=True),
 
- "mote": dict(brand="Kestrel", model="Mote", badge="MOTE", paint=(0.04, 0.33, 0.32), cls="Compact city car", rear_seats=False,
+ "mote": dict(head_style="lightbar", tail_style="round", brand="Kestrel", model="Mote", badge="MOTE", paint=(0.04, 0.33, 0.32), cls="Compact city car", rear_seats=False,
    L=1.78,
    ZB=[(-1.78, 0.40), (-1.7, 0.31), (-1.5, 0.24), (-1.3, 0.20), (1.15, 0.20), (1.45, 0.23), (1.68, 0.28), (1.78, 0.38)],
    ZT=[(-1.78, 0.88), (-1.73, 0.97), (-1.6, 1.0), (-1.3, 0.99), (0.0, 0.96), (0.65, 0.95), (1.05, 0.86), (1.45, 0.78), (1.68, 0.72), (1.78, 0.60)],
@@ -100,7 +100,7 @@ SPECS = {
    mirror=(0.50, 0.90, 1.00), head=(0.70, 0.26, 0.72), tail=(1.00, 0.76), grille=(0.46, 0.26), intake=0.33,
    diffuser=0.32, exhaust=[-0.35], exhaust_z=0.30, rear_logo_z=1.13, wordmark_z=0.82, side_script=(0.80, 0.60)),
 
- "atlas": dict(brand="Brannock", model="Atlas", badge="ATLAS", paint=(0.55, 0.56, 0.58), cls="SUV", roof_rails=True,
+ "atlas": dict(head_style="square", tail_style="vertical", brand="Brannock", model="Atlas", badge="ATLAS", paint=(0.55, 0.56, 0.58), cls="SUV", roof_rails=True,
    shoulder=(0.975, 0.93), gh_w=0.90, tumble=0.10,
    L=2.43,
    ZB=[(-2.43, 0.50), (-2.33, 0.40), (-2.1, 0.31), (-1.8, 0.27), (1.7, 0.27), (2.0, 0.30), (2.3, 0.38), (2.43, 0.48)],
@@ -113,7 +113,7 @@ SPECS = {
    mirror=(0.98, 1.06, 1.20), head=(0.86, 0.36, 0.86), tail=(1.08, 0.90), grille=(0.66, 0.50), grille_h=0.15, intake=0.44,
    diffuser=0.42, exhaust=[-0.55, 0.55], exhaust_z=0.40, rear_logo_z=1.25, wordmark_z=0.96, side_script=(1.20, 0.75)),
 
- "vanta": dict(brand="Aurex", model="Vanta", badge="VANTA", paint=(0.85, 0.20, 0.015), cls="Supercar", rear_seats=False, wing=True,
+ "vanta": dict(head_style="slim", tail_style="round", brand="Aurex", model="Vanta", badge="VANTA", paint=(0.85, 0.20, 0.015), cls="Supercar", rear_seats=False, wing=True,
    gh_w=0.80, tumble=0.18,
    L=2.28,
    ZB=[(-2.28, 0.34), (-2.18, 0.26), (-1.95, 0.18), (-1.6, 0.13), (1.6, 0.13), (1.95, 0.15), (2.15, 0.18), (2.28, 0.24)],
@@ -126,7 +126,7 @@ SPECS = {
    mirror=(0.62, 1.08, 0.88), head=(0.56, 0.40, 0.86), tail=(0.80, 0.92), grille=(0.26, 0.55), grille_h=0.07, intake=0.22,
    diffuser=0.26, exhaust=[-0.10, 0.10], exhaust_z=0.42, rear_logo_z=0.86, wordmark_z=0.66, side_script=(1.15, 0.42), lip=True),
 
- "ridge": dict(brand="Brannock", model="Ridge", badge="RIDGE", paint=(0.10, 0.13, 0.17), cls="Pickup truck", rear_seats=False,
+ "ridge": dict(head_style="square", tail_style="vertical", brand="Brannock", model="Ridge", badge="RIDGE", paint=(0.10, 0.13, 0.17), cls="Pickup truck", rear_seats=False,
    shoulder=(0.985, 0.95), gh_w=0.93, tumble=0.08,
    L=2.68,
    ZB=[(-2.68, 0.55), (-2.6, 0.42), (-2.3, 0.34), (-2.0, 0.30), (1.9, 0.30), (2.3, 0.36), (2.55, 0.45), (2.68, 0.55)],
@@ -140,7 +140,7 @@ SPECS = {
    diffuser=0.48, exhaust=[-0.70], exhaust_z=0.40, rear_logo_z=0.86, wordmark_z=0.80, side_script=(1.40, 0.82),
    bed=(-2.58, -0.66, 0.66), rear_line_z=0.65),
 
- "haul": dict(brand="Corvan", model="Haul", badge="HAUL", paint=(0.82, 0.83, 0.84), cls="Commercial van", rear_seats=False,
+ "haul": dict(head_style="round", tail_style="vertical", brand="Corvan", model="Haul", badge="HAUL", paint=(0.82, 0.83, 0.84), cls="Commercial van", rear_seats=False,
    shoulder=(0.985, 0.96), gh_w=0.97, tumble=0.05,
    L=2.60,
    ZB=[(-2.6, 0.45), (-2.5, 0.35), (-2.2, 0.27), (1.9, 0.27), (2.3, 0.32), (2.5, 0.40), (2.6, 0.50)],

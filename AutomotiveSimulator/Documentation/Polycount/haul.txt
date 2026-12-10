@@ -1,4 +1,4 @@
-Corvan Haul (game build) triangles: 79,528
+Corvan Haul (game build) triangles: 79,120
    13,968  ENG_VX8_ExhaustTurbo
    10,234  VEH_Haul_Body
     8,800  ENG_VX8_Intake
@@ -15,7 +15,7 @@ Corvan Haul (game build) triangles: 79,528
     1,904  VEH_Haul_Brake_FR
     1,904  VEH_Haul_Brake_RL
     1,904  VEH_Haul_Brake_RR
-    1,672  VEH_Haul_Lights
+    1,264  VEH_Haul_Lights
     1,114  VEH_Haul_Hood
       824  VEH_Haul_Glass
       748  VEH_Haul_Seats
