@@ -1,5 +1,5 @@
-Corvan Medic (game build) triangles: 113,944
-   27,744  VEH_Medic_Interior
+Corvan Medic (game build) triangles: 116,780
+   30,580  VEH_Medic_Interior
    11,456  VEH_Medic_ExteriorTrim
    10,234  VEH_Medic_Body
     8,020  ENG_I4_Block

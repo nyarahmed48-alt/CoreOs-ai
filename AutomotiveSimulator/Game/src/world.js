@@ -505,7 +505,9 @@ export class RoadTraffic {
       } else target = Math.min(target, ai.next.e === ai.e ? 4 : 7.5);
       target = Math.min(target, Math.max(0, gap * (ai.style > 1 ? 1.1 : 0.85)));
       if (ai.wait > 0) { ai.wait -= dt; target = 0; }
-      if (ai.stalled) target = 0; else if (ai.yieldT > 0) { ai.yieldT -= dt; target = Math.min(target, 3); }
+      if (ai.stalled) target = 0; else if (ai.yieldT > 0) { ai.yieldT -= dt; target = Math.min(target, ai.pull > 0.8 ? 0 : 4); }
+      // pull over to the kerb for emergency vehicles, then ease back into the lane
+      ai.pull = Math.max(0, Math.min(1, (ai.pull || 0) + (ai.yieldT > 0 && ai.phase === 'road' && !ai.stalled ? dt * 0.9 : -dt * 0.35)));
       const acc = target > ai.speed ? 2.4 * ai.style : -7.5;
       ai.speed = Math.max(0, ai.speed + Math.sign(target - ai.speed) * Math.min(Math.abs(target - ai.speed), Math.abs(acc) * dt));
       ai.braking = target < ai.speed - 0.5 || ai.speed < 0.3;
@@ -518,7 +520,7 @@ export class RoadTraffic {
           else ai.s = ai.e.len;
         }
         if (ai.phase === 'road') {
-          const p = this.w.lanePos(ai.e, ai.dir, ai.s, ai.off);
+          const p = this.w.lanePos(ai.e, ai.dir, ai.s, ai.off + (ai.pull > 0 ? ai.pull * Math.max(0, ai.e.hwid - 1.15 - ai.off) : 0));
           ai.x = p.x; ai.z = p.z; ai.h = Math.atan2(-p.fz, p.fx);
         }
       }
@@ -540,7 +542,7 @@ export class RoadTraffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' ? -ai.blink * 0.35 : 0);
       v.setBrake(ai.braking);
-      v.setBlink && v.setBlink(ai.stalled ? 2 : ai.lc != null ? (ai.lc > ai.off ? 1 : -1) : ai.blink);
+      v.setBlink && v.setBlink(ai.stalled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.lc != null ? (ai.lc > ai.off ? 1 : -1) : ai.blink);
       v.update && v.update(dt);
     }
   }

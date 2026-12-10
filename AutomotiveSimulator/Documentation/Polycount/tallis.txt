@@ -1,10 +1,10 @@
-Veyra Tallis (game build) triangles: 125,970
-   21,240  VEH_Tallis_Interior
+Veyra Tallis (game build) triangles: 129,182
+   24,044  VEH_Tallis_Interior
    14,072  VEH_Tallis_ExteriorTrim
    13,968  ENG_VX8_ExhaustTurbo
    10,162  VEH_Tallis_Body
     8,800  ENG_VX8_Intake
-    5,472  VEH_Tallis_SteeringWheel
+    5,880  VEH_Tallis_SteeringWheel
     4,884  VEH_Tallis_Wheel_FL
     4,884  VEH_Tallis_Wheel_FR
     4,884  VEH_Tallis_Wheel_RL

@@ -145,3 +145,26 @@
 - All audio (headless has no sound output).
 - Performance on the Xiaomi tablet. Car GLBs grew from about 1 MB to 3–4.5 MB each because of the extra detail.
 - Responder arrival filmed end-to-end; coast water look up close; cruise on a real device.
+
+## Session 5b: UI, interior and emergency-light fixes (from tablet screenshots)
+
+**UI**
+- The action buttons (CAM, HORN, HOOD, RADIO, CRUISE, WIPE, LIGHTS, hazard, phone, menu) were a row of big circles across the middle of the screen. They are now a compact toolbar along the top, between the money pill and the minimap.
+- Old saved button positions are reset once (layout version 2) so the new layout applies.
+
+**Interior (all 16 cars rebuilt in Blender)**
+- Steering wheel button pads: the white "checkerboard" squares are now dark, softly backlit keys with an aluminium-ringed scroll wheel.
+- The rear-view mirror sat at eye height near the dash and showed up as a big black slab in the windshield. It now hangs from the roof line, with a reflective glass face and a stem.
+- Rounded cluster hood and a padded dash lip with stitching (kept clear of the screens). The door top rail is padded leather instead of a bright aluminium strip.
+- Ambient strip is dimmer, the dome light has its own material, and the column shroud is slimmer.
+- The centre screen is redrawn: status bar, map, then a panel with speed, gear, radio and balance.
+  - Its canvas now follows the screen's real shape (portrait on the Crest).
+  - Text no longer overlaps; this was a font-size bug.
+- Soft cabin fill light in first person (the headliner was rendering pitch black). The eye point is 4 cm lower.
+
+**Emergency lights**
+- The LIGHTS button cycles off → lights only → lights + siren. DOT trucks have amber lights but no siren.
+- In both modes, traffic ahead signals, pulls to the kerb, stops, then eases back into its lane. Reach is 55 m with lights only and 90 m with the siren.
+
+**Tested (headless, 1000×560 to match the tablet):** Crest and Sable cockpits; toolbar placement; light-mode cycling (LIGHTS → 🔵 ON → 🔊 SIREN → LIGHTS); an AI car pulling over (pull 0.68, slowing) on Harbor Bay.
+**Not verified:** siren audio, feel on the real tablet. The inside of the A-pillars still shows body paint.

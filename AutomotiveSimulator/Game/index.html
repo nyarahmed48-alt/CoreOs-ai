@@ -39,7 +39,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#3ddc84,#ffd24a 70%,#ff5a4e);border-radius:9px}
 .lbl{font:600 11px Barlow;opacity:.7;display:flex;justify-content:space-between}
 .blk{font-size:26px;color:#7dff7a}.blk.lit{background:rgba(61,220,132,.55);color:#fff}
-#blinkHUD{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:40px;color:#3ddc84;letter-spacing:180px;text-shadow:0 0 12px #3ddc84;pointer-events:none}
+#blinkHUD{position:absolute;left:50%;top:58px;transform:translateX(-50%);font-size:40px;color:#3ddc84;letter-spacing:180px;text-shadow:0 0 12px #3ddc84;pointer-events:none}
 #toast{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:800 34px/1.1 "Barlow Condensed";text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.6);opacity:0;transition:opacity .3s}
 #prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:8px 16px;font-weight:600;display:none}
 /* controls */
@@ -59,6 +59,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ctl-brake{width:110px;height:120px}
 .btn{width:74px;height:74px;border-radius:50%;font-size:17px}
 #ctl-act{width:auto;min-width:120px;height:64px;border-radius:32px;padding:0 20px;background:var(--amber);color:#1a1204;border:none;display:none;font-size:22px}
+.tb{width:52px;height:40px;border-radius:12px;font-size:15px;letter-spacing:.3px;background:rgba(14,18,24,.55);border-color:rgba(255,255,255,.16);backdrop-filter:blur(4px)}
+#ctl-siren{font-size:12px}
 .edit .ctl{outline:2px dashed var(--amber);outline-offset:4px}
 /* overlays */
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,12,.55);padding:20px;z-index:10}
@@ -148,20 +150,20 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
   <div class="ctl pedal" id="ctl-brake" data-c="brake">BRAKE</div>
   <div class="ctl btn" id="ctl-hand" data-c="hand">HAND</div>
   <div class="ctl btn" id="ctl-gear" data-c="gear">D</div>
-  <div class="ctl btn" id="ctl-cam" data-c="cam">CAM</div>
-  <div class="ctl btn" id="ctl-horn" data-c="horn">HORN</div>
+  <div class="ctl btn tb" id="ctl-cam" data-c="cam" data-tb="1">CAM</div>
+  <div class="ctl btn tb" id="ctl-horn" data-c="horn" data-tb="1">HORN</div>
   <div class="ctl btn blk" id="ctl-bl" data-c="bl">&#9664;</div>
   <div class="ctl btn blk" id="ctl-br" data-c="br">&#9654;</div>
-  <div class="ctl btn" id="ctl-hood" data-c="hood">HOOD</div>
-  <div class="ctl btn" id="ctl-radio" data-c="radio">RADIO</div>
-  <div class="ctl btn" id="ctl-haz" data-c="haz" style="color:#ff5a4a">&#9650;</div>
-  <div class="ctl btn" id="ctl-cruise" data-c="cruise">CRUISE</div>
-  <div class="ctl btn" id="ctl-wipe" data-c="wipe">WIPE</div>
-  <div class="ctl btn" id="ctl-phone" data-c="phone">&#128241;</div>
-  <div class="ctl btn" id="ctl-siren" data-c="siren">LIGHTS</div>
+  <div class="ctl btn tb" id="ctl-hood" data-c="hood" data-tb="1">HOOD</div>
+  <div class="ctl btn tb" id="ctl-radio" data-c="radio" data-tb="1">RADIO</div>
+  <div class="ctl btn tb" id="ctl-haz" data-c="haz" data-tb="1" style="color:#ff5a4a">&#9650;</div>
+  <div class="ctl btn tb" id="ctl-cruise" data-c="cruise" data-tb="1">CRUISE</div>
+  <div class="ctl btn tb" id="ctl-wipe" data-c="wipe" data-tb="1">WIPE</div>
+  <div class="ctl btn tb" id="ctl-phone" data-c="phone" data-tb="1">&#128241;</div>
+  <div class="ctl btn tb" id="ctl-siren" data-c="siren" data-tb="1">LIGHTS</div>
   <div class="ctl btn" id="ctl-up" data-c="up">+</div>
   <div class="ctl btn" id="ctl-down" data-c="down">−</div>
-  <div class="ctl btn" id="ctl-menu" data-c="menu">☰</div>
+  <div class="ctl btn tb" id="ctl-menu" data-c="menu" data-tb="1">☰</div>
   <div class="ctl" id="ctl-act" data-c="act">ENTER</div>
 </div>
 <div class="ov" id="ov"><div class="card panel" id="ovc"></div></div>

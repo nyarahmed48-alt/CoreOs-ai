@@ -1,5 +1,5 @@
-Corvan Haul (game build) triangles: 109,900
-   27,744  VEH_Haul_Interior
+Corvan Haul (game build) triangles: 112,736
+   30,580  VEH_Haul_Interior
    10,234  VEH_Haul_Body
     8,020  ENG_I4_Block
     7,412  VEH_Haul_ExteriorTrim

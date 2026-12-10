@@ -95,7 +95,7 @@ M["leather"] = mat("M_Leather_Cognac", (0.22, 0.075, 0.025), rough=0.55, coat=0.
 M["leather_black"] = mat("M_Leather_Black", (0.018, 0.016, 0.015), rough=0.5)
 M["carpet"] = mat("M_Carpet_Charcoal", (0.03, 0.03, 0.032), rough=0.95)
 M["alu"] = mat("M_Aluminium_Brushed", (0.7, 0.7, 0.72), metallic=1.0, rough=0.25)
-M["ambient"] = mat("M_Light_Ambient", (0.1, 0.2, 0.3), emission=(0.25, 0.6, 1.0), estr=6)
+M["ambient"] = mat("M_Light_Ambient", (0.05, 0.08, 0.12), emission=(0.25, 0.6, 1.0), estr=1.5)
 M["eng_alu"] = mat("M_Engine_CastAlu", (0.55, 0.56, 0.57), metallic=1.0, rough=0.45)
 M["eng_cover"] = mat("M_Engine_CoverCrinkle", (0.05, 0.05, 0.055), metallic=0.3, rough=0.6)
 M["eng_red"] = mat("M_Engine_AccentRed", (0.5, 0.02, 0.02), rough=0.3, coat=1.0)
@@ -116,7 +116,10 @@ M["red_plastic"] = mat("M_Plastic_Red", (0.7, 0.03, 0.02), rough=0.4)
 M["hv"] = mat("M_Cable_HV_Orange", (0.95, 0.35, 0.02), rough=0.45)
 M["copper"] = mat("M_Copper", (0.85, 0.45, 0.25), metallic=1.0, rough=0.3)
 M["headliner"] = mat("M_Headliner_Fabric", (0.36, 0.35, 0.33), rough=0.95)
-M["button"] = mat("M_Button_Backlit", (0.6, 0.62, 0.65), emission=(0.6, 0.8, 1.0), estr=1.0)
+M["button"] = mat("M_Button_Backlit", (0.035, 0.037, 0.042), rough=0.35, emission=(0.6, 0.8, 1.0), estr=0.08)
+M["dome"] = mat("M_Light_Dome", (0.8, 0.78, 0.7), emission=(1.0, 0.95, 0.85), estr=0.3)
+M["mirror_glass"] = mat("M_Mirror_Glass", (0.6, 0.62, 0.65), metallic=1.0, rough=0.02)
+M["stitch"] = mat("M_Leather_Stitch", (0.35, 0.30, 0.24), rough=0.6)
 M["hazard"] = mat("M_Button_Hazard", (0.6, 0.02, 0.02), emission=(1.0, 0.1, 0.05), estr=0.5)
 M["belt"] = mat("M_SeatBelt", (0.06, 0.06, 0.065), rough=0.8)
 M["perf"] = mat("M_Leather_Perforated", tuple(c * 0.75 for c in (0.22, 0.075, 0.025)), rough=0.7)
@@ -894,9 +897,13 @@ it = MB()
 it.box((2.17, 1.60, 0.04), loc=(-0.165, 0, 0.35), m=M["carpet"])
 it.box((0.15, 1.58, 0.40), loc=(0.87, 0, 0.55), m=M["carpet"])                    # firewall / footwell
 it.box((0.40, 1.56, 0.17), loc=(0.71, 0, 0.785), m=M["leather_black"])             # dash
-it.box((0.08, 1.50, 0.05), loc=(0.53, 0, 0.745), m=M["carbon"])                    # dash trim
+it.box((0.06, 1.50, 0.035), loc=(0.52, 0, 0.745), m=M["carbon"])                    # dash trim
 it.box((0.01, 1.48, 0.006), loc=(0.488, 0, 0.718), m=M["ambient"])                  # ambient strip
-it.box((0.16, 0.42, 0.06), loc=(0.60, 0.38, 0.885), m=M["leather_black"])          # cluster hood
+it.sphere(1.0, loc=(0.66, 0.38, 0.905), scale=(0.12, 0.23, 0.035), m=M["leather_black"], segs=32)  # cluster hood
+for yc, ln in ((-0.47, 0.58), (0.70, 0.16)):                                                          # padded dash lip (clear of screens)
+    it.cyl(0.045, ln, loc=(0.53, yc, 0.83), rot=(math.pi/2, 0, 0), m=M["leather_black"], segs=24)
+    it.box((0.004, ln - 0.02, 0.003), loc=(0.487, yc, 0.83), m=M["stitch"])
+    it.box((0.004, ln - 0.02, 0.003), loc=(0.53, yc, 0.876), m=M["stitch"])
 it.box((0.16, 0.24, 0.24), loc=(0.55, 0, 0.66), m=M["gloss_black"])                # centre stack
 it.box((0.95, 0.22, 0.20), loc=(0.10, 0, 0.47), m=M["leather_black"])              # console
 it.box((0.36, 0.20, 0.05), loc=(-0.25, 0, 0.595), m=M["leather"])                  # armrest
@@ -912,15 +919,20 @@ for s in (1, -1):                                                               
     it.box((2.0, 0.03, 0.48), loc=(-0.15, s*0.785, 0.64), m=M["leather_black"])
     it.box((1.9, 0.05, 0.12), loc=(-0.15, s*0.765, 0.72), m=M["leather"])
     it.box((1.9, 0.006, 0.006), loc=(-0.15, s*0.738, 0.785), m=M["ambient"])
-    it.box((1.9, 0.02, 0.02), loc=(-0.15, s*0.765, 0.80), m=M["alu"])
+    it.box((1.9, 0.05, 0.03), loc=(-0.15, s*0.765, 0.80), m=M["leather_black"])
     for x in (0.35, -0.70):
         it.cyl(0.065, 0.01, loc=(x, s*0.768, 0.50), rot=(math.pi/2, 0, 0), m=M["alu"], segs=32)
         it.box((0.10, 0.02, 0.03), loc=(x + 0.12, s*0.76, 0.84), m=M["chrome"])
     it.box((0.025, 0.04, 0.10), loc=(0.62, s*0.70, 0.80), m=M["alu"])               # air vents
 it.box((0.03, 0.08, 0.10), loc=(0.70, 0.33, 0.45), rot=(0, -0.5, 0), m=M["alu"])   # brake pedal
 it.box((0.02, 0.05, 0.16), loc=(0.73, 0.46, 0.44), rot=(0, -0.45, 0), m=M["alu"])  # accelerator
-it.box((0.06, 0.24, 0.07), loc=(0.47, 0, 1.17), m=M["gloss_black"])               # rear-view mirror
-it.box((0.04, 0.03, 0.08), loc=(0.49, 0, 1.23), m=M["gloss_black"])
+_rz = lambda x: interp(ZTOP, x + DX) - DZ
+_top = max(_rz(x) for x in np.linspace(-0.3, 0.9, 49))
+_xm = next((x for x in np.linspace(0.9, -0.3, 49) if _rz(x) >= min(1.52, _top - 0.02)), 0.0)
+_zm = _rz(_xm) - 0.085
+it.sphere(1.0, loc=(_xm - 0.05, 0, _zm), scale=(0.025, 0.13, 0.038), m=M["gloss_black"], segs=24)   # rear-view mirror
+it.box((0.004, 0.235, 0.058), loc=(_xm - 0.072, 0, _zm), m=M["mirror_glass"])
+it.box((0.03, 0.03, max(0.02, _rz(_xm) - 0.03 - _zm)), loc=(_xm - 0.045, 0, (_zm + _rz(_xm) - 0.03) / 2), m=M["gloss_black"])
 for x0, x1 in ((0.85, 0.5), (0.85, -0.6)):
     pass
 DASH = S.get("dash_style", "binnacle")
@@ -967,7 +979,7 @@ rz = lambda x: interp(ZTOP, x + DX) - DZ
 xs = np.linspace(-0.75, 0.30, 6)
 hz = min(rz(x) for x in xs) - 0.05
 it.box((1.05, 1.30, 0.02), loc=(-0.22, 0, hz), m=M["headliner"])
-it.box((0.08, 0.18, 0.015), loc=(0.0, 0, hz - 0.015), m=M["button"])
+it.box((0.08, 0.18, 0.015), loc=(0.0, 0, hz - 0.015), m=M["dome"])
 for s_ in (1, -1):
     vz = rz(0.30) - 0.07
     it.box((0.16, 0.36, 0.02), loc=(0.33, s_*0.36, vz), rot=(0, 0.35, 0), m=M["headliner"])
@@ -1028,11 +1040,11 @@ if SWS != "truck":   # button pads on the horizontal spokes (left: audio/phone, 
         c = Vector((0.0, s_*0.122, 0.024))
         sw.box((0.064, 0.062, 0.006), loc=c, m=M["gloss_black"])
         sw.box((0.004, 0.07, 0.004), loc=c + Vector((-0.036, 0, 0)), m=M["alu"])
-        sw.cyl(0.012, 0.005, loc=c + Vector((0, 0, 0.004)), m=M["button"], segs=16)
-        for dx, dy in ((0.02, 0), (-0.02, 0), (0, 0.02), (0, -0.02)):
-            sw.box((0.010, 0.010, 0.004), loc=c + Vector((dx, dy, 0.004)), m=M["button"])
-        for dx in (0.022, -0.022):
-            sw.box((0.014, 0.010, 0.004), loc=c + Vector((dx, s_*0.024, 0.004)), m=M["button"])
+        sw.torus(0.019, 0.0018, M["alu"], Matrix.Translation(c + Vector((0, 0, 0.0045))), 24, 4)
+        sw.cyl(0.017, 0.004, loc=c + Vector((0, 0, 0.004)), m=M["satin_black"], segs=20)
+        sw.cyl(0.007, 0.005, loc=c + Vector((0, 0, 0.005)), m=M["button"], segs=12)
+        for dx in (0.024, -0.024):
+            sw.box((0.012, 0.016, 0.003), loc=c + Vector((dx, s_*0.026, 0.0035)), m=M["button"])
 # lower V spoke with metal insert
 for s_ in (1, -1):
     sw.box((0.12, 0.024, 0.016), loc=(-0.12, s_*0.035, 0.008), rot=(0, 0, -s_*0.30), m=M["leather_black"])
@@ -1041,7 +1053,7 @@ if SWS == "sport":
     for s_ in (1, -1):
         sw.box((0.03, 0.07, 0.004), loc=(0.05, s_*0.19, -0.03), m=M["alu"])  # paddles
 sw.cyl(0.022, 0.25, loc=(0, 0, -0.14), m=M["gloss_black"], segs=24)      # column
-sw.box((0.05, 0.10, 0.06), loc=(0, 0, -0.07), m=M["satin_black"])          # column shroud
+sw.box((0.04, 0.085, 0.05), loc=(-0.02, 0, -0.08), m=M["satin_black"])      # column shroud
 for s_ in (1, -1):
     sw.box((0.012, 0.09, 0.012), loc=(0.02, s_*0.09, -0.06), rot=(0, 0, s_*0.15), m=M["satin_black"])  # stalks
 logo(sw, Matrix.Translation((0, 0, 0.061)) @ Matrix.Rotation(-math.pi/2, 4, 'Z'), M["badge"], 0.002, 0.024)

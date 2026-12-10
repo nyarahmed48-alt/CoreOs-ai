@@ -101,7 +101,7 @@ function tuneMaterial(m) {
   const n = m.name || '';
   if (/Glass/.test(n)) return new THREE.MeshStandardMaterial({ name: n, color: 0x0b1216, metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.6, depthWrite: false, envMapIntensity: 1.6 });
   if (/Lens_Clear/.test(n)) return new THREE.MeshStandardMaterial({ name: n, color: 0xffffff, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.18, depthWrite: false });
-  if (m.emissiveIntensity > 1) m.emissiveIntensity = /DRL/.test(n) ? 3 : /Tail/.test(n) ? 1.6 : /Brake/.test(n) ? 0.15 : /Head/.test(n) ? 2 : /Ambient/.test(n) ? 1.2 : Math.min(m.emissiveIntensity, 2);
+  if (m.emissiveIntensity > 1) m.emissiveIntensity = /DRL/.test(n) ? 3 : /Tail/.test(n) ? 1.6 : /Brake/.test(n) ? 0.15 : /Head/.test(n) ? 2 : /Ambient/.test(n) ? 0.6 : Math.min(m.emissiveIntensity, 2);
   m.envMapIntensity = /Paint/.test(n) ? 1.3 : 1;
   return m;
 }
@@ -161,7 +161,10 @@ function makePlayerCar(id) {
   }
   const sock = body.children.find(c => /SOCKET_Camera_FirstPerson/.test(c.name));
   const dash = {};
-  for (const [key, w, h] of [['Cluster', 1024, 320], ['Infotainment', 800, 450]]) {
+  // infotainment canvas follows the screen's real shape (portrait screens on some cars)
+  let infoPortrait = false;
+  body.traverse(o => { if (o.isMesh && /M_Screen_Infotainment/.test(o.material && o.material.name || '')) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, sz = b.getSize(new THREE.Vector3()); infoPortrait = sz.y > Math.max(sz.x, sz.z) * 1.05; } });
+  for (const [key, w, h] of [['Cluster', 1024, 320], ['Infotainment', infoPortrait ? 450 : 800, infoPortrait ? 770 : 450]]) {
     const list = mats['M_Screen_' + key]; if (!list) continue;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
@@ -484,6 +487,13 @@ let camMode = S.cam ?? 2; const CAMS = ['Chase', 'Far chase', 'Cockpit', 'Bonnet
 let camSnap = true; const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function cycleCam() { camMode = (camMode + 1) % CAMS.length; S.cam = camMode; persist(); camT = 0; toast(CAMS[camMode] + ' camera', 0.8); }
 let camT = 1;
+// soft cabin fill so the interior reads in first person (dark headliner otherwise)
+const cabinLight = new THREE.PointLight(0xfff1e0, 0, 2.6, 1.2);
+function updateCabinLight() {
+  const ud = player && player.userData; if (!ud || !ud.body) return;
+  if (cabinLight.parent !== ud.body) { ud.body.add(cabinLight); if (ud.sock) cabinLight.position.copy(ud.sock.position).add(new THREE.Vector3(0.25, 0.12, -0.3)); }
+  cabinLight.intensity = camMode === 2 ? 1.6 + night * 0.6 : 0;
+}
 function updateCamera(dt) {
   if (window.__freeCam) { const c = window.__freeCam; camera.position.set(...c.p); camera.lookAt(...c.t); camera.fov = c.fov || 60; camera.updateProjectionMatrix(); return; }
   const ud = player.userData, g = ud.geo;
@@ -511,7 +521,7 @@ function updateCamera(dt) {
     fov = 58 + Math.min(14, pv.speed * 0.25);
   } else {
     player.updateMatrixWorld(true);
-    const local = camMode === 2 ? (ud.sock ? ud.sock.position.clone().add(new THREE.Vector3(-0.05, 0.06, 0)) : new THREE.Vector3(0, 1.2, 0.38)) : new THREE.Vector3(g.a + g.cgx - 0.6, g.roof + 0.05, 0);
+    const local = camMode === 2 ? (ud.sock ? ud.sock.position.clone().add(new THREE.Vector3(-0.05, 0.02, 0)) : new THREE.Vector3(0, 1.2, 0.38)) : new THREE.Vector3(g.a + g.cgx - 0.6, g.roof + 0.05, 0);
     pos = local.applyMatrix4(camMode === 2 ? ud.body.matrixWorld : ud.off.matrixWorld);
     if (camMode === 2) { const rt = new THREE.Vector3(Math.sin(pv.h), 0, Math.cos(pv.h)); pos.addScaledVector(f, clamp(-pv.ax * 0.006, -0.05, 0.05)).addScaledVector(rt, clamp(pv.ay * 0.004, -0.04, 0.04)); }
     const fwd = fy.clone(); fwd.y = -0.06 - look.pitch * 0.5;
@@ -872,7 +882,9 @@ function openFuel() {
 }
 
 // ------------------------------------------------------------------ controls layout
-const DEF_LAYOUT = { steer: [2, 54], left: [3, 74], right: [16, 74], gas: [88, 58], brake: [77, 66], hand: [78, 44], gear: [90, 40], cam: [3, 42], horn: [11, 42], up: [68, 46], down: [68, 60], menu: [90, 28], act: [44, 70], bl: [29, 87], br: [66, 87], hood: [19, 42], radio: [27, 42], haz: [59, 42], cruise: [35, 42], wipe: [43, 42], phone: [80, 28], siren: [51, 42] };
+const DEF_LAYOUT = {steer: [2, 52], left: [3, 74], right: [16, 74], gas: [89, 56], brake: [78, 64], hand: [79, 40], gear: [90, 38], up: [69, 44], down: [69, 58], act: [44, 70], bl: [29, 87], br: [66, 87], cam: [27.5, 2.2], horn: [33.1, 2.2], hood: [38.7, 2.2], radio: [44.3, 2.2], cruise: [49.9, 2.2], wipe: [55.5, 2.2], siren: [61.1, 2.2], haz: [66.7, 2.2], phone: [72.3, 2.2], menu: [77.9, 2.2]};
+const LAYOUT_V = 2;   // bump to reset saved positions when the default layout changes
+if (save.layoutV !== LAYOUT_V) { save.layout = {}; save.layoutV = LAYOUT_V; }
 let editMode = false;
 function applySettings() {
   const isSlider = S.steer === 'slider', isBtn = S.steer === 'buttons';
@@ -990,24 +1002,34 @@ function drawDash(dt) {
     d.Cluster.tex.needsUpdate = true;
   }
   if (d.Infotainment) {
-    const { x, cv } = d.Infotainment, W = cv.width, H = cv.height;
-    x.save(); x.fillStyle = '#0b0f14'; x.fillRect(0, 0, W, H);
-    x.drawImage(mm, 0, 0, mm.width, mm.height, 0, 0, H, H);
-    x.fillStyle = '#e8edf3'; x.textAlign = 'left'; x.font = 'bold 34px sans-serif';
+    const { x, cv } = d.Infotainment, W = cv.width, H = cv.height, port = H > W;
+    x.save(); x.fillStyle = '#080b10'; x.fillRect(0, 0, W, H);
+    // status bar
+    const clock = String(Math.floor(tod)).padStart(2, '0') + ':' + String(Math.floor(tod % 1 * 60)).padStart(2, '0');
+    x.fillStyle = '#121822'; x.fillRect(0, 0, W, 46);
+    x.font = 'bold 26px sans-serif'; x.textAlign = 'right'; x.fillStyle = '#e8edf3'; x.fillText(clock, W - 16, 32);
+    x.textAlign = 'left'; x.fillStyle = '#8a97a8'; x.font = '22px sans-serif'; x.fillText((wet > 0.3 ? '🌧 ' : '☀ ') + Math.round(14 + 8 * Math.sin((tod - 9) / 24 * 6.283)) + '°C', 16, 31);
+    // map
+    const ms = port ? W : H - 46, mx = 0, my = 46;
+    x.drawImage(mm, 0, 0, mm.width, mm.height, mx, my, ms, port ? ms : ms);
+    x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2; x.strokeRect(mx + 1, my + 1, ms - 2, ms - 2);
+    // info panel
+    const px = port ? 20 : ms + 22, pw = (port ? W : W - ms) - 40; let py = port ? my + ms + 46 : 92;
+    const line = (txt, font, col, gap) => { x.font = font; x.fillStyle = col; x.fillText(txt, px, py, pw); py += gap; };
     const t = duty ? (incident ? '🚨 ' + incident.kind : 'Patrol · awaiting dispatch') : city.track ? 'Track day' : taxiOn ? (job ? 'Drop off ' + job.name : offer ? 'Pick up ' + offer.name : 'Taxi') : incident ? '⚠ Jam ahead' : 'Free roam';
-    x.fillText(t, H + 24, 60);
-    x.font = '28px sans-serif'; x.fillStyle = '#8a97a8';
-    const dist = gpsTarget ? Math.round(Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z)) + ' m' : 'No route';
-    x.fillText(dist, H + 24, 110);
-    if (job) { x.fillStyle = '#ffb21a'; x.fillText(fmt(job.fare), H + 24, 160); }
-    x.fillStyle = '#fff'; x.font = 'bold 110px sans-serif'; x.fillText(v, W - 30 - x.measureText(v).width, 150);
-    x.fillStyle = '#ffb21a'; x.font = 'bold 54px sans-serif';
-    x.fillText((pv.mode === 'R' ? 'R' : sp.gears.length > 1 ? 'D' + pv.gear : 'D') + '  ' + (mph ? 'mph' : 'km/h'), H + 24, 215);
-    x.fillStyle = '#8a97a8'; x.fillText(S.sandbox ? 'Balance ∞' : 'Balance ' + fmt(save.money), H + 24, H - 70);
-    x.fillText('★ ' + save.rep.toFixed(1), H + 24, H - 30);
-    x.fillStyle = '#4ea8ff'; x.fillText('♪ ' + radio.name, H + 24, H - 110);
-    const now = new Date(); x.textAlign = 'right'; x.fillStyle = '#e8edf3'; x.font = 'bold 30px sans-serif';
-    x.fillText(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), W - 20, 44);
+    line(t, 'bold 30px sans-serif', '#e8edf3', 36);
+    line(gpsTarget ? Math.round(Math.hypot(gpsTarget.x - pv.x, gpsTarget.z - pv.z)) + ' m to go' : 'No route set', '22px sans-serif', '#8a97a8', job ? 32 : 0);
+    if (job) line('Fare ' + fmt(job.fare), 'bold 24px sans-serif', '#ffb21a', 0);
+    py += port ? 96 : 104;
+    x.font = 'bold 92px sans-serif'; x.fillStyle = '#fff'; x.fillText(v, px, py); const vw = x.measureText(v).width;
+    x.font = '24px sans-serif'; x.fillStyle = '#8a97a8'; x.fillText(mph ? 'mph' : 'km/h', px + vw + 10, py);
+    x.font = 'bold 40px sans-serif'; x.fillStyle = '#ffb21a'; x.textAlign = 'right';
+    x.fillText(pv.mode === 'R' ? 'R' : sp.gears.length > 1 ? 'D' + pv.gear : 'D', px + pw, py); x.textAlign = 'left';
+    py += 46;
+    x.fillStyle = '#1d2633'; x.fillRect(px, py - 20, pw, 2); py += 14;
+    line('♪ ' + radio.name, '24px sans-serif', '#4ea8ff', 34);
+    line((S.sandbox ? 'Balance ∞' : 'Balance ' + fmt(save.money)) + '   ★ ' + save.rep.toFixed(1), '22px sans-serif', '#8a97a8', 32);
+    if (cruise) line('Cruise ' + Math.round(cruise * (mph ? 2.237 : 3.6)), '22px sans-serif', '#3ddc84', 0);
     x.restore(); d.Infotainment.tex.needsUpdate = true;
   }
 }
@@ -1059,6 +1081,7 @@ function frame(now) {
   (ud.mats['M_Light_Brake'] || []).forEach(m => { m.emissiveIntensity = braking ? 4 : 0.15; });
   if (steerSvg) steerSvg.style.transform = `rotate(${-pv.steer * 160}deg)`;
   updateCamera(dt); updateWipers(dt); splash.userData.update(camera.position.x, camera.position.z, wet); city.sea && city.sea.userData.update(now / 1000);
+  updateCabinLight();
   if (cabinOn !== (camMode === 2)) { cabinOn = camMode === 2; audio.setCabin(cabinOn); }
   if (sirenOn || blink === 2) updateBeacons();
   if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.02, dt); }
@@ -1086,11 +1109,18 @@ function applyCruise() {
   if (pv.throttle < 0.05) pv.throttle = clamp((cruise - pv.u) * 0.4 + 0.18, 0, 1);
 }
 function cycleWiper() { wiperMode = (wiperMode + 1) % 3; toast('Wipers: ' + ['off', 'auto', 'fast'][wiperMode], 0.9); }
+// emergency lights: off -> lights only -> lights + siren
+let emerg = 0;
+function sirenKind() { const svc = CARS[save.current].service; return svc === 'medic' ? 'medic' : svc === 'dot' ? null : 'police'; }
+function setEmerg(m) {
+  emerg = m; sirenOn = m > 0; audio.siren(m === 2 ? sirenKind() : null);
+  const b = ctl('siren'); if (b) { b.textContent = ['LIGHTS', '🔵 ON', '🔊 SIREN'][m]; b.classList.toggle('on', m > 0); }
+}
 function toggleSiren() {
-  const svc = CARS[save.current].service;
-  if (!svc) { toast('No emergency lights on this vehicle', 1); return; }
-  sirenOn = !sirenOn; audio.siren(sirenOn ? (svc === 'medic' ? 'medic' : svc === 'dot' ? null : 'police') : null);
-  toast(sirenOn ? 'Lights and siren on' : 'Lights off', 0.9);
+  if (!CARS[save.current].service) { toast('No emergency lights on this vehicle', 1); return; }
+  const svc = CARS[save.current].service, next = (emerg + 1) % 3;
+  setEmerg(svc === 'dot' && next === 2 ? 0 : next);   // DOT trucks have amber beacons but no siren
+  toast(['Emergency lights off', 'Lights only: traffic pulls over', 'Lights and siren: traffic pulls over'][emerg], 1.1);
 }
 // speed bumps (Blender props kit, instanced)
 function propInstances(name, mats) {
@@ -1259,7 +1289,7 @@ function updateIncidents(dt) {
     if (r.state === 'enroute') { r.eta -= dt; if (r.eta <= 0) spawnResponder(r); continue; }
     r.t -= dt; r.ai && r.ai.flash && r.ai.flash(blinkClock);
     if (r.state === 'scene' && r.t <= 0) { if (r.target && incident === r.target) resolveIncident(false); else { r.state = 'leave'; r.t = 6; } }
-    if (r.state === 'leave' && r.t <= 0) { if (r.ai) scene.remove(r.ai.root); r.done = true; if (!sirenOn) audio.siren(null); }
+    if (r.state === 'leave' && r.t <= 0) { if (r.ai) scene.remove(r.ai.root); r.done = true; if (emerg !== 2) audio.siren(null); }
   }
   for (let i = responders.length - 1; i >= 0; i--) if (responders[i].done) responders.splice(i, 1);
   if (incident && duty) {
@@ -1270,7 +1300,7 @@ function updateIncidents(dt) {
     }
   }
   // traffic yields to the player's lights/siren
-  if (sirenOn) { const fx = Math.cos(pv.h), fz = -Math.sin(pv.h); for (const a of traffic.cars) { const rx = a.x - pv.x, rz = a.z - pv.z, ah = rx * fx + rz * fz; if (ah > 0 && ah < 45 && Math.abs(rx * fz - rz * fx) < 6) a.yieldT = 1.2; } }
+  if (sirenOn) { const fx = Math.cos(pv.h), fz = -Math.sin(pv.h), reach = emerg === 2 ? 90 : 55; for (const a of traffic.cars) { const rx = a.x - pv.x, rz = a.z - pv.z, ah = rx * fx + rz * fz; if (ah > -12 && ah < reach && Math.abs(rx * fz - rz * fx) < 9) a.yieldT = 2.5; } }
   if (phone.classList.contains('open') && (phoneT = (phoneT || 0) - dt) <= 0) { phoneT = 1; renderPhone(); }
 }
 let phoneT = 0;
@@ -1281,7 +1311,7 @@ async function setDuty(m) {
     if (save.current !== 'sentinel') { dutyPrev = save.current; toast('Collecting your patrol car…', 1); await ensureModel('sentinel'); spawnPlayer('sentinel'); }
     duty = 'police'; incT = Math.min(incT, 6); toast('👮 On duty: traffic police. Wait for dispatch.', 2.4);
   } else {
-    if (duty) { duty = null; sirenOn = false; audio.siren(null); if (dutyPrev && dutyPrev !== 'sentinel') { await ensureModel(dutyPrev); spawnPlayer(dutyPrev); } dutyPrev = null; }
+    if (duty) { duty = null; setEmerg(0); if (dutyPrev && dutyPrev !== 'sentinel') { await ensureModel(dutyPrev); spawnPlayer(dutyPrev); } dutyPrev = null; }
     if (m === 'taxi') { if (city.track) { toast('No taxi work on the race track', 1.2); return; } taxiOn = true; toast('Taxi shift started', 1); }
     else { taxiOn = false; job = null; offer = null; marker.visible = false; toast('Free roam', 1); }
   }
