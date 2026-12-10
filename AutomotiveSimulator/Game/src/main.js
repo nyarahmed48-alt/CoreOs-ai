@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CARS, CAR_ORDER, TRAFFIC_TYPES, PAINTS, RIMS, LEATHERS, UPGRADES, DASH, SERVICE, BOOT_TRAFFIC } from './cars.js';
+import { CARS, CAR_ORDER, TRAFFIC_TYPES, PAINTS, RIMS, LEATHERS, UPGRADES, DASH, SERVICE, BOOT_TRAFFIC, TRAFFIC_FLEET } from './cars.js';
 import { makeSplashes } from './water.js';
 import { Vehicle, roadHeight } from './physics.js';
 import { City, Walkers, P, N, nodePos } from './city.js';
@@ -281,7 +281,7 @@ function spawnPlayer(id, at) {
   const c = custom(id);
   const up = {}; for (const k in c.up) up[k] = UPGRADES[k].steps[c.up[k]];
   pv = new Vehicle(CARS[id], player.userData.geo, up);
-  pv.fuel = save.fuel[id] ?? 1; pv.damage = c.damage || 0; pv.wear = c.wear ?? 1; pv.align = (id.length % 2 ? 1 : -1) * 0.035;
+  pv.fuel = save.fuel[id] ?? 1; pv.damage = c.damage || 0; pv.wear = c.wear ?? 1; pv.align = 0;   // no damage pull: the car tracks straight with hands off
   const p = at || prev || city.spawn;
   Object.assign(pv, { x: p.x, z: p.z, h: p.h });
   applyCustom(player);
@@ -451,7 +451,7 @@ canvas.addEventListener('pointerdown', () => { if (RP.on) stopReplay(); });
     }
   });
   const up = e => { if (e.pointerId === id) { id = null; input.touchSteer = 0; } };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
 // look-around drag on the canvas
 let look = { yaw: 0, pitch: 0, id: null, x: 0, y: 0 };
@@ -472,7 +472,7 @@ function readInput(dt) {
   if (input.btnSteer) steerK = input.btnSteer;
   let gas = Math.max(input.gasT, k.ArrowUp || k.KeyW ? 1 : 0), brake = Math.max(input.brakeT, k.ArrowDown || k.KeyS ? 1 : 0);
   let hand = Math.max(input.hand, k.Space ? 1 : 0);
-  let target = input.touchSteer ?? 0;
+  let target = input.touchSteer ?? 0; if (Math.abs(target) < 0.03) target = 0;   // small dead zone so a resting thumb doesn't creep
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const g of pads) if (g) {
     if (Math.abs(g.axes[0]) > 0.08) target = -g.axes[0];
@@ -1227,7 +1227,7 @@ function updateWipers(dt) {
 }
 // ------------------------------------------------------------------ phone
 const phone = document.createElement('div'); phone.id = 'phone'; document.body.appendChild(phone);
-let phoneApp = 'home';
+let phoneApp = 'home', fleetJob = 'police';
 function togglePhone() { phone.classList.toggle('open'); if (phone.classList.contains('open')) { phoneApp = 'home'; renderPhone(); } }
 function renderPhone() {
   const t = Math.floor(tod), mm = Math.floor((tod % 1) * 60);
@@ -1247,12 +1247,16 @@ function renderPhone() {
     body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%</div>` +
       [['auto', 'Automatic'], ['clear', '☀ Clear'], ['rain', '🌧 Rain'], ['storm', '⛈ Storm']].map(([k, n]) => `<button class="ph-row ${S.weather === k ? 'sel' : ''}" data-w="${k}"><b>${n}</b></button>`).join('');
   } else if (phoneApp === 'mode') {
-    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['flow', '🚦 Traffic police 2', 'Endless rush hour: run the busiest crossroads by hand'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['sweep', '🧹 Street sweeper', 'Clean littered streets with the brush truck'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
-      .map(([k, n, d]) => `<button class="ph-row ${(k === duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" data-m="${k}"><b>${n}</b><small>${d}${k !== 'free' ? ' · ' + RANKS[rankOf(k)][0] + ' (' + (save.career[k] || 0) + ' jobs)' : ''}</small></button>`).join('');
+    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic · choose your car ›'], ['flow', '🚦 Traffic police 2', 'Endless rush hour at the busiest crossroads · choose your car ›'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['sweep', '🧹 Street sweeper', 'Clean littered streets with the brush truck'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
+      .map(([k, n, d]) => `<button class="ph-row ${(k === duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" ${k === 'police' || k === 'flow' ? `data-p="fleet" data-fl="${k}"` : `data-m="${k}"`}><b>${n}</b><small>${d}${k !== 'free' ? ' · ' + RANKS[rankOf(k)][0] + ' (' + (save.career[k] || 0) + ' jobs)' : ''}</small></button>`).join('');
   } else if (phoneApp === 'radio') {
     body = back + `<h4>Radio</h4><div class="ph-card">♪ ${radio.name}</div><button class="ph-row" data-r="1"><b>Next station ▶</b></button>`;
   } else if (phoneApp === 'time') {
     body = back + `<h4>Time of day</h4>` + [['auto', 'Real cycle'], ['day', 'Always day'], ['night', 'Always night']].map(([k, n]) => `<button class="ph-row ${S.timeMode === k ? 'sel' : ''}" data-t="${k}"><b>${n}</b></button>`).join('');
+  } else if (phoneApp === 'fleet') {
+    const tc = TRAFFIC_FLEET.includes(save.trafficCar) ? save.trafficCar : 'vigil';
+    body = `<button class="ph-back" data-p="mode">‹ Jobs</button><h4>${fleetJob === 'flow' ? 'Traffic police 2' : 'Traffic police'}: pick a car</h4>` + TRAFFIC_FLEET.map(id => { const c = CARS[id];
+      return `<button class="ph-row ph-car ${id === tc ? 'sel' : ''}" data-pc="${id}"><img src="assets/thumbs/${id}.jpg" alt=""><b>${c.name}${id === 'vigil' ? ' 🛸' : ''}</b><small>${c.cls.replace('Traffic police ', '')} · ${c.kw} kW · ${c.drive}${id === 'vigil' ? ' · drone on the roof' : ''}</small></button>`; }).join('');
   } else if (phoneApp === 'maps') {
     body = back + `<h4>Travel to</h4>` + Object.entries(MAPS).map(([k, m]) => `<button class="ph-row ${(save.map || 'city') === k ? 'sel' : ''}" data-map="${k}"><b>${m.name}</b><small>${m.size}</small></button>`).join('');
   }
@@ -1270,6 +1274,8 @@ phone.addEventListener('click', e => {
   if (d.w) { S.weather = d.w; persist(); toast('Weather: ' + d.w, 1); }
   if (d.t) { S.timeMode = d.t; persist(); }
   if (d.r) radioNext();
+  if (d.fl) fleetJob = d.fl;
+  if (d.pc) { save.trafficCar = d.pc; persist(); setDuty(fleetJob); phoneApp = 'mode'; }
   if (d.m) setDuty(d.m);
   if (d.map) { if ((save.map || 'city') !== d.map) { save.map = d.map; save.fuel[save.current] = pv.fuel; persist(); location.reload(); return; } }
   renderPhone();
@@ -1393,7 +1399,7 @@ function startPoint(to) {
 }
 function dispatchUnit(svc, role, target, delay = 3) {
   if (responders.filter(r => r.state !== 'leave').length >= 6) { rsay('Dispatch', 'All units are committed, stand by.', { always: 1 }); return null; }
-  const id = SERVICE[svc] || 'sentinel', cs = callsign(svc);
+  const fl = TRAFFIC_FLEET.filter(k => MODELS[k]), id = svc === 'traffic' && fl.length ? pick(fl) : SERVICE[svc] || 'sentinel', cs = callsign(svc);
   const u = { svc, id, cs, role, target, label: CALL[svc === 'police' ? 'police' : svc][1], state: 'wait', delay, t: 0, s: 0, speed: 0, lat: 0, blockT: 0, spin: 0, vmax: svc === 'tow' || svc === 'dot' ? 15 : svc === 'medic' ? 27 : 21, code3: svc !== 'tow' && svc !== 'dot' };
   u.park = parkFor(u); const st = startPoint(u.park); u.x = st.x; u.z = st.z;
   u.path = prepPath(city.route({ x: st.x, z: st.z }, u.park)); u.h = 0;
@@ -1781,7 +1787,8 @@ function updateIncidents(dt) {
 }
 let phoneT = 0;
 async function setDuty(m) {
-  const CARFOR = { police: 'vigil', flow: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren', sweep: 'sweep' }, want = CARFOR[m] || null;
+  const tc = TRAFFIC_FLEET.includes(save.trafficCar) ? save.trafficCar : 'vigil';
+  const CARFOR = { police: tc, flow: tc, patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren', sweep: 'sweep' }, want = CARFOR[m] || null;
   if ((want || m === 'courier') && city.track) { toast('No work on the race track', 1.2); return; }
   if (m === 'flow' && !city.grid) { toast('Traffic police 2 works in Meridian City (choose it in Maps)', 2); return; }
   if (foot) toggleFoot();

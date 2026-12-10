@@ -1,0 +1,27 @@
+Veyra Strix (game build) triangles: 134,978
+   24,012  VEH_Strix_Interior
+   13,968  ENG_VX8_ExhaustTurbo
+   13,024  VEH_Strix_ExteriorTrim
+   10,328  VEH_Strix_Body
+   10,172  VEH_Strix_SteeringWheel
+    8,800  ENG_VX8_Intake
+    4,944  VEH_Strix_Wheel_FL
+    4,944  VEH_Strix_Wheel_FR
+    4,944  VEH_Strix_Wheel_RL
+    4,944  VEH_Strix_Wheel_RR
+    4,464  ENG_VX8_Accessories
+    3,932  ENG_Bay_Ancillaries
+    3,872  VEH_Strix_Greenhouse
+    3,800  VEH_Strix_Glass
+    2,948  VEH_Strix_Brake_FL
+    2,948  VEH_Strix_Brake_FR
+    2,948  VEH_Strix_Brake_RL
+    2,948  VEH_Strix_Brake_RR
+    2,626  VEH_Strix_Hood
+    2,084  VEH_Strix_Seats
+    1,612  VEH_Strix_Lights
+      520  ENG_VX8_Block
+       96  VEH_Strix_Wiper_1
+       96  VEH_Strix_Wiper_2
+        2  VEH_Strix_Screen_Cluster
+        2  VEH_Strix_Screen_Infotainment

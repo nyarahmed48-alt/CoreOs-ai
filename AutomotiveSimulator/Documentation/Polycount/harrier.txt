@@ -1,0 +1,27 @@
+Aurex Harrier (game build) triangles: 135,128
+   24,012  VEH_Harrier_Interior
+   13,968  ENG_VX8_ExhaustTurbo
+   12,612  VEH_Harrier_ExteriorTrim
+   10,382  VEH_Harrier_Body
+   10,160  VEH_Harrier_SteeringWheel
+    8,800  ENG_VX8_Intake
+    5,052  VEH_Harrier_Wheel_FL
+    5,052  VEH_Harrier_Wheel_FR
+    5,052  VEH_Harrier_Wheel_RL
+    5,052  VEH_Harrier_Wheel_RR
+    4,464  ENG_VX8_Accessories
+    3,976  VEH_Harrier_Greenhouse
+    3,932  ENG_Bay_Ancillaries
+    3,600  VEH_Harrier_Glass
+    3,244  VEH_Harrier_Brake_FL
+    3,244  VEH_Harrier_Brake_FR
+    3,244  VEH_Harrier_Brake_RL
+    3,244  VEH_Harrier_Brake_RR
+    2,430  VEH_Harrier_Hood
+    1,600  VEH_Harrier_Lights
+    1,292  VEH_Harrier_Seats
+      520  ENG_VX8_Block
+       96  VEH_Harrier_Wiper_1
+       96  VEH_Harrier_Wiper_2
+        2  VEH_Harrier_Screen_Cluster
+        2  VEH_Harrier_Screen_Infotainment

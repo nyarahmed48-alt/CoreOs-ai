@@ -175,6 +175,13 @@ SPECS["warden"] = derive("ridge", model="Warden", badge="WARDEN", paint=(0.9, 0.
 SPECS["vigil"] = derive("atlas", brand="Brannock", model="Vigil", badge="VIGIL", paint=(0.93, 0.93, 0.92), cls="Traffic police SUV",
     lightbar="police", livery="traffic", push_bar=True, rim_style="y5", wood=None,
     head_style="hammer", tail_style="bar", lip=True, roof_rails=False, drone_rack=True)   # v8: sharper face, drone carrier on the roof
+# traffic police fleet variants (same yellow/blue check livery, different bodies)
+SPECS["strix"] = derive("solenne", brand="Veyra", model="Strix", badge="STRIX", paint=(0.93, 0.93, 0.92), cls="Traffic police pursuit sedan",
+    lightbar="police", livery="traffic", push_bar=True, rim_style="split5", wood=None, head_style="slim", lip=True)
+SPECS["harrier"] = derive("vanta", brand="Aurex", model="Harrier", badge="HARRIER", paint=(0.93, 0.93, 0.92), cls="Traffic police supercar",
+    lightbar="police", livery="traffic", rim_style="y5", wood=None)
+SPECS["marshal"] = derive("crest", brand="Brannock", model="Marshal", badge="MARSHAL", paint=(0.93, 0.93, 0.92), cls="Traffic police crossover",
+    lightbar="police", livery="traffic", push_bar=True, rim_style="six", wood=None, head_style="bar")
 SPECS["medic"] = derive("haul", model="Medic", badge="MEDIC", paint=(0.93, 0.93, 0.92), cls="Ambulance", lightbar="medic", livery="medic")
 SPECS["lyra"] = derive("solenne", brand="Aurex", model="Lyra", badge="LYRA GT", paint=(0.55, 0.56, 0.58), cls="Grand tourer coupe",
     head_style="slim", tail_style="split", rim_style="mesh", sw_style="sport", dash_style="wide", lip=True,

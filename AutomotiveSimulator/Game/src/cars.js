@@ -45,7 +45,16 @@ export const CARS = {
     cda: 0.66, sound: 'v8na', soft: 0.95, service: 'police', arb: 1.35, shift: 0.14, desc: 'Pursuit-rated sedan with light bar, siren and push bar.' },
   vigil: { name: 'Brannock Vigil', cls: 'Traffic police SUV', price: 24000, mass: 2050, kw: 440, nm: 720, idle: 700, redline: 6400,
     gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.2, drive: 'AWD', mu: 1.08, cg: 0.66, wf: 0.54, brake: 1.22, lock: 0.6,
-    cda: 0.86, sound: 'i6', pitch: 0.68, tone: 0.72, soft: 1.0, arb: 1.25, shift: 0.15, service: 'police', desc: 'Fast traffic police SUV in yellow and blue check: 440 kW, light bar, push bar, and a patrol drone in the roof carrier (🛸 DRONE when stopped).' },
+    cda: 0.86, sound: 'i6', pitch: 0.68, tone: 0.72, soft: 1.0, arb: 1.25, shift: 0.15, service: 'police', fleet: 'traffic', desc: 'Fast traffic police SUV in yellow and blue check: 440 kW, light bar, push bar, and a patrol drone in the roof carrier (🛸 DRONE when stopped).' },
+  strix: { name: 'Veyra Strix', cls: 'Traffic police pursuit sedan', price: 26000, mass: 1820, kw: 480, nm: 800, idle: 700, redline: 7000,
+    gears: [4.7, 3.1, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.2, drive: 'AWD', mu: 1.15, cg: 0.5, wf: 0.53, brake: 1.22, lock: 0.6,
+    cda: 0.62, sound: 'v8tt', arb: 1.35, shift: 0.12, service: 'police', fleet: 'traffic', desc: 'Twin-turbo V8 pursuit sedan in traffic check: fast, planted and calm at motorway speed.' },
+  harrier: { name: 'Aurex Harrier', cls: 'Traffic police supercar', price: 60000, mass: 1480, kw: 600, nm: 650, idle: 1000, redline: 8700,
+    gears: [3.1, 2.2, 1.7, 1.36, 1.12, 0.94, 0.79], final: 3.6, drive: 'AWD', mu: 1.3, cg: 0.4, wf: 0.44, brake: 1.32, lock: 0.54,
+    cda: 0.58, down: 0.9, sound: 'v10', rollF: 0.46, arb: 1.8, shift: 0.07, service: 'police', fleet: 'traffic', desc: 'Mid-engined V10 interceptor with a light bar. Nothing in Meridian outruns it.' },
+  marshal: { name: 'Brannock Marshal', cls: 'Traffic police crossover', price: 20000, mass: 1880, kw: 300, nm: 520, idle: 750, redline: 6500,
+    gears: [4.7, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, 0.85], final: 3.3, drive: 'AWD', mu: 1.04, cg: 0.66, wf: 0.57, brake: 1.15, lock: 0.62,
+    cda: 0.88, sound: 'i6', soft: 1.0, arb: 1.2, shift: 0.15, service: 'police', fleet: 'traffic', desc: 'Nimble everyday traffic unit with push bar and light bar. Tight turning for busy city junctions.' },
   warden: { name: 'Brannock Warden', cls: 'Highway service truck', price: 17000, mass: 2500, kw: 300, nm: 560, idle: 650, redline: 6000,
     gears: [4.0, 2.5, 1.6, 1.2, 1.0, 0.8], final: 3.4, drive: 'AWD', mu: 0.95, cg: 0.8, wf: 0.56, brake: 0.9, lock: 0.58,
     cda: 1.05, sound: 'v8na', soft: 1.2, service: 'dot', arb: 0.8, desc: 'Highway department pickup with amber beacons. Clears road debris and jams.' },
@@ -59,8 +68,9 @@ export const CARS = {
     gears: [4.4, 2.6, 1.7, 1.25, 1.0, 0.8], final: 4.3, drive: 'RWD', mu: 0.92, cg: 0.85, wf: 0.55, brake: 0.9, lock: 0.66,
     cda: 1.2, sound: 'diesel', soft: 1.25, arb: 0.9, shift: 0.3, service: 'dot', desc: 'City cleansing truck with twin gutter brushes, a suction hopper and amber beacons. Sweep below 25 km/h.' },
 };
-export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'warden', 'sweep', 'medic', 'transit', 'sentinel', 'vigil', 'solenne', 'tallis', 'lyra', 'aurelle', 'vanta'];
-export const DASH = { sable: 'binnacle', crest: 'classic', solenne: 'wide', aurelle: 'wide', meridian: 'classic', wren: 'binnacle', mote: 'wide', atlas: 'binnacle', vanta: 'wide', ridge: 'classic', haul: 'classic', warden: 'classic', medic: 'classic', transit: 'classic', sweep: 'classic', sentinel: 'classic', vigil: 'binnacle', lyra: 'wide', tallis: 'wide' };
+export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'warden', 'sweep', 'medic', 'transit', 'sentinel', 'vigil', 'marshal', 'strix', 'harrier', 'solenne', 'tallis', 'lyra', 'aurelle', 'vanta'];
+export const DASH = { sable: 'binnacle', crest: 'classic', solenne: 'wide', aurelle: 'wide', meridian: 'classic', wren: 'binnacle', mote: 'wide', atlas: 'binnacle', vanta: 'wide', ridge: 'classic', haul: 'classic', warden: 'classic', medic: 'classic', transit: 'classic', sweep: 'classic', sentinel: 'classic', vigil: 'binnacle', marshal: 'classic', strix: 'wide', harrier: 'wide', lyra: 'wide', tallis: 'wide' };
+export const TRAFFIC_FLEET = ['vigil', 'marshal', 'strix', 'harrier'];
 export const SERVICE = { police: 'sentinel', traffic: 'vigil', dot: 'warden', medic: 'medic', fire: 'warden', tow: 'warden' };
 export const BOOT_TRAFFIC = ['sable', 'crest', 'meridian', 'wren', 'haul', 'atlas'];
 export const TRAFFIC_TYPES = ['tallis', 'lyra', 'sable', 'crest', 'meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'sable', 'solenne', 'crest', 'aurelle', 'wren', 'sable', 'meridian', 'crest', 'atlas', 'mote', 'vanta', 'haul'];

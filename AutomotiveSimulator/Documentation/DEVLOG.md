@@ -337,3 +337,13 @@
 - Meridian (grid) city: 18 → 46 bumps, no repeats on the same block.
 - Other maps: 80% of non-highway streets 60 m+ get a bump; streets over 130 m get 2, over 220 m get 3, kept 25 m clear of junctions. Counts now: town 24, bay 87, coast 29. Highways stay bump-free.
 - Published version 1796938577-8589.
+
+## Session 7m — Straight steering + traffic police fleet
+- **Steering pull fixed**: crash damage added an alignment pull (left on odd-length car ids like the Vigil). With 60% damage the car turned 67° in 10 s hands-off; now 0°. Also: 3% touch dead zone, and the wheel lets go on `lostpointercapture`.
+- **Traffic police fleet**: picking Traffic police or Traffic police 2 in the phone now opens a car picker (choice saved):
+  - Brannock Vigil: SUV, 440 kW, drone.
+  - Brannock Marshal: crossover, 300 kW, tight turning (new).
+  - Veyra Strix: pursuit sedan, 480 kW (new).
+  - Aurex Harrier: supercar, 600 kW (new).
+- All use the yellow/blue check and the police light bar. AI traffic-police units are drawn from the whole fleet.
+- Published version 1796938855-9d44.
