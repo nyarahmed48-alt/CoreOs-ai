@@ -2579,9 +2579,13 @@ function junctionPanelHTML(I) {
   const cells = Array(9).fill('<div></div>'), q = I.jq || {};
   let busy = null, bq = 0; for (const d of J.ap) { const n = q[jKey(d)] || 0; if (n > bq) { bq = n; busy = jKey(d); } }
   const where = { 1: ['Ahead', '⬇'], 5: ['Right', '⬅'], 7: ['Behind', '⬆'], 3: ['Left', '➡'] };
-  for (const d of J.ap) {
-    const a = povAngle(C.x - d[0] * 16, C.z - d[1] * 16);
-    const cell = Math.abs(a) < Math.PI / 4 ? 1 : Math.abs(a) > Math.PI * 3 / 4 ? 7 : a > 0 ? 5 : 3, k = jKey(d), go = J.go.has(k);
+  const SLOTS = [[1, 0], [5, Math.PI / 2], [7, Math.PI], [3, -Math.PI / 2]], angs = J.ap.map(d => povAngle(C.x - d[0] * 16, C.z - d[1] * 16));
+  let bestP = null, bestE = 1e9;
+  const perm = (left, used, acc) => { if (!left.length) { const e = acc.reduce((s, [ai, si]) => s + Math.abs(wrapA(angs[ai] - SLOTS[si][1])), 0); if (e < bestE) { bestE = e; bestP = acc.slice(); } return; } const [h, ...t] = left; for (let si = 0; si < 4; si++) if (!used.has(si)) { used.add(si); acc.push([h, si]); perm(t, used, acc); acc.pop(); used.delete(si); } };
+  perm(J.ap.map((_, i) => i), new Set(), []);
+  const slotOf = new Map(bestP.map(([ai, si]) => [ai, SLOTS[si][0]]));
+  for (const [di, d] of J.ap.entries()) {
+    const cell = slotOf.get(di), k = jKey(d), go = J.go.has(k);
     cells[cell] = `<button data-side="j:${k}" class="${go ? 'go' : 'stop'}${!go && k === busy ? ' busy' : ''}"><small>${where[cell][1]} ${where[cell][0]}</small><b>${go ? '🟢 GO' : '✋ STOP'}</b><small>${q[k] || 0} waiting</small></button>`;
   }
   cells[4] = `<button data-side="j:next" class="mid nx"><small>${I.endless ? jPassed(J) + ' through · ' + fmt(I.earned || 0) : jPassed(J) + '/' + jNeed(I) + ' through'}</small><b>NEXT ▶</b><small>busiest side</small></button>`;

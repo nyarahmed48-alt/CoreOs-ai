@@ -317,3 +317,7 @@
 ### Session 7h — free on-foot camera, less lag
 - On foot the camera is free: drag to look and it stays where you leave it (no spring back), and the joystick only moves the walker, it never turns the camera. Keyboard A/D still turns the view.
 - Lag on foot: every walk/camera check tested all ~1150 trees/poles and 191 buildings (up to ~20 times a frame). Now only colliders within 40 m are tested (refreshed every 0.6 s or 15 m), and the camera only checks buildings, in coarser steps.
+
+### Session 7i — stacked cars, missing lane button
+- Cars fed into junction queues were placed by count, not by where the last car really was, so they spawned on top of each other. Now each one joins the back of the shorter lane, 7.4 m behind the real last car, or isn't added. Test: 0 overlapping cars out of 61.
+- From a diagonal view (the tower), two roads could land in the same button slot, so one button vanished. The panel now gives each road its own slot (best fit of the 4 roads to Ahead/Right/Behind/Left).

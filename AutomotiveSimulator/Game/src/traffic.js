@@ -90,7 +90,13 @@ export class Traffic {
   // stack a car in the queue on one approach of a node (used to build jams)
   queueAt(ai, i, j, d, k) {
     const a = i - d[0], b = j - d[1]; if (!this.valid(a, b, d)) return false;
-    this.startSeg(ai, a, b, d, null); ai.s = Math.max(0, ai.len - 1 - k * 7.4); ai.speed = 0; ai.wait = 0; ai.committed = false; ai.greenT = 0; return true;
+    // join the back of the shorter lane, behind the real last car (never on top of one)
+    const tail = off => { let m = null; for (const o of this.cars) if (o !== ai && !o.asleep && o.i === a && o.j === b && o.d[0] === d[0] && o.d[1] === d[1] && Math.abs(o.off - off) < 1 && (o.phase === 'road' || o.phase === 'turn')) m = Math.min(m ?? 1e9, o.phase === 'turn' ? 0 : o.s); return m; };
+    const lanes = [1.75, 5.25].map(off => { const t = tail(off); return [off, t === null ? null : t - 7.4]; });
+    let best = null; for (const [off, s] of lanes) { const sv = s === null ? 9999 : s; if (sv > 3 && (!best || sv > best[1])) best = [off, sv]; }
+    if (!best) return false;
+    this.startSeg(ai, a, b, d, best[0]);
+    ai.s = Math.min(ai.len - 1, best[1]); ai.speed = 0; ai.wait = 0; ai.committed = false; ai.greenT = 0; return true;
   }
   update(dt, player, others, wet = 0) {
     const st = this.city.state;
