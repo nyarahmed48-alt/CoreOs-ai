@@ -258,3 +258,8 @@
 - **Graphics and performance:** glow halos on lamps and car lights at night; FPS counter; auto resolution.
 - **Not done:** driving school and bus routes.
 - **Not verified:** feel and audio on the tablet.
+
+## Session 6b: cockpit view
+- In the game the steering wheel sits 5.5 cm lower and 1.5 cm closer, so the gauges show over the rim instead of behind the hub.
+- The eye point is 2.5 cm higher and 6 cm further forward than before, so less of the roof edge covers the windscreen and overhead signs and lights stay in view.
+- Checked on Sable, Meridian, Medic, Atlas and Vigil.
