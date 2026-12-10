@@ -148,6 +148,12 @@ select{font:600 16px Barlow;padding:10px;border-radius:10px;background:#1a2028;c
 #lapHUD{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(10,12,16,.7);border-radius:14px;padding:6px 18px;color:#fff;text-align:center;z-index:5;display:none;font-family:"Barlow Condensed",sans-serif}
 #lapHUD b{display:block;font-size:34px;font-variant-numeric:tabular-nums}
 #lapHUD span{font-size:15px;color:#b9c3cf}
+#joy{position:fixed;width:170px;height:170px;border-radius:50%;display:none;place-items:center;pointer-events:auto;touch-action:none;z-index:6;background:radial-gradient(circle,rgba(255,255,255,.10),rgba(14,18,24,.45));border:2px solid rgba(255,255,255,.28)}
+#joy .knob{width:70px;height:70px;border-radius:50%;background:rgba(255,178,26,.85);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
+#joy small{position:absolute;bottom:-20px;font:700 12px Barlow,sans-serif;color:#fff;opacity:.7}
+#flow.j{display:grid!important;grid-template-columns:repeat(3,128px);grid-template-rows:repeat(3,auto);gap:6px;padding:8px}
+#flow.j button{width:128px;min-height:62px;padding:4px}
+#flow.j button.mid{background:rgba(14,18,24,.7);border-color:rgba(255,255,255,.3)}
 </style>
 </head>
 <body>

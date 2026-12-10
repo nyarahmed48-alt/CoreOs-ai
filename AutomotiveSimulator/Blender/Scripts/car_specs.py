@@ -185,3 +185,22 @@ SPECS["tallis"] = derive("crest", brand="Veyra", model="Tallis", badge="TALLIS",
 
 for k, v in SPECS.items():
     SPECS[k] = {**BASE, **v, "id": k}
+
+# city bus: the van body stretched to ~9 m, taller and wider, with a long window line
+def _bus():
+    k, w = 1.75, 1.18
+    sx = lambda L: [(x * k, z) for x, z in L]
+    d = derive("haul", brand="Corvan", model="Transit 9", badge="TRANSIT", paint=(0.004, 0.10, 0.36), cls="City bus", livery="bus", rim_style="steel")
+    d.update(L=2.60 * k,
+        ZB=[(x * k, z) for x, z in SPECS["haul"]["ZB"]],
+        ZT=[(-4.55, 1.05), (-4.45, 1.10), (-4.2, 1.12), (3.6, 1.12), (4.15, 1.08), (4.4, 1.0), (4.55, 0.85)],
+        HW=[(x * k, y * w) for x, y in SPECS["haul"]["HW"]],
+        ZTOP=[(-4.47, 1.12), (-4.44, 2.85), (-4.30, 2.92), (3.9, 2.92), (4.2, 2.80), (4.38, 2.0), (4.45, 1.12)],
+        GH=(-4.45, 4.42), glass=dict(side=(-4.05, 4.0), b=None, ws=4.02, rw=-99),
+        axles=(3.05, -2.55), wheel_r=0.50, track=(0.84 * w, 0.84 * w),
+        doors=[4.0, 3.0, 0.6, -0.6], sill_z=0.34, handle_z=1.00, handles=[(3.5, 1.04)],
+        mirror=(4.30, 1.34, 2.05), head=(0.84 * w, 0.42, 0.95), tail=(1.10, 0.98), grille=(0.62, 0.52),
+        exhaust=[-1.2], rear_logo_z=2.2, wordmark_z=1.7, side_script=(3.4, 0.70))
+    return d
+SPECS["transit"] = _bus()
+STYLE["transit"] = ("steel", "truck", "classic", "diesel")

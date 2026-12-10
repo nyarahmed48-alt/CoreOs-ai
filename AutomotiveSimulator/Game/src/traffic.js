@@ -75,6 +75,17 @@ export class Traffic {
     ai.clen = ai.curve.getLength(); ai.phase = 'turn'; ai.t = 0;
     ai.plan = { bi, bj, d2, off2, d3 };
   }
+  // a junction run by hand (signals out): each approach direction has its own GO / STOP
+  lightFor(ai) {
+    const J = this.junc;
+    if (J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j) return J.go.has(ai.d[0] + ',' + ai.d[1]) ? 'Green' : 'Red';
+    return this.city.state[ai.d[0] !== 0 ? 'A' : 'B'];
+  }
+  // stack a car in the queue on one approach of a node (used to build jams)
+  queueAt(ai, i, j, d, k) {
+    const a = i - d[0], b = j - d[1]; if (!this.valid(a, b, d)) return false;
+    this.startSeg(ai, a, b, d, null); ai.s = Math.max(0, ai.len - 1 - k * 7.4); ai.speed = 0; ai.wait = 0; ai.committed = false; ai.greenT = 0; return true;
+  }
   update(dt, player, others, wet = 0) {
     const st = this.city.state;
     const all = this.cars.filter(a => !a.asleep).map(a => ({ x: a.x, z: a.z, ref: a })).concat(others);
@@ -95,7 +106,7 @@ export class Traffic {
       let target = (ai.phase === 'turn' ? (same(ai.d, ai.next) ? ai.cruise : 6.5) : ai.cruise) * (1 - wet * 0.2);
       if (ai.phase === 'road') {
         const toStop = ai.len - ai.s;
-        const light = st[ai.d[0] !== 0 ? 'A' : 'B'];
+        const light = this.lightFor(ai);
         if (ai.rogue) ai.committed = true;     // fleeing / speeding drivers run the lights
         ai.greenT = light === 'Green' ? ai.greenT + dt : 0;
         if (ai.speed < 0.5 && light === 'Green' && ai.greenT < ai.react) target = 0;   // reaction time when it turns green
@@ -122,7 +133,7 @@ export class Traffic {
       if (ai.phase === 'road') {
         ai.s += ai.speed * dt;
         if (ai.s >= ai.len) {
-          if (ai.committed || st[ai.d[0] !== 0 ? 'A' : 'B'] === 'Green') this.startTurn(ai); else ai.s = ai.len;
+          if (ai.committed || this.lightFor(ai) === 'Green') { const J = this.junc; if (J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j) { const key = ai.d[0] + ',' + ai.d[1]; J.passed[key] = (J.passed[key] || 0) + 1; ai.jFrom = key; } else ai.jFrom = null; this.startTurn(ai); } else ai.s = ai.len;
         }
         if (ai.phase === 'road') {
           const p = ai.S.clone().lerp(ai.E, Math.min(1, ai.s / ai.len));

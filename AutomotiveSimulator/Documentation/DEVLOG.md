@@ -263,3 +263,24 @@
 - In the game the steering wheel sits 5.5 cm lower and 1.5 cm closer, so the gauges show over the rim instead of behind the hub.
 - The eye point is 2.5 cm higher and 6 cm further forward than before, so less of the roof edge covers the windscreen and overhead signs and lights stay in view.
 - Checked on Sable, Meridian, Medic, Atlas and Vigil.
+
+## Session 7: bus routes, driving school, junction jams, walking joystick, more traffic
+- **New vehicle:** Corvan Transit 9 city bus. Built from the van body stretched to about 9 m, with a long window line and pillars, an amber destination sign, a yellow MERIDIAN TRANSIT band and steel wheels. The chase camera now pulls back further for long vehicles.
+- **Bus driver job:**
+  - Five-stop routes with blue BUS STOP poles and benches. Passengers wait at each stop.
+  - Stop and hold OPEN DOORS; people get on and off.
+  - Every stop has a timetable. Comfort drops with harsh driving and hits; driving past a stop counts as a miss.
+  - Pay comes from fares, punctuality and comfort.
+- **Driving school job (Meridian City):**
+  - The instructor gives junction-by-junction directions; the route is planned over the road grid.
+  - Scored out of 100 for: indicating before turns, wrong turns (re-planned), speeding, red lights, harsh braking and collisions.
+  - Three lessons, then the driving test (pass mark 70, or 80 for the test). A blinker left on from the last turn does not count against the next junction.
+- **Junction jams (traffic police):**
+  - Signals fail at a crossroads: 2 sides at a grid corner, 3 at the edge, 4 inside. Traffic crawls through as an all-way stop, so heavy queues build.
+  - Dispatch sends you straight there, with no report step. Steps: park with lights on, run the junction on foot, then reset the signals.
+  - The panel has one GO/STOP button per side, laid out to match where you are looking, plus ALL STOP. Cars from two sides meeting in the box count as a near miss.
+  - Queues are topped up from far away. AI officers run it on their own if you are not on duty.
+- **Traffic:** Meridian City now has 20 / 34 / 48 cars by quality (was 10 / 18 / 26); the road maps have 22 / 36 / 50.
+- **On foot:** a joystick replaces the steering wheel and pedals. Push in any direction to walk relative to the camera; push all the way to jog. The pedals, gear and indicator buttons hide while you walk.
+- **Checked headless:** a 3-way junction cleared by hand (13 cars), a 4-way and a breakdown cleared by AI officers, a full 5-stop bus route paid out, a driving lesson passed (indicators detected), joystick directions.
+- **Not verified:** how many cars the tablet can draw smoothly (auto resolution should help).

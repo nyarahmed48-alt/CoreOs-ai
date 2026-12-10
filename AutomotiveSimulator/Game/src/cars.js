@@ -52,9 +52,12 @@ export const CARS = {
   medic: { name: 'Corvan Medic', cls: 'Ambulance', price: 18000, mass: 2850, kw: 290, nm: 680, idle: 700, redline: 5600,
     gears: [4.4, 2.7, 1.8, 1.4, 1.1, 0.88, 0.72], final: 3.4, drive: 'AWD', mu: 0.98, cg: 0.82, wf: 0.55, brake: 1.05, lock: 0.6,
     cda: 1.15, sound: 'v8na', soft: 1.15, arb: 1.15, shift: 0.16, service: 'medic', desc: 'Emergency ambulance with an uprated 290 kW V8, AWD and heavy-duty brakes.' },
+  transit: { name: 'Corvan Transit 9', cls: 'City bus', price: 26000, mass: 9800, kw: 220, nm: 1100, idle: 600, redline: 2600,
+    gears: [3.4, 1.9, 1.3, 1.0, 0.78, 0.64], final: 5.6, drive: 'RWD', mu: 0.85, cg: 1.0, wf: 0.4, brake: 0.8, lock: 0.5,
+    cda: 3.2, sound: 'diesel', soft: 1.3, arb: 1.1, shift: 0.35, desc: 'Nine-metre city bus with a big diesel and a long window line. Slow, heavy and swings wide.' },
 };
-export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'warden', 'medic', 'sentinel', 'vigil', 'solenne', 'tallis', 'lyra', 'aurelle', 'vanta'];
-export const DASH = { sable: 'binnacle', crest: 'classic', solenne: 'wide', aurelle: 'wide', meridian: 'classic', wren: 'binnacle', mote: 'wide', atlas: 'binnacle', vanta: 'wide', ridge: 'classic', haul: 'classic', warden: 'classic', medic: 'classic', sentinel: 'classic', vigil: 'binnacle', lyra: 'wide', tallis: 'wide' };
+export const CAR_ORDER = ['meridian', 'wren', 'mote', 'sable', 'haul', 'crest', 'ridge', 'atlas', 'warden', 'medic', 'transit', 'sentinel', 'vigil', 'solenne', 'tallis', 'lyra', 'aurelle', 'vanta'];
+export const DASH = { sable: 'binnacle', crest: 'classic', solenne: 'wide', aurelle: 'wide', meridian: 'classic', wren: 'binnacle', mote: 'wide', atlas: 'binnacle', vanta: 'wide', ridge: 'classic', haul: 'classic', warden: 'classic', medic: 'classic', transit: 'classic', sentinel: 'classic', vigil: 'binnacle', lyra: 'wide', tallis: 'wide' };
 export const SERVICE = { police: 'sentinel', traffic: 'vigil', dot: 'warden', medic: 'medic', fire: 'warden', tow: 'warden' };
 export const BOOT_TRAFFIC = ['sable', 'crest', 'meridian', 'wren', 'haul', 'atlas'];
 export const TRAFFIC_TYPES = ['tallis', 'lyra', 'sable', 'crest', 'meridian', 'wren', 'mote', 'haul', 'ridge', 'atlas', 'sable', 'solenne', 'crest', 'aurelle', 'wren', 'sable', 'meridian', 'crest', 'atlas', 'mote', 'vanta', 'haul'];

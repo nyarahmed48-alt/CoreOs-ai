@@ -518,10 +518,10 @@ function updateCamera(dt) {
   }
   const base = new THREE.Vector3(pv.x, player.position.y, pv.z);
   if (camMode < 2) {
-    const d = (camMode === 0 ? S.camDist : S.camDist * 1.6) * (0.85 + g.halfL / 5);
+    const d = (camMode === 0 ? S.camDist : S.camDist * 1.6) * (0.85 + g.halfL / 5) + Math.max(0, g.halfL - 2.6) * 1.6;
     const h = (camMode === 0 ? 1.9 : 3.2) + g.roof * 0.5 + look.pitch * 3;
     pos = base.clone().addScaledVector(fy, -d); pos.y += h;
-    tgt = base.clone().addScaledVector(fy, 2.5); tgt.y += 1.1;
+    tgt = base.clone().addScaledVector(fy, 2.5); tgt.y += 1.1 + Math.max(0, g.roof - 1.8) * 0.5;
     fov = 58 + Math.min(14, pv.speed * 0.25);
   } else {
     player.updateMatrixWorld(true);
@@ -716,7 +716,7 @@ function checkRed() {
   if (inside && lastNode !== i + ',' + j) {
     lastNode = i + ',' + j;
     const dx = Math.abs(pv.vx) > Math.abs(pv.vz) ? 1 : 0;
-    if (pv.speed > 4 && city.axisState(dx) === 'Red' && emerg === 0) { toast('Red light!', 1); if (job && job.onboard) job.reds++; if (rnd() < 0.3) setTimeout(() => pullOver('running a red light'), 1200); }
+    if (pv.speed > 4 && city.axisState(dx) === 'Red' && emerg === 0 && !(traffic.junc && traffic.junc.i === i && traffic.junc.j === j)) { if (work && work.kind === 'school') schoolFault(work, 20, 'Ran a red light'); toast('Red light!', 1); if (job && job.onboard) job.reds++; if (rnd() < 0.3) setTimeout(() => pullOver('running a red light'), 1200); }
   } else if (!inside && Math.hypot(pv.x - c.x, pv.z - c.z) > 12) lastNode = null;
 }
 
@@ -950,7 +950,7 @@ function updateHUD(dt) {
   $('dmgT').innerHTML = (w ? w + ' · ' : '') + hot + tyr + (surfName !== 'road' && !foot ? surfName + ' · ' : '') + `Damage ${Math.round(pv.damage * 100)}%`;
   $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
-  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier' })[duty] + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
+  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school' })[duty] + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (pv.fuel <= 0 && !overlay && !paused) { toast('Out of fuel — open the menu to call a tow', 2); }
 }
@@ -1066,7 +1066,7 @@ function frame(now) {
     if (foot) footInput(dt); else readInput(dt);
     pv.step(dt); updateSuspension(dt);
     collide(dt);
-    traffic.update(dt, pv, foot ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet);
+    traffic.update(dt, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet);
     walkers && walkers.update(dt, pv);
     updateSmoke(dt);
     updateTaxi(dt); checkRed(); updatePlaces(); updateIncidents(dt); updateLaps(dt);
@@ -1235,7 +1235,7 @@ function renderPhone() {
     body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%</div>` +
       [['auto', 'Automatic'], ['clear', '☀ Clear'], ['rain', '🌧 Rain'], ['storm', '⛈ Storm']].map(([k, n]) => `<button class="ph-row ${S.weather === k ? 'sel' : ''}" data-w="${k}"><b>${n}</b></button>`).join('');
   } else if (phoneApp === 'mode') {
-    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing']]
+    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
       .map(([k, n, d]) => `<button class="ph-row ${(k === duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" data-m="${k}"><b>${n}</b><small>${d}${k !== 'free' ? ' · ' + RANKS[rankOf(k)][0] + ' (' + (save.career[k] || 0) + ' jobs)' : ''}</small></button>`).join('');
   } else if (phoneApp === 'radio') {
     body = back + `<h4>Radio</h4><div class="ph-card">♪ ${radio.name}</div><button class="ph-row" data-r="1"><b>Next station ▶</b></button>`;
@@ -1490,6 +1490,7 @@ const KINDS = [
     say: ['A mattress and some boxes fell off a pickup right in front of me!', 'There\'s wood and metal all over the lane, I nearly hit it.'] },
   { k: 'truck', name: 'Stalled delivery truck', w: 1.5, steps: ['secure', 'backup', 'flares', 'talk', 'tow', 'direct', 'reopen'],
     say: ['The gearbox is gone. I\'ve got a full load of furniture back there.', 'Air brakes locked up and she won\'t move.'] },
+  { k: 'junction', name: 'Gridlock: signals out', w: 0, steps: ['secure', 'junction', 'signals'], say: ['The lights have been dead for twenty minutes!'] },
 ];
 const STEP = {
   secure: { txt: 'Park behind the scene with emergency lights on', ai: 3 },
@@ -1502,6 +1503,8 @@ const STEP = {
   dot: { txt: 'Radio highway service to clear the debris', radio: 'dot', ai: 2 },
   direct: { txt: 'On foot, direct traffic: choose which side stops and which side goes', foot: 1, ai: 9 },
   reopen: { txt: 'Collect the cones and reopen the road (on foot)', act: 'REOPEN ROAD', foot: 1, ai: 3 },
+  junction: { txt: 'On foot in the junction: choose which sides GO and which STOP', foot: 1, ai: 9 },
+  signals: { txt: 'Reset the traffic signals (on foot, hold)', act: 'RESET SIGNALS', foot: 1, hold: 4, r: 22, ai: 3 },
 };
 const flareMat = new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }), flareGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6);
 function addCones(I) {
@@ -1524,6 +1527,7 @@ function addDebris(I) {
 }
 function spawnIncident(force) {
   const list = traffic.cars.filter(a => a.phase === 'road' && !a.stalled && !a.towedBy && Math.hypot(a.x - pv.x, a.z - pv.z) > 90 && Math.hypot(a.x - pv.x, a.z - pv.z) < (duty === 'police' ? 700 : 450));
+  if ((force === 'junction' || (!force && city.grid && rnd() < (duty === 'police' ? 0.5 : 0.3))) && spawnJunctionJam()) return;
   if (!list.length) return;
   let tot = 0; KINDS.forEach(k => tot += k.w); let r = rnd() * tot, K = KINDS[0]; for (const k of KINDS) { r -= k.w; if (r <= 0) { K = k; break; } }
   if (force) K = KINDS.find(k => k.k === force) || K;
@@ -1567,6 +1571,12 @@ function updateIncident(dt) {
     if (st.radio) {
       if (!I.req[k]) { I.req[k] = true; rsay(I.officer.cs, `Dispatch, ${I.officer.cs}, requesting ${({ tow: 'a tow truck', medic: 'an ambulance', dot: 'highway service', backup: 'backup' })[k]} at the ${I.kind.toLowerCase()}.`); dispatchUnit(k === 'backup' ? 'police' : k, k, I, 2); }
       if (radioStepDone(I, k)) nextStep();
+    } else if (k === 'junction') {   // the AI officer gives each side a turn
+      const J = I.junc; J.mode = 'manual'; J.aiT = (J.aiT || 0) + dt;
+      if (J.aiT > 12) { J.aiT = 0; J.slot = ((J.slot || 0) + 1) % J.ap.length; }
+      J.go.clear(); if (J.aiT > 2.5) J.go.add(jKey(J.ap[J.slot || 0]));
+      if ((I.feedT = (I.feedT || 0) + dt) > 30) { I.feedT = 0; feedJunction(I, 2); }
+      if (junctionDone(I) || I.stepT > 130) nextStep();
     } else if (k === 'direct') {   // the AI officer alternates the two directions
       if (!I.flow) { I.flow = { with: 'go', against: 'stop' }; feedScene(I, 3, 3); } I.flowT = (I.flowT || 0) + dt;
       if (I.flowT > (I.flow.with === 'go' ? 13 : 9)) { I.flowT = 0; const w = I.flow.with === 'go'; I.flow.with = 'stop'; I.flow.against = 'stop'; setTimeout(() => { if (I.flow) { I.flow.with = w ? 'stop' : 'go'; I.flow.against = w ? 'go' : 'stop'; } }, 2500); }
@@ -1583,6 +1593,15 @@ function updateIncident(dt) {
   if (d < 60 && !lit && pv.speed < 6 && (I.warn = (I.warn || 0) - dt) <= 0) { I.warn = 4; I.pen += 1; toast('Lights on (L) to protect the scene', 1.4); }
   if (k === 'secure') { if (d < 40 && stopped && lit) { I.prog += dt / 2; if (I.prog >= 1) { rsay(ME(), `${ME()}, 10-23 at the ${I.kind.toLowerCase()}. Securing the scene.`, { me: 1, always: 1 }); nextStep(); } } }
   else if (st.radio) { if (radioStepDone(I, k)) nextStep(); else if (!I.req[k] && I.stepT > 25 && (I.nag = (I.nag || 0) - dt) <= 0) { I.nag = 20; toast('Use the police radio (📻 / B) to ' + st.txt.toLowerCase(), 2); } }
+  else if (k === 'junction') {
+    const J = I.junc;
+    if (foot && footDist(I.x, I.z) < 40) {
+      if (J.mode !== 'manual') { J.mode = 'manual'; J.go.clear(); feedJunction(I, 2); I.feedT = 0; toast('You are in charge. Tap a side to let it GO, tap again to STOP it.', 2.6); }
+      if ((I.feedT += dt) > 22) { I.feedT = 0; const q = junctionQueues(J); if (Object.values(q).reduce((a, b) => a + b, 0) < 5) feedJunction(I, 2); }
+      I.prog = Math.min(1, jPassed(J) / jNeed(I));
+      if (junctionDone(I)) { J.go = new Set(J.ap.map(jKey)); nextStep(); toast('Junction cleared! Now reset the signals.', 2.2); }
+    } else { if (J.mode === 'manual' && footDist(I.x, I.z) > 60) J.mode = 'out'; if ((I.footNag = (I.footNag || 0) - dt) <= 0 && d < 60) { I.footNag = 8; toast('Get out (🚪 OUT) and walk into the junction to direct traffic', 1.8); } }
+  }
   else if (k === 'direct') {
     if (foot && footDist(I.x, I.z) < 45) {
       if (!I.flow) { I.flow = { with: 'stop', against: 'go' }; feedScene(I, 4, 4); I.feedT = 0; }
@@ -1615,7 +1634,7 @@ function incidentAct() {
 }
 function resolveIncident(byPlayer) {
   const I = incident; if (!I) return;
-  if (!I.towed) { I.ai.stalled = false; } if (I.ai2) I.ai2.stalled = false;
+  if (!I.towed && I.ai) { I.ai.stalled = false; } if (I.ai2) I.ai2.stalled = false; endJunction(I);
   I.objs.forEach(o => scene.remove(o)); I.debris.forEach(o => scene.remove(o));
   I.units.forEach(u => { if (u.state === 'scene' || u.state === 'drive' || u.state === 'wait') { if (u.state === 'wait') u.done = true; else unitLeave(u); } });
   if (byPlayer) {
@@ -1714,7 +1733,7 @@ function renderTask(dt) {
   if ((taskT -= dt) > 0) return; taskT = 0.25;
   const el = $('taskHUD'); let h = '';
   if (work) h = workHTML();
-  else if (['patrol', 'dot', 'courier'].includes(duty)) h = `<b>${({ patrol: '👮 Patrol', dot: '🚧 Highway service', courier: '📦 Courier' })[duty]} · ${RANKS[rankOf(duty)][0]}</b><small>Waiting for the next job…${duty !== 'courier' ? ' 📻 (B) to talk' : ''}</small>`;
+  else if (['patrol', 'dot', 'courier', 'bus', 'school'].includes(duty)) h = `<b>${({ patrol: '👮 Patrol', dot: '🚧 Highway service', courier: '📦 Courier', bus: '🚌 Bus driver', school: '🎓 Driving school' })[duty]} · ${RANKS[rankOf(duty)][0]}</b><small>Waiting for the next job…${['patrol', 'dot'].includes(duty) ? ' 📻 (B) to talk' : ''}</small>`;
   else if (duty === 'police' && incident) {
     const I = incident;
     const shown = I.steps.map((k, i) => [k, i]).filter(([k, i]) => !(k === 'medic' && !I.injured) && i >= I.step - 1 && i <= I.step + 2);
@@ -1745,7 +1764,7 @@ function updateIncidents(dt) {
 }
 let phoneT = 0;
 async function setDuty(m) {
-  const CARFOR = { police: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden' }, want = CARFOR[m] || null;
+  const CARFOR = { police: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren' }, want = CARFOR[m] || null;
   if ((want || m === 'courier') && city.track) { toast('No work on the race track', 1.2); return; }
   if (foot) toggleFoot();
   if (duty && duty !== m) {   // going off the previous shift
@@ -1761,6 +1780,8 @@ async function setDuty(m) {
     if (m === 'police') { incT = Math.min(incT, 6); toast('🚓 Traffic police: crashes and jams. Get out (🚪) to work the scene. Radio 📻 (B).', 3); rsay('Traffic 12', 'Traffic 12, 10-8, starting shift.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Traffic 12, good morning.', { always: 1 }); }
     else if (m === 'patrol') { toast('👮 Patrol police: speeders, stolen cars and calls. Lights (L) to pull people over.', 3); rsay('Meridian 12', 'Meridian 12, 10-8, on patrol.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Meridian 12.', { always: 1 }); }
     else if (m === 'dot') { toast('🚧 Highway service: beacons on (LIGHTS) at every job, then get out and work.', 3); rsay('Highway 12', 'Highway 12, in service.', { me: 1, always: 1 }); }
+    else if (m === 'bus') { workT = 3; toast('🚌 Bus driver: stop at every stop, open the doors, keep it smooth and on time.', 3); }
+    else if (m === 'school') { if (!city.grid) { toast('The driving school is in Meridian City (choose it in Maps)', 2); duty = null; return; } workT = 3; toast('🎓 Driving school: follow the instructor, signal (◀ ▶) before turns, obey limits and lights.', 3.2); }
     else { medT = 6; toast('🚑 On duty: paramedic. Treat patients and get them to Meridian General.', 2.8); rsay('Medic 12', 'Medic 12, in service.', { me: 1, always: 1 }); }
   } else if (m === 'courier') { duty = 'courier'; workT = 3; toast('📦 Courier shift: pick-ups and deliveries' + (['haul', 'ridge', 'atlas', 'tallis', 'warden', 'vigil'].includes(save.current) ? ', trailer freight too' : ''), 2.4); }
   else if (m === 'taxi') { if (city.track) { toast('No taxi work on the race track', 1.2); return; } taxiOn = true; toast('Taxi shift started', 1); }
@@ -1848,7 +1869,7 @@ const rankOf = k => { const n = save.career[k] || 0; let r = 0; RANKS.forEach(([
 const careerPay = k => 1 + rankOf(k) * 0.1;
 function careerAdd(k) {
   const before = rankOf(k); save.career[k] = (save.career[k] || 0) + 1; const after = rankOf(k);
-  if (after > before) setTimeout(() => { toast(`⭐ Promoted: ${RANKS[after][0]} ${({ taxi: 'driver', police: 'traffic officer', patrol: 'patrol officer', medic: 'paramedic', dot: 'highway worker', courier: 'courier' })[k] || ''} · +${after * 10}% pay`, 3.2); audio.chime(); }, 3500);
+  if (after > before) setTimeout(() => { toast(`⭐ Promoted: ${RANKS[after][0]} ${({ taxi: 'driver', police: 'traffic officer', patrol: 'patrol officer', medic: 'paramedic', dot: 'highway worker', courier: 'courier', bus: 'bus driver', school: 'learner' })[k] || ''} · +${after * 10}% pay`, 3.2); audio.chime(); }, 3500);
   persist();
 }
 const pay = (k, amt) => { amt = Math.round(amt * careerPay(k)); if (!S.sandbox) save.money += amt; save.earned = (save.earned || 0) + amt; careerAdd(k); persist(); return amt; };
@@ -1876,7 +1897,7 @@ function animFigure(g, ph, amp, wave) {
   u.legL.rotation.z = s; u.legR.rotation.z = -s; u.armL.rotation.z = -s * 0.8; u.armR.rotation.z = s * 0.8;
   if (wave) { u.armR.rotation.x = -2.6 + Math.sin(performance.now() / 160) * 0.4; u.armR.rotation.z = 0; } else u.armR.rotation.x = 0;
 }
-const UNIFORM = { police: [0x1f2a44, 0xd8f000], patrol: [0x1a2236, null], dot: [0x3a3f46, 0xff7a00], medic: [0x2a5a3a, 0xd8f000], courier: [0x7a2e20, null] };
+const UNIFORM = { police: [0x1f2a44, 0xd8f000], patrol: [0x1a2236, null], dot: [0x3a3f46, 0xff7a00], medic: [0x2a5a3a, 0xd8f000], courier: [0x7a2e20, null], bus: [0x1452a0, null], school: [0x34506e, null] };
 let foot = null;   // { g, x, z, h, ph, v }
 function nearCarDoor() { const g = pv.geo, rx = Math.sin(pv.h), rz = Math.cos(pv.h); return { x: pv.x - rx * (g.halfW + 0.75), z: pv.z - rz * (g.halfW + 0.75) }; }
 function toggleFoot() {
@@ -1886,7 +1907,7 @@ function toggleFoot() {
     if (trail && trail.kind === 'tow') { /* towed car stays hooked */ }
     const [top, vest] = UNIFORM[duty || (taxiOn ? 'courier' : '')] || [0x34506e, null];
     const d = nearCarDoor(), g = makeFigure(top, vest); scene.add(g);
-    foot = { g, x: d.x, z: d.z, h: pv.h + Math.PI / 2, ph: 0, v: 0, runT: 0 };
+    foot = { g, x: d.x, z: d.z, h: pv.h + Math.PI / 2, ph: 0, v: 0, runT: 0 }; foot.cy = foot.h;
     pv.vx = pv.vz = 0; pv.r = 0; cruise = 0; audio.click(); audio.burst(180, 0.25, 0.25, 'lowpass');
     toast('On foot · GAS walks, wheel turns, 🚪 gets back in', 2);
   } else {
@@ -1895,7 +1916,7 @@ function toggleFoot() {
   }
   updateDoorBtn();
 }
-function updateDoorBtn() { const b = ctl('door'); if (b) { b.textContent = foot ? '🚗 IN' : '🚪 OUT'; b.classList.toggle('on', !!foot); } const cl = document.getElementById('cluster'); if (cl) cl.style.visibility = foot ? 'hidden' : ''; ctl('gas').textContent = foot ? 'WALK' : 'GAS'; ctl('brake').textContent = foot ? 'BACK' : 'BRAKE'; }
+function updateDoorBtn() { updateFootControls(); const b = ctl('door'); if (b) { b.textContent = foot ? '🚗 IN' : '🚪 OUT'; b.classList.toggle('on', !!foot); } const cl = document.getElementById('cluster'); if (cl) cl.style.visibility = foot ? 'hidden' : ''; ctl('gas').textContent = foot ? 'WALK' : 'GAS'; ctl('brake').textContent = foot ? 'BACK' : 'BRAKE'; }
 function footInput(dt) {
   const k = input.keys;
   const turn = clamp((k.ArrowLeft || k.KeyA ? 1 : 0) - (k.ArrowRight || k.KeyD ? 1 : 0) + (input.btnSteer || 0) + (input.touchSteer || 0) * 1.4, -1.5, 1.5);
@@ -1904,6 +1925,14 @@ function footInput(dt) {
   const vmax = fwd > 0 ? (foot.runT > 1.2 || k.ShiftLeft ? 4.2 : 1.9) : 1.1;
   foot.v += (fwd * vmax - foot.v) * Math.min(1, dt * 6);
   foot.h += turn * 2.6 * dt;
+  const jm = Math.hypot(joy.x, joy.y);
+  if (jm > 0.12) {   // joystick: push where you want to walk, relative to the camera
+    const cy = foot.cy ?? foot.h, mx = Math.cos(cy) * joy.y + Math.sin(cy) * joy.x, mz = -Math.sin(cy) * joy.y + Math.cos(cy) * joy.x;
+    const th = Math.atan2(-mz, mx); foot.h += clamp(wrapA(th - foot.h), -9 * dt, 9 * dt);
+    foot.jogT = jm > 0.88 ? (foot.jogT || 0) + dt : 0;
+    foot.v += ((foot.jogT > 0.5 ? 4.2 : 1.9 * Math.min(1, jm / 0.85)) - foot.v) * Math.min(1, dt * 6);
+    if (joy.y > 0.4) foot.cy = cy + wrapA(foot.h - cy) * Math.min(1, dt * 1.4);
+  } else foot.cy = foot.h;
   pv.throttle = 0; pv.brake = 1; pv.hand = 1; pv.steer *= 0.9;
 }
 function footBlocked(x, z) {
@@ -1932,7 +1961,7 @@ function updateFoot(dt) {
   }
 }
 function footCamera(dt) {
-  const f = foot, yaw = f.h + look.yaw;
+  const f = foot, yaw = (f.cy ?? f.h) + look.yaw;
   if (look.id === null) { look.yaw *= Math.pow(0.1, dt); look.pitch *= Math.pow(0.2, dt); }
   let pos, tgt;
   if (camMode === 2) { pos = new THREE.Vector3(f.x, 1.62, f.z); tgt = pos.clone().add(new THREE.Vector3(Math.cos(yaw), -0.05 - look.pitch * 0.6, -Math.sin(yaw))); }
@@ -1952,12 +1981,14 @@ const footDist = (x, z) => foot ? Math.hypot(foot.x - x, foot.z - z) : 1e9;
 
 // ---------------- traffic control at a scene: choose which side stops and which side goes
 const flowEl = document.createElement('div'); flowEl.id = 'flow'; document.body.appendChild(flowEl);
-flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
-function flowPanelOn() { const I = incident; return !!(I && duty === 'police' && foot && curStep() === 'direct' && footDist(I.x, I.z) < 45); }
+flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b && incident && incident.junc && b.dataset.side && b.dataset.side.startsWith('j:')) { const J = incident.junc, k = b.dataset.side.slice(2); if (k === 'stop') J.go.clear(); else if (J.go.has(k)) J.go.delete(k); else J.go.add(k); audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); return; } if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
+function flowPanelOn() { const I = incident; return !!(I && duty === 'police' && foot && (curStep() === 'direct' || curStep() === 'junction') && footDist(I.x, I.z) < 45); }
 let flowT = 0;
 function renderFlow(force) {
   const on = flowPanelOn(); flowEl.style.display = on ? 'flex' : 'none'; if (!on) return;
   if (!force && (flowT -= 0.016) > 0) return; flowT = 0.2;
+  flowEl.classList.toggle('j', !!incident.junc);
+  if (incident.junc) { flowEl.innerHTML = junctionPanelHTML(incident); return; }
   const I = incident, F = I.flow, need = I.backup ? 5 : 7;
   const btn = (s, name, q) => `<button data-side="${s}" class="${F[s]}"><small>${name}</small><b>${F[s] === 'go' ? '🟢 GO' : '✋ STOP'}</b><small>${q} waiting</small></button>`;
   flowEl.innerHTML = btn('with', '⬆ Blocked lane', I.qWith || 0)
@@ -1969,6 +2000,7 @@ function updateFlow(dt) {
   for (const a of traffic.cars) { a.holdAt = null; a.dodge = 0; a.vcap = null; if (a.ghost > 0) a.ghost -= dt; }
   applyRoadworks(dt);
   const I = incident; if (!I) return;
+  if (I.junc) { updateJunction(I, dt); return; }
   const F = I.flow, fx = Math.cos(I.h), fz = -Math.sin(I.h), rx = Math.sin(I.h), rz = Math.cos(I.h);
   const W = [], A = [];
   for (const a of traffic.cars) {
@@ -2117,7 +2149,9 @@ function newWork() {
       work = { kind: 'tow', a, street, stage: 0, steps: ['Drive to the broken-down car', 'Stop next to it and HOOK UP (hold)', 'Tow it to the depot', 'Unhook at the depot'], title: '🛻 Tow a broken-down car', pay: 320 };
     }
     rsay('Dispatch', `${num(ME())}, ${work.title.slice(2).toLowerCase()} on ${street}.`, { always: 1 });
-  } else if (duty === 'courier') {
+  } else if (duty === 'bus') newBusRoute();
+  else if (duty === 'school') newLesson();
+  else if (duty === 'courier') {
     const A = farSpot(80, 380), B = farSpot(250, 900), freight = ['haul', 'ridge', 'atlas', 'tallis', 'warden', 'vigil'].includes(save.current) && rnd() < 0.45;
     const fragile = !freight && rnd() < 0.5, what = freight ? 'trailer of furniture' : fragile ? pick(['box of glassware', 'wedding cake', 'aquarium', 'crate of eggs']) : pick(['parcels', 'office supplies', 'a laptop', 'flowers']);
     const dist = Math.hypot(A.road.x - B.road.x, A.road.z - B.road.z);
@@ -2126,7 +2160,7 @@ function newWork() {
   if (work) { audio.chime(); toast(work.title, 2.2); }
 }
 function endWork(ok, msg) {
-  const w = work; if (!w) return; work = null; workT = 14 + rnd() * 14; marker.visible = false; gpsTarget = null;
+  const w = work; if (!w) return; work = null; workT = w.kind === 'bus' || w.kind === 'school' ? 6 : 14 + rnd() * 14; if (w.kind === 'bus') busCleanup(w); marker.visible = false; gpsTarget = null;
   if (w.a) { w.a.rogue = false; w.a.pulled = false; if (w.cruise0 || w.a.cruise0) w.a.cruise = w.a.cruise0; if (w.kind === 'tow') { w.a.stalled = false; w.a.towedBy = null; } }
   if (w.v) setTimeout(() => scene.remove(w.v.root), 4000);
   if (w.g) setTimeout(() => w.g.forEach(o => scene.remove(o)), 4000);
@@ -2135,7 +2169,7 @@ function endWork(ok, msg) {
   if (w.items) w.items.forEach(o => scene.remove(o));
   if (w.site) { const i = roadworks.indexOf(w.site); if (i >= 0) roadworks.splice(i, 1); }
   if (ok) {
-    const k = duty === 'courier' ? 'courier' : duty, amt = pay(k, w.payNow ?? w.pay); audio.chime();
+    const k = duty, amt = pay(k, w.payNow ?? w.pay); audio.chime();
     toast(`✔ ${msg || 'Job done'} · Paid ${fmt(amt)}`, 3); save.rep = Math.min(5, save.rep + 0.03);
     if (duty === 'patrol' || duty === 'dot') { rsay(ME(), `${ME()}, call complete, back in service.`, { me: 1, always: 1 }); later(2.2, 'Dispatch', `Copy ${num(ME())}.`, { always: 1 }); }
   } else toast('✖ ' + (msg || 'Job failed'), 2.4);
@@ -2145,6 +2179,8 @@ function workTarget() {
   if (w.a && !(w.kind === 'tow' && w.stage >= 2)) return { x: w.a.x, z: w.a.z };
   if (w.kind === 'tow') return city.zones.garage || city.zones.taxi || city.spawn;
   if (w.kind === 'courier') return w.stage === 0 ? w.A.road : w.B.road;
+  if (w.kind === 'bus') { const st = w.stops[Math.min(w.stage, w.stops.length - 1)]; return st.s.road; }
+  if (w.kind === 'school') { const n = w.nodes[Math.min(w.k, w.nodes.length - 1)]; return w.stage === 0 ? nodePos(n[0], n[1]) : { x: pv.x, z: pv.z }; }
   return { x: w.x, z: w.z };
 }
 function workActLabel() {
@@ -2159,6 +2195,7 @@ function workActLabel() {
     case 'pothole': return w.stage === 2 && fd < 2.2 ? 'FILL POTHOLE' : null;
     case 'closure': return w.stage === 2 && w.ghosts.some(o => o.visible && footDist(o.position.x, o.position.z) < 2) ? 'PLACE CONE' : null;
     case 'tow': { const d = Math.hypot(t.x - pv.x, t.z - pv.z); return !foot && pv.speed < 1 && (w.stage === 1 && d < 13 ? 'HOOK UP' : w.stage === 3 && d < 16 ? 'UNHOOK' : null); }
+    case 'bus': { const d = Math.hypot(t.x - pv.x, t.z - pv.z); return !foot && pv.speed < 0.6 && d < 11 && !w.served ? 'OPEN DOORS' : null; }
     case 'courier': { const d = Math.hypot(t.x - pv.x, t.z - pv.z); return !foot && pv.speed < 1 && d < 10 ? (w.stage === 0 ? (w.freight ? 'HITCH TRAILER' : 'LOAD') : (w.freight ? 'UNHITCH' : 'DELIVER')) : null; }
   }
   return null;
@@ -2177,15 +2214,16 @@ function workAct() {
   else if (lab === 'HOOK UP') hold(4, () => { w.a.towedBy = 'player'; attachTrailer(w.a.v.root, w.a.v.geo.halfL + 1.1, 'tow', 1300, w.a); w.stage = 2; const z = workTarget(); setMarker(z, 0xffb21a); toast('Hooked! Tow it to the depot (follow the GPS)', 2); }, () => pv.speed < 1);
   else if (lab === 'UNHOOK') hold(3, () => { detachTrailer(); w.a.towedBy = null; w.a.stalled = false; traffic.place(w.a, true); endWork(true, 'Car delivered to the depot'); }, () => pv.speed < 1);
   else if (lab === 'HITCH TRAILER' || lab === 'LOAD') hold(3, () => { w.stage = 1; if (w.freight) { w.box = makeBoxTrailer(); scene.add(w.box); attachTrailer(w.box, 3.2, 'box', 1500); } setMarker(w.B.road, 0xffb21a); toast(w.fragile ? 'Fragile! Smooth on the brakes and corners' : 'Loaded. Deliver it!', 2); }, () => pv.speed < 1);
+  else if (lab === 'OPEN DOORS') { const st = w.stops[w.stage]; hold(1.5 + (st.board + Math.min(st.off, w.pax)) * 0.6, () => busServe(w), () => pv.speed < 0.6); }
   else if (lab === 'UNHITCH' || lab === 'DELIVER') hold(3, () => { if (w.box) { const t = detachTrailer(); setTimeout(() => scene.remove(t.root), 3000); } const late = Math.max(0, w.t - w.limit); w.payNow = w.pay * (0.4 + 0.6 * w.cond / 100) * (late > 0 ? Math.max(0.5, 1 - late / 120) : 1.1); endWork(true, `Delivered · condition ${Math.round(w.cond)}%${late > 0 ? ' · late' : ' · on time'}`); }, () => pv.speed < 1);
   audio.click();
 }
 function updateWork(dt) {
   updateTrailer(dt);
-  if (!['patrol', 'dot', 'courier'].includes(duty)) { if (work) endWork(false, 'Shift ended'); return; }
+  if (!['patrol', 'dot', 'courier', 'bus', 'school'].includes(duty)) { if (work) endWork(false, 'Shift ended'); return; }
   if (!work) { workT -= dt; if (workT <= 0) { newWork(); if (!work) workT = 5; } return; }
   const w = work, t = workTarget(), d = Math.hypot(t.x - pv.x, t.z - pv.z); w.t = (w.t || 0) + dt;
-  if ((w.gpsT = (w.gpsT || 0) - dt) <= 0) { w.gpsT = 0.6; gpsTarget = new THREE.Vector3(t.x, 0, t.z); if (!w.a || w.kind === 'tow') setMarker(t, duty === 'courier' ? 0xffb21a : 0x4ea8ff); else marker.visible = false; }
+  if ((w.gpsT = (w.gpsT || 0) - dt) <= 0) { w.gpsT = 0.6; gpsTarget = new THREE.Vector3(t.x, 0, t.z); if (!w.a || w.kind === 'tow') if (w.kind === 'school' && w.stage === 1) marker.visible = false; else setMarker(t, duty === 'courier' ? 0xffb21a : 0x4ea8ff); else marker.visible = false; }
   if (w.holding) {
     const H = w.holding;
     const ok = H.cond ? H.cond() : !!foot;
@@ -2210,6 +2248,8 @@ function updateWork(dt) {
     if (w.stage === 0 && d < 60) w.stage = 1;
     if (w.stage === 1 && d < 40 && (pv.speed < 1 || foot)) { if (emerg > 0) w.stage = 2; else if ((w.nag = (w.nag || 0) - dt) <= 0) { w.nag = 6; toast('Beacons on (LIGHTS) to protect your work zone', 1.6); } }
   } else if (w.kind === 'tow') { if (w.stage === 0 && d < 40) w.stage = 1; if (w.stage === 2 && d < 40) w.stage = 3; }
+  else if (w.kind === 'bus') updateBus(w, dt);
+  else if (w.kind === 'school') updateSchool(w, dt);
   else if (w.kind === 'courier') {
     if (w.stage === 1) {
       const g = Math.hypot(pv.ax, pv.ay) / 9.81;
@@ -2227,6 +2267,8 @@ function workHTML() {
   if (w.kind === 'speeder' && w.stage < 2 && w.close > 0) extra = `<div class="lb">Pulling over ${Math.round(w.close / 3 * 100)}%</div>`;
   if (w.kind === 'debris' && w.stage === 2) extra = `<div class="lb">${w.items.length} pieces left</div>`;
   if (w.kind === 'closure' && w.stage === 2) extra = `<div class="lb">${w.placed.length}/${w.ghosts.length} cones placed</div>`;
+  if (w.kind === 'bus') { const st = w.stops[Math.min(w.stage, w.stops.length - 1)], due = Math.round(st.due - w.t); extra = `<div class="lb">${w.pax} aboard · ${due >= 0 ? 'due in ' + due + ' s' : -due + ' s late'} · comfort ${Math.round(w.comfort)}%</div>${bar(w.comfort, w.comfort > 60 ? '#3ddc84' : '#ffb21a')}`; }
+  if (w.kind === 'school') { const turn = w.stage === 0 ? turnAt(w.nodes, w.k) : 0; extra = `<div class="lb">${w.stage === 0 ? (turn === 0 ? '⬆ Straight on' : turn > 0 ? '➡ Turn right' : '⬅ Turn left') + ' · junction ' + Math.min(6, w.k) + '/6 · ' : ''}Score ${Math.round(w.score)} (pass ${w.test ? 80 : 70})</div>${bar(w.score, w.score >= (w.test ? 80 : 70) ? '#3ddc84' : '#ff3b30')}${w.faults.length ? `<small>${w.faults.slice(-2).join(' · ')}</small>` : ''}`; }
   if (w.kind === 'courier' && w.stage === 1) extra = `<div class="lb">Cargo ${Math.round(w.cond)}% · ${Math.max(0, Math.round(w.limit - w.t))} s left</div>${bar(w.cond, w.cond > 60 ? '#3ddc84' : '#ffb21a')}`;
   return `<b>${w.title}</b><small>${w.street || (w.kind === 'courier' ? 'Courier run' : '')} · ${d} m</small><ol>` + w.steps.map((s, i) => `<li class="${i < w.stage ? 'done' : i === w.stage ? 'cur' : ''}">${s}</li>`).join('') + '</ol>' + extra + (w.quote ? `<q>${w.quote}</q>` : '');
 }
@@ -2355,6 +2397,233 @@ function updateGlow() {
   glowGeo.setDrawRange(0, n); glowGeo.attributes.position.needsUpdate = true; glowGeo.attributes.color.needsUpdate = true;
 }
 
+// ================================================================== v7: junction jams, bus routes, driving school, walking joystick
+// ---------------- junction jams: the signals fail at a busy crossroads and traffic police run it by hand
+const JDIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const jKey = d => d[0] + ',' + d[1];
+function junctionApproaches(i, j) { return JDIR.filter(d => { const a = i - d[0], b = j - d[1]; return a >= 0 && b >= 0 && a <= N && b <= N; }); }
+function spawnJunctionJam() {
+  if (!city.grid || !traffic.queueAt || traffic.junc) return false;
+  const want = rnd() < 0.2 ? 2 : rnd() < 0.45 ? 3 : 4;          // corner, edge or full crossroads
+  let pickN = null;
+  for (let k = 0; k < 80 && !pickN; k++) {
+    const i = Math.floor(rnd() * (N + 1)), j = Math.floor(rnd() * (N + 1)), c = nodePos(i, j), d = Math.hypot(c.x - pv.x, c.z - pv.z);
+    if (d > 150 && d < 720 && junctionApproaches(i, j).length === want) pickN = [i, j, c];
+  }
+  if (!pickN) return false;
+  const [i, j, c] = pickN, ap = junctionApproaches(i, j), d0 = ap[0];
+  const J = { i, j, go: new Set(), passed: {}, mode: 'out', t: 0, ap };
+  traffic.junc = J;
+  const K = KINDS.find(k => k.k === 'junction');
+  const I = { junc: J, x: c.x, z: c.z, h: Math.atan2(-d0[1], d0[0]), K, kind: K.name, steps: K.steps.slice(), step: 0, stepT: 0, hold: 0, prog: 0, req: {}, units: [], objs: [], debris: [], t: 0, pen: 0, street: pick(STREETS) + ' & ' + pick(STREETS), injured: false, player: duty === 'police', autoT: 50 + rnd() * 40, sides: ap.length };
+  // flashing amber heads over the junction so the failure is visible from a distance
+  const am = new THREE.MeshBasicMaterial({ color: 0xffa000, toneMapped: false });
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), am); m.position.set(c.x + sx * 8.5, 5.4, c.z + sz * 8.5); scene.add(m); I.objs.push(m); }
+  I.amber = am;
+  incident = I; feedJunction(I, 5);
+  if (duty === 'police') {
+    gpsTarget = new THREE.Vector3(c.x, 0, c.z);
+    rsay('Dispatch', `${num(ME())}, traffic signals are out at ${I.street}. It's gridlocked on ${ap.length} sides, take it by hand.`, { always: 1 });
+    later(2.5, ME(), `${ME()} copies, en route to the junction.`, { me: 1, always: 1 });
+    toast(`🚦 Dispatch: signals out, ${ap.length}-way gridlock at ${I.street}. Follow the GPS.`, 3); audio.chime();
+  } else toast(`⚠ Traffic alert: signals out at ${I.street}, heavy jam. Call it in on your phone (P).`, 2.6);
+  return true;
+}
+// pull cars from far away into the queues on each approach
+function feedJunction(I, per) {
+  const J = I.junc; if (!J) return;
+  const pool = traffic.cars.filter(a => !a.asleep && !a.stalled && !a.rogue && !a.pulled && !a.towedBy && !(work && work.a === a) && a.phase === 'road' && Math.hypot(a.x - pv.x, a.z - pv.z) > 190 && Math.hypot(a.x - I.x, a.z - I.z) > 190);
+  for (const d of J.ap) {
+    const onSeg = traffic.cars.filter(a => a.phase === 'road' && a.i === J.i - d[0] && a.j === J.j - d[1] && a.d[0] === d[0] && a.d[1] === d[1]).length;
+    for (let k = 0; k < per && pool.length; k++) { const a = pool.pop(); if (!traffic.queueAt(a, J.i, J.j, d, onSeg + k)) { pool.push(a); break; } }
+  }
+}
+function junctionQueues(J) {
+  const q = {}; J.ap.forEach(d => q[jKey(d)] = 0);
+  for (const a of traffic.cars) if (!a.asleep && a.phase === 'road' && a.i + a.d[0] === J.i && a.j + a.d[1] === J.j && a.len - a.s < 70 && a.speed < 1) q[jKey(a.d)] = (q[jKey(a.d)] || 0) + 1;
+  return q;
+}
+const jNeed = I => 4 + I.sides * 3;
+const jPassed = J => Object.values(J.passed).reduce((a, b) => a + b, 0);
+function junctionDone(I) { const J = I.junc, q = junctionQueues(J); return jPassed(J) >= jNeed(I) && J.ap.every(d => (J.passed[jKey(d)] || 0) >= 2 || q[jKey(d)] === 0); }
+function updateJunction(I, dt) {
+  const J = I.junc; J.t += dt;
+  if (I.amber) I.amber.color.set(Math.floor(J.t * 2) % 2 ? 0x2a1a00 : 0xffa000);
+  if (J.mode === 'out') {   // nobody in charge: a slow all-way-stop crawl that builds a real jam
+    J.go.clear(); const slot = Math.floor(J.t / 7) % J.ap.length; if (J.t % 7 < 1.6) J.go.add(jKey(J.ap[slot]));
+  }
+  // two cars from different sides meeting in the box = near miss
+  const box = traffic.cars.filter(a => a.phase === 'turn' && a.plan && a.plan.bi === J.i && a.plan.bj === J.j && a.jFrom);
+  for (let x = 0; x < box.length; x++) for (let y = x + 1; y < box.length; y++) {
+    const A = box[x], B = box[y]; if (A.jFrom === B.jFrom) continue;
+    if (Math.hypot(A.x - B.x, A.z - B.z) < 2.8 && (J.nearT || 0) <= 0) {
+      J.nearT = 5; if (J.mode === 'manual' && I.player) { I.pen += 1; toast('⚠ Near miss in the junction! Stop one side before you let the other go.', 2.2); }
+      audio.distantHorn(); setTimeout(() => audio.distantHorn(), 280);
+    }
+  }
+  J.nearT = (J.nearT || 0) - dt;
+  const q = junctionQueues(J); I.jq = q;
+  if (J.mode === 'manual' && I.player) for (const d of J.ap) { const k = jKey(d); if (q[k] > 4 && !J.go.has(k) && ((J.honk ||= {})[k] = (J.honk[k] || 0) - dt) <= 0) { J.honk[k] = 10 + rnd() * 6; audio.distantHorn(); } }
+}
+function endJunction(I) { if (I && I.junc && traffic.junc === I.junc) traffic.junc = null; }
+// layout of the panel follows where you are looking: the side in front of you is the top button
+function junctionPanelHTML(I) {
+  const J = I.junc, yaw = foot ? (foot.cy ?? foot.h) + look.yaw : pv.h, fx = Math.cos(yaw), fz = -Math.sin(yaw), rx = Math.sin(yaw), rz = Math.cos(yaw);
+  const cells = Array(9).fill('<div></div>'), q = I.jq || {};
+  const where = { 1: ['Ahead', '⬇'], 5: ['Right', '⬅'], 7: ['Behind', '⬆'], 3: ['Left', '➡'] };
+  for (const d of J.ap) {
+    const sx = -d[0], sz = -d[1], a = Math.atan2(sx * rx + sz * rz, sx * fx + sz * fz);
+    const cell = Math.abs(a) < Math.PI / 4 ? 1 : Math.abs(a) > Math.PI * 3 / 4 ? 7 : a > 0 ? 5 : 3, k = jKey(d), go = J.go.has(k);
+    cells[cell] = `<button data-side="j:${k}" class="${go ? 'go' : 'stop'}"><small>${where[cell][1]} ${where[cell][0]}</small><b>${go ? '🟢 GO' : '✋ STOP'}</b><small>${q[k] || 0} waiting · ${J.passed[k] || 0} through</small></button>`;
+  }
+  cells[4] = `<button data-side="j:stop" class="mid"><b>${jPassed(J)}/${jNeed(I)}</b><small>through</small><small>✋ ALL STOP</small></button>`;
+  return cells.join('');
+}
+
+// ---------------- bus routes
+let busLine = 0;
+function busStopMesh(s) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 })); pole.position.y = 1.4; g.add(pole);
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = '#1452a0'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#fff'; x.font = 'bold 46px sans-serif'; x.textAlign = 'center'; x.fillText('BUS', 64, 62); x.font = 'bold 22px sans-serif'; x.fillText('STOP', 64, 100);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, 0.6), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 })); sign.position.y = 2.6; g.add(sign);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 1.8), new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.8 })); bench.position.set(-0.9, 0.45, 1.4); g.add(bench);
+  g.position.set(s.walk.x, 0.12, s.walk.z); g.rotation.y = s.face + Math.PI / 2; scene.add(g); return g;
+}
+function newBusRoute() {
+  const stops = []; let prev = { x: pv.x, z: pv.z };
+  for (let k = 0; k < 5; k++) {
+    let s, n = 0;
+    do { s = city.curbSpot(rnd); n++; } while (n < 80 && (Math.hypot(s.road.x - prev.x, s.road.z - prev.z) < 150 || Math.hypot(s.road.x - prev.x, s.road.z - prev.z) > 400 || stops.some(o => Math.hypot(o.s.road.x - s.road.x, o.s.road.z - s.road.z) < 120)));
+    const st = { s, name: pick(STREETS), board: 1 + Math.floor(rnd() * 6), off: k ? Math.floor(rnd() * 4) : 0, pole: busStopMesh(s), figs: [] };
+    for (let p = 0; p < st.board; p++) { const f = makeFigure(pick([0x2f5f9e, 0x9e2f2f, 0x2f8a5a, 0xd0a020, 0x444444, 0x7a3e9e, 0xc9c1ad])); const t = (p - st.board / 2) * 0.75; f.position.set(s.walk.x + Math.cos(s.face + Math.PI / 2) * t, 0.12, s.walk.z - Math.sin(s.face + Math.PI / 2) * t); f.rotation.y = s.face + Math.PI; scene.add(f); st.figs.push(f); }
+    stops.push(st); prev = s.road;
+  }
+  let acc = 0, p0 = { x: pv.x, z: pv.z }; for (const st of stops) { acc += Math.hypot(st.s.road.x - p0.x, st.s.road.z - p0.z) / 7.5 + 28; st.due = acc; p0 = st.s.road; }
+  busLine = 1 + Math.floor(rnd() * 40);
+  work = { kind: 'bus', stops, stage: 0, t: 0, pax: 0, comfort: 100, late: 0, earned: 0, missed: 0, title: `🚌 Route ${busLine}`, steps: stops.map((st, i) => `Stop ${i + 1}: ${st.name}`), street: 'Meridian Transit' };
+  rsay('Depot', `Route ${busLine}, you're cleared out. Five stops, keep it smooth for the standing passengers.`, { always: 1 });
+}
+function busCleanup(w) { for (const st of w.stops) { scene.remove(st.pole); st.figs.forEach(f => scene.remove(f)); } }
+function updateBus(w, dt) {
+  const st = w.stops[w.stage]; if (!st) return;
+  const g = Math.hypot(pv.ax, pv.ay) / 9.81;
+  if (w.pax > 0 && g > 0.32) w.comfort = Math.max(0, w.comfort - dt * 22 * (g - 0.3));
+  if (pv.damage > (w.dmg ??= pv.damage) + 0.01) { w.comfort = Math.max(0, w.comfort - 15); w.dmg = pv.damage; toast('Passengers were thrown around!', 1.2); }
+  const d = Math.hypot(st.s.road.x - pv.x, st.s.road.z - pv.z);
+  if (d < 14 && pv.speed > 5) w.passing = true;
+  if (w.passing && d > 32) { w.passing = false; if (!w.served) { w.missed++; w.comfort = Math.max(0, w.comfort - 8); toast(`✖ You drove past ${st.name}! The passengers missed the bus.`, 2.2); st.figs.forEach(f => scene.remove(f)); nextBusStop(w); } }
+  if (d > 40) w.passing = false;
+  st.figs.forEach((f, i) => animFigure(f, performance.now() / 400 + i, 0, d < 40 && i === 0));
+}
+function nextBusStop(w) {
+  w.served = false; w.stage++;
+  if (w.stage >= w.stops.length) { const bonus = w.comfort * 1.5 + (w.late < 30 ? 120 : 0) - w.missed * 60; w.payNow = Math.max(60, w.earned + bonus); busCleanup(w); endWork(true, `Route ${busLine} complete · comfort ${Math.round(w.comfort)}% · ${w.late < 30 ? 'on time' : Math.round(w.late) + ' s late'}`); return; }
+  const n = w.stops[w.stage]; setMarker(n.s.road, 0x4ea8ff); toast(`Next stop: ${n.name}`, 1.6);
+}
+function busServe(w) {
+  const st = w.stops[w.stage]; w.served = true;
+  const off = Math.min(st.off, w.pax); w.pax = w.pax - off + st.board;
+  const lateBy = Math.max(0, w.t - st.due); w.late = Math.max(w.late, lateBy);
+  w.earned += st.board * 9 + off * 4 + (lateBy < 20 ? 25 : 0);
+  st.figs.forEach(f => scene.remove(f)); st.figs = [];
+  toast(`🚌 ${off} off · ${st.board} on · ${w.pax} aboard${lateBy > 20 ? ` · ${Math.round(lateBy)} s late` : ' · on time'}`, 2.2);
+  audio.burst(400, 0.3, 0.2, 'lowpass');
+  nextBusStop(w);
+}
+
+// ---------------- driving school: lessons with an instructor and a score
+const LESSONS = ['Lesson 1: junctions and indicators', 'Lesson 2: traffic lights and speed', 'Lesson 3: busy city driving', 'Driving test'];
+const rightOf = d => [-d[1], d[0]];
+function schoolPath(nodes, d, n) {   // random walk over the grid without U-turns, turning often
+  let [i, j] = nodes[nodes.length - 1];
+  for (let k = 0; k < n; k++) {
+    const opts = JDIR.filter(e => { const a = i + e[0], b = j + e[1]; return a >= 0 && b >= 0 && a <= N && b <= N && !(e[0] === -d[0] && e[1] === -d[1]); });
+    const st = opts.find(e => e[0] === d[0] && e[1] === d[1]), turns = opts.filter(e => e !== st);
+    const e = turns.length && (rnd() < 0.6 || !st) ? pick(turns) : st || opts[0];
+    i += e[0]; j += e[1]; nodes.push([i, j]); d = e;
+  }
+  return nodes;
+}
+function turnAt(nodes, k) {   // what to do at node k: 0 straight, 1 right, -1 left
+  if (k <= 0 || k >= nodes.length - 1) return 0;
+  const d = [nodes[k][0] - nodes[k - 1][0], nodes[k][1] - nodes[k - 1][1]], e = [nodes[k + 1][0] - nodes[k][0], nodes[k + 1][1] - nodes[k][1]], r = rightOf(d);
+  return e[0] === d[0] && e[1] === d[1] ? 0 : e[0] === r[0] && e[1] === r[1] ? 1 : -1;
+}
+function newLesson() {
+  if (!city.grid) { toast('The driving school is in Meridian City', 1.6); duty = null; return; }
+  const h = pv.h, fx = Math.cos(h), fz = -Math.sin(h), d = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+  let i = d[0] > 0 ? Math.ceil(pv.x / P + 0.1) : d[0] < 0 ? Math.floor(pv.x / P - 0.1) : Math.round(pv.x / P), j = d[1] > 0 ? Math.ceil(pv.z / P + 0.1) : d[1] < 0 ? Math.floor(pv.z / P - 0.1) : Math.round(pv.z / P);
+  i = Math.max(0, Math.min(N, i)); j = Math.max(0, Math.min(N, j));
+  const nodes = schoolPath([[i - d[0], j - d[1]], [i, j]], d, 6);
+  const L = (save.school || 0) % LESSONS.length, test = L === LESSONS.length - 1;
+  work = { kind: 'school', nodes, k: 1, stage: 0, t: 0, score: 100, faults: [], test, title: (test ? '📝 ' : '🎓 ') + LESSONS[L], steps: ['Follow the instructor through 6 junctions', 'Pull over and stop (stay under the limit)', 'Lesson report'], street: 'Meridian Driving School', said: -1, sig: 0, overT: 0, cool: {} };
+  rsay('Instructor', test ? 'Right, this is your test. Follow my directions, mirrors and signals, and no mistakes please.' : 'Okay, let\'s go. Follow my directions and remember to signal before every turn.', { always: 1 });
+}
+function schoolFault(w, pts, msg, key) {
+  if (!w || w.kind !== 'school') return;
+  if (key) { if ((w.cool[key] || 0) > w.t) return; w.cool[key] = w.t + 6; }
+  w.score = Math.max(0, w.score - pts); w.faults.push(msg); toast(`✖ ${msg} (−${pts})`, 1.8); buzz(60);
+  if (rnd() < 0.6) rsay('Instructor', pick(['Careful!', 'Hmm. I\'ll have to mark that.', 'Watch it, please.', 'That\'s a fault.']), { always: 1 });
+}
+function updateSchool(w, dt) {
+  if (w.stage === 0) {
+    const n = w.nodes[w.k], c = nodePos(n[0], n[1]), d = Math.hypot(c.x - pv.x, c.z - pv.z), turn = turnAt(w.nodes, w.k);
+    if (w.said !== w.k && d < 95) { w.said = w.k; w.sig = 0; rsay('Instructor', turn === 0 ? pick(['Straight on at the next junction.', 'Keep going straight at the lights.']) : `At the next junction, turn ${turn > 0 ? 'right' : 'left'}.`, { always: 1 }); toast(turn === 0 ? '⬆ Straight on' : turn > 0 ? '➡ Turn right · signal first' : '⬅ Turn left · signal first', 2); }
+    if (w.stale) { if (blink === 0) w.stale = false; } else if (d < 70 && (blink === 1 || blink === -1)) w.sig = blink;
+    if (d < 9) w.inNode = true;
+    if (w.inNode && d > 14) {
+      w.inNode = false;
+      const mv = Math.abs(pv.vx) > Math.abs(pv.vz) ? [Math.sign(pv.vx), 0] : [0, Math.sign(pv.vz)], next = w.nodes[w.k + 1], want = [next[0] - n[0], next[1] - n[1]];
+      if (turn !== 0 && w.sig !== turn) schoolFault(w, 8, 'Turned without signalling');
+      if (turn === 0 && w.sig !== 0) schoolFault(w, 3, 'Signalled but went straight');
+      if (mv[0] !== want[0] || mv[1] !== want[1]) {
+        schoolFault(w, 10, 'Wrong turn');
+        const ni = n[0] + mv[0], nj = n[1] + mv[1];   // re-plan from where you actually went
+        w.nodes = schoolPath([[n[0], n[1]], [ni, nj]], mv, Math.max(1, w.nodes.length - w.k - 2)); w.k = 1;
+      } else w.k++;
+      w.said = -1; w.sig = 0; w.stale = blink !== 0;
+      if (w.k >= w.nodes.length - 1) { w.stage = 1; rsay('Instructor', 'Good. Now pull over on the right when it\'s safe and stop.', { always: 1 }); toast('Pull over and stop', 1.6); }
+    }
+  } else if (w.stage === 1) {
+    if (pv.speed < 0.3) { w.stopT = (w.stopT || 0) + dt; if (w.stopT > 2) finishLesson(w); } else w.stopT = 0;
+  }
+  // faults that can happen anywhere
+  if (limitNow && pv.speed * 3.6 > limitNow + 4) { w.overT += dt; if (w.overT > 1.5) { w.overT = 0; schoolFault(w, 5, `Speeding (limit ${limitNow})`, 'spd'); } } else w.overT = 0;
+  if (pv.ax < -6.5) schoolFault(w, 3, 'Harsh braking', 'brk');
+  if (pv.damage > (w.dmg ??= pv.damage) + 0.01) { w.dmg = pv.damage; schoolFault(w, w.test ? 30 : 15, 'Collision'); }
+}
+function finishLesson(w) {
+  const passMark = w.test ? 80 : 70, ok = w.score >= passMark;
+  if (ok) save.school = (save.school || 0) + 1;
+  const worst = [...new Set(w.faults)].slice(0, 3).join(', ');
+  rsay('Instructor', ok ? (w.test ? 'Congratulations, that\'s a pass! You\'re a qualified driver.' : 'Nice drive. See you next lesson.') : 'Not quite there. Let\'s try that again.', { always: 1 });
+  w.payNow = ok ? (w.test ? 600 : 180) + w.score * 2 : 40;
+  if (ok) endWork(true, `${w.test ? 'Test passed' : 'Lesson passed'} · score ${Math.round(w.score)}${worst ? ' · ' + worst : ''}`);
+  else { endWork(false, `Failed with ${Math.round(w.score)} (need ${passMark})${worst ? ' · ' + worst : ''}`); }
+}
+
+const footInJunction = () => { const J = traffic.junc; if (!J || !foot) return false; const c = nodePos(J.i, J.j); return Math.hypot(foot.x - c.x, foot.z - c.z) < 11; };
+// ---------------- walking joystick (replaces the wheel and pedals while you are on foot)
+const joyEl = document.createElement('div'); joyEl.id = 'joy'; joyEl.innerHTML = '<div class="knob"></div><small>MOVE</small>'; document.getElementById('ctls').appendChild(joyEl);
+const joy = { x: 0, y: 0, id: null };
+{
+  const knob = joyEl.querySelector('.knob');
+  const set = e => { const r = joyEl.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = -(e.clientY - r.top - R) / R; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * R * 0.6}px, ${-y * R * 0.6}px)`; };
+  joyEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); joy.id = e.pointerId; joyEl.setPointerCapture(joy.id); set(e); });
+  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) set(e); });
+  const up = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } };
+  joyEl.addEventListener('pointerup', up); joyEl.addEventListener('pointercancel', up);
+}
+function updateFootControls() {
+  const on = !!foot;
+  joyEl.style.display = on ? 'grid' : 'none';
+  for (const k of ['steer', 'left', 'right', 'gas', 'brake', 'hand', 'gear', 'up', 'down', 'bl', 'br']) { const b = ctl(k); if (b) b.style.visibility = on ? 'hidden' : ''; }
+  const st = ctl('steer'); if (st && on) { const r = st.getBoundingClientRect(); joyEl.style.left = Math.max(10, r.left + r.width / 2 - 85) + 'px'; joyEl.style.top = Math.max(60, r.top + r.height / 2 - 85) + 'px'; }
+}
+
 // ---------------- frame hook for all v6 systems
 function updateV6(dt) {
   updateSurface(dt);
@@ -2377,11 +2646,11 @@ function updateV6(dt) {
   const mapId = MAPS[save.map] ? save.map : 'city';
   if (mapId === 'city') {
     city = new City(MODELS.kit.scene, scene, S.quality);
-    traffic = new Traffic(city, makeAICar, BOOT_TRAFFIC, [10, 18, 26][S.quality], rnd);
+    traffic = new Traffic(city, makeAICar, BOOT_TRAFFIC, [20, 34, 48][S.quality], rnd);
     walkers = new Walkers(MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
   } else {
     city = new RoadWorld(MODELS.kit.scene, scene, S.quality, mapId);
-    traffic = new RoadTraffic(city, makeAICar, city.track ? ['lyra', 'vanta', 'solenne', 'wren'].filter(id => MODELS[id]).concat(BOOT_TRAFFIC).slice(0, 4) : BOOT_TRAFFIC, city.track ? 6 : [13, 23, 33][S.quality] * (mapId === 'coast' ? 1.5 : 1) | 0, rnd);
+    traffic = new RoadTraffic(city, makeAICar, city.track ? ['lyra', 'vanta', 'solenne', 'wren'].filter(id => MODELS[id]).concat(BOOT_TRAFFIC).slice(0, 4) : BOOT_TRAFFIC, city.track ? 6 : [22, 36, 50][S.quality] * (mapId === 'coast' ? 1.3 : 1) | 0, rnd);
     walkers = new RoadWalkers(city, MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
   }
   if (!city.track) setupHospital();
@@ -2404,4 +2673,4 @@ function updateV6(dt) {
   requestAnimationFrame(frame);
   for (const id of CAR_ORDER) await ensureModel(id).catch(() => {});   // rest of the line-up in the background
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, get blink() { return blink; }, setBlinkRaw: b => { blink = b; } };

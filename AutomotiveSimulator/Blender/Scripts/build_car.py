@@ -128,7 +128,7 @@ M["bar_r"] = mat("M_Light_BarR", (0.5, 0.0, 0.0), emission=(1.0, 0.02, 0.02), es
 M["bar_b"] = mat("M_Light_BarB", (0.0, 0.05, 0.5), emission=(0.05, 0.2, 1.0), estr=3)
 M["bar_a"] = mat("M_Light_BarA", (0.5, 0.3, 0.0), emission=(1.0, 0.55, 0.0), estr=3)
 M["bar_w"] = mat("M_Light_BarW", (0.8, 0.8, 0.8), emission=(1.0, 1.0, 1.0), estr=1)
-LIV = {"traffic": (0.98, 0.78, 0.02), "police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03)}
+LIV = {"traffic": (0.98, 0.78, 0.02), "police": (0.92, 0.92, 0.92), "dot": (0.95, 0.55, 0.02), "medic": (0.75, 0.03, 0.03), "bus": (0.98, 0.78, 0.02)}
 if S.get("livery"):
     M["livery"] = mat("M_Livery_" + S["livery"], LIV[S["livery"]], rough=0.35, coat=1.0)
     M["livery2"] = mat("M_Livery_Blue", (0.02, 0.12, 0.55), rough=0.35, coat=1.0)
@@ -408,7 +408,7 @@ bake(body)
 # ----------------------------------------------------------------------------- greenhouse
 def build_greenhouse():
     bm = bmesh.new()
-    xs = np.linspace(GH0, GH1, 40)
+    xs = np.linspace(GH0, GH1, max(40, int((GH1 - GH0) * 12)))
     G = S["glass"]
     rings = []
     for x in xs:
@@ -648,10 +648,20 @@ if S.get("livery"):
             else:
                 strip(ext, [(x, s_*3, zz) for x in np.linspace(AXLE_R + 0.15, AXLE_F - 0.15, 18)], (0, -s_, 0), 0.08, 0.0015, M["livery"], depth=0.004)
         if S["livery"] == "traffic": continue
-        word = {"police": "POLICE", "dot": "HIGHWAY SERVICE", "medic": "AMBULANCE"}[S["livery"]]
+        word = {"police": "POLICE", "dot": "HIGHWAY SERVICE", "medic": "AMBULANCE", "bus": "MERIDIAN TRANSIT"}[S["livery"]]
         tm = text_mesh(word, 0.11 if len(word) < 10 else 0.075, 0.003, 1.1)
         mtx = on_surface(((AXLE_F + AXLE_R)/2 + 0.05, s_*3, S["handle_z"] - 0.28), (0, -s_, 0), off=0.004)
         if mtx: ext.add_mesh(tm, mtx, M["gloss_black"] if S["livery"] != "medic" else M["bar_w"])
+if S.get("livery") == "bus":   # window pillars, destination sign, entry doors
+    M["bus_sign"] = mat("M_BusSign", (1.0, 0.55, 0.05), emission=(1.0, 0.55, 0.05), estr=6)
+    for s_ in (1, -1):
+        for x in np.arange(-3.3, 3.7, 1.15):
+            ext.box((0.08, 0.03, 1.45), loc=(x, s_*(S["gh_w"]*hw(x) - 0.005), 1.92), m=M["gloss_black"])
+    ext.box((0.05, 1.5, 0.22), loc=(4.33, 0, 2.58), rot=(0, -0.25, 0), m=M["gloss_black"])
+    ext.box((0.03, 1.3, 0.15), loc=(4.36, 0, 2.58), rot=(0, -0.25, 0), m=M["bus_sign"])
+    for x0 in (3.55, 0.15):   # double doors on the kerb side (right)
+        for e in (x0 - 0.55, x0, x0 + 0.55):
+            strip(ext, [(e, -3, z) for z in np.linspace(0.40, 2.60, 8)], (0, 1, 0), 0.04 if e != x0 else 0.025, 0.0015, M["gloss_black"], depth=0.006)
 if S.get("push_bar"):
     fx = LEN + 0.10
     for y in (-0.28, 0.28):
@@ -1379,7 +1389,8 @@ if DO_RENDER:
     ]
     if not HERO:
         k = LEN / 2.5
-        views = [(CAR, (5.4*k + 0.6, 4.0*k + 0.6, 1.55), (0.15, 0, 0.62), 50, {"out": "Cars"})]
+        tall = max(0.0, interp(ZTOP, 0) - 1.7)
+        views = [(CAR, (5.4*k + 0.6, 4.0*k + 0.6, 1.55 + tall), (0.15, 0, 0.62 + tall * 0.6), 50, {"out": "Cars"})]
         scene.cycles.samples = min(SAMPLES, 24)
     for name, loc, tgt, lens, opt in views:
         if only and name not in only.split(","): continue
