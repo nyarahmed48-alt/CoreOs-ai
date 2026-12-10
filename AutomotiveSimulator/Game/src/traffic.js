@@ -8,15 +8,21 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 export class Traffic {
   constructor(city, makeCar, types, count, rnd) {
-    this.city = city; this.R = rnd; this.cars = [];
-    for (let k = 0; k < count; k++) {
-      const v = makeCar(types[k % types.length]);
+    this.city = city; this.R = rnd; this.cars = []; this.makeCar = makeCar; this.types = types; this.base = count;
+    this.add(count);
+  }
+  // add n more cars (busy shifts); trimTo() takes the extras away again
+  add(n) {
+    const rnd = this.R, types = this.types;
+    for (let k = 0; k < n; k++) {
+      const v = this.makeCar(types[Math.floor(rnd() * types.length)]);
       const style = rnd() < 0.15 ? 0.8 : rnd() < 0.2 ? 1.25 : 1;   // cautious / normal / aggressive drivers
       const ai = { v, style, react: rnd() < 0.1 ? 2.6 : 0.35 + rnd() * 0.9, greenT: 0, i: 0, j: 0, d: [1, 0], off: 1.75, s: 0, len: 1, speed: 0, cruise: (10 + rnd() * 5) * style, phase: 'road', next: null, wait: 0, horn: 0, x: 0, z: 0, h: 0, spin: 0 };
       this.place(ai, true);
       this.cars.push(ai);
     }
   }
+  trimTo(n) { while (this.cars.length > n) { const a = this.cars.pop(); a.v.root.parent && a.v.root.parent.remove(a.v.root); } }
   valid(i, j, d) { const a = i + d[0], b = j + d[1]; return a >= 0 && b >= 0 && a <= N && b <= N; }
   pickNext(i, j, d) {
     const opts = DIRS.filter(e => this.valid(i, j, e) && !(e[0] === -d[0] && e[1] === -d[1]));
@@ -52,11 +58,11 @@ export class Traffic {
   spawnNear(ai, ref, back, opposite, lane) {
     const d = opposite ? [-ref.d[0], -ref.d[1]] : ref.d;
     let i = opposite ? ref.i + ref.d[0] : ref.i, j = opposite ? ref.j + ref.d[1] : ref.j;
-    const sRef = opposite ? 34 - ref.s : ref.s;            // where the scene is along this segment
+    const sRef = opposite ? (ref.len || 34) - ref.s : ref.s;            // where the scene is along this segment
     let sv = sRef - back;
     if (sv < 0) {                                          // spill back onto the previous block, heading straight on
       i -= d[0]; j -= d[1]; if (!this.valid(i, j, d)) return false;
-      this.startSeg(ai, i, j, d, lane ?? (opposite ? 1.75 : ref.off)); ai.next = d; ai.blink = 0; sv = ai.len + sv - 15; if (sv < 0) return false;
+      this.startSeg(ai, i, j, d, lane ?? (opposite ? 1.75 : ref.off)); ai.next = d; ai.blink = 0; sv = ai.len + sv; if (sv < 0) return false;
     } else this.startSeg(ai, i, j, d, lane ?? (opposite ? 1.75 : ref.off));
     ai.s = Math.min(sv, ai.len - 1); ai.speed = opposite ? ai.cruise * 0.6 : 0; ai.wait = 0; return true;
   }
@@ -78,7 +84,7 @@ export class Traffic {
   // a junction run by hand (signals out): each approach direction has its own GO / STOP
   lightFor(ai) {
     const J = this.junc;
-    if (J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j) return J.go.has(ai.d[0] + ',' + ai.d[1]) ? 'Green' : 'Red';
+    if (J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j) { const k = ai.d[0] + ',' + ai.d[1]; if (!J.go.has(k)) return 'Red'; if (J.busy && [...J.busy].some(b => b !== k)) return 'Red'; return 'Green'; }   // wait for the box to clear
     return this.city.state[ai.d[0] !== 0 ? 'A' : 'B'];
   }
   // stack a car in the queue on one approach of a node (used to build jams)
@@ -92,12 +98,15 @@ export class Traffic {
     for (const ai of this.cars) {
       if (ai.asleep) { ai.v.root.visible = false; continue; }
       const dodging = (ai.dodgeC || 0) > 1;
+      ai.boxStuck = ai.phase === 'turn' && ai.speed < 0.3 ? (ai.boxStuck || 0) + dt : 0;
+      if (ai.boxStuck > 2.5) ai.squeeze = 3; else if (ai.squeeze > 0) ai.squeeze -= dt; if (ai.phase !== 'turn') ai.squeeze = 0;
       // leader search
       const hx = Math.cos(ai.h), hz = -Math.sin(ai.h);
       let gap = 99;
       for (const o of all) {
         if (o.ref === ai) continue;
         if (dodging && o.ref && (o.ref.stalled || (ai.ghost > 0 && Math.cos(o.ref.h - ai.h) < 0))) continue;
+        if (ai.squeeze > 0 && o.ref && typeof o.ref === 'object' && (o.ref.phase === 'turn' || o.ref.squeeze > 0)) continue;   // gridlocked in a junction box: squeeze out
         const rx = o.x - ai.x, rz = o.z - ai.z;
         const ahead = rx * hx + rz * hz; if (ahead <= 0 || ahead > 30) continue;
         const lat = Math.abs(rx * hz - rz * hx);

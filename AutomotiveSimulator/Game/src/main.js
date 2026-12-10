@@ -957,7 +957,7 @@ function updateHUD(dt) {
   $('dmgT').innerHTML = (w ? w + ' · ' : '') + hot + tyr + (surfName !== 'road' && !foot ? surfName + ' · ' : '') + `Damage ${Math.round(pv.damage * 100)}%`;
   $('money').textContent = money();
   $('rep').textContent = '★ ' + save.rep.toFixed(1);
-  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school', sweep: 'Street sweeper' })[duty] + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
+  const m = $('mode'); m.textContent = duty ? ({ police: 'Traffic police', patrol: 'Patrol police', medic: 'Paramedic', dot: 'Highway service', courier: 'Courier', bus: 'Bus driver', school: 'Driving school', sweep: 'Street sweeper' })[duty] + (flowPost && duty === 'police' ? ' 2' : '') + (foot ? ' · 🚶' : '') : foot ? 'On foot' : city.track ? (MAPS[save.map] || {}).name : taxiOn ? 'Taxi on duty' : 'Free roam'; m.className = taxiOn || duty ? 'taxi' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (pv.fuel <= 0 && !overlay && !paused) { toast('Out of fuel — open the menu to call a tow', 2); }
 }
@@ -1170,7 +1170,7 @@ function placeBumpProps() {
   const bm = [], sg = [], Yv = new THREE.Vector3(0, 1, 0);
   for (const b of city.bumps || []) {
     const rot = Math.atan2(-b.fz, b.fx), lx = -b.fz, lz = b.fx, n = Math.ceil(b.hw * 2);
-    for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2); bm.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + lx * o, 0.02, b.z + lz * o), new THREE.Quaternion().setFromAxisAngle(Yv, rot), new THREE.Vector3(1, 1, 1))); }
+    for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2); bm.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + lx * o, 0.02, b.z + lz * o), new THREE.Quaternion().setFromAxisAngle(Yv, rot), new THREE.Vector3(1, 1.45, 1))); }
     for (const sd of [-1, 1]) sg.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + lx * sd * (b.hw + 1.4) - b.fx * sd * 14, 0, b.z + lz * sd * (b.hw + 1.4) - b.fz * sd * 14), new THREE.Quaternion().setFromAxisAngle(Yv, rot + (sd > 0 ? 0 : Math.PI)), new THREE.Vector3(1, 1, 1)));
   }
   propInstances('PROP_SpeedBump', bm); propInstances('PROP_SignBump', sg);
@@ -1180,7 +1180,7 @@ function updateSuspension(dt) {
   bumpT -= dt; if (bumpT <= 0) { bumpT = 0.4; nearBumps = (city.bumps || []).filter(b => Math.hypot(b.x - pv.x, b.z - pv.z) < 60); }
   const vz0 = pv.sus ? pv.sus.vz : 0;
   const su = pv.suspend(dt, roadAt);
-  thudCD -= dt; if (Math.abs(su.vz - vz0) > 0.12 && thudCD <= 0 && pv.speed > 1.5) { thudCD = 0.25; audio.burst(110, 0.22, Math.min(0.5, Math.abs(su.vz - vz0) * 1.5), 'lowpass'); }
+  thudCD -= dt; const jolt = Math.abs(su.vz - vz0); if (jolt > 0.12 && thudCD <= 0 && pv.speed > 1.5) { thudCD = 0.25; audio.burst(110, 0.22, Math.min(0.7, jolt * 1.8), 'lowpass'); if (jolt > 0.14) { shake = Math.max(shake, Math.min(0.14, jolt * 0.12)); buzz(Math.min(90, 25 + jolt * 30)); } }
 }
 // windscreen raindrops (screen-space, cockpit view) cleared by the wiper sweep
 const dropsCv = document.createElement('canvas'); dropsCv.id = 'drops';
@@ -1243,7 +1243,7 @@ function renderPhone() {
     body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%</div>` +
       [['auto', 'Automatic'], ['clear', '☀ Clear'], ['rain', '🌧 Rain'], ['storm', '⛈ Storm']].map(([k, n]) => `<button class="ph-row ${S.weather === k ? 'sel' : ''}" data-w="${k}"><b>${n}</b></button>`).join('');
   } else if (phoneApp === 'mode') {
-    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['sweep', '🧹 Street sweeper', 'Clean littered streets with the brush truck'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
+    body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic (yellow-check SUV)'], ['flow', '🚦 Traffic police 2', 'Endless rush hour: run the busiest crossroads by hand'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['sweep', '🧹 Street sweeper', 'Clean littered streets with the brush truck'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
       .map(([k, n, d]) => `<button class="ph-row ${(k === duty) || (k === 'taxi' && taxiOn) || (k === 'free' && !duty && !taxiOn) ? 'sel' : ''}" data-m="${k}"><b>${n}</b><small>${d}${k !== 'free' ? ' · ' + RANKS[rankOf(k)][0] + ' (' + (save.career[k] || 0) + ' jobs)' : ''}</small></button>`).join('');
   } else if (phoneApp === 'radio') {
     body = back + `<h4>Radio</h4><div class="ph-card">♪ ${radio.name}</div><button class="ph-row" data-r="1"><b>Next station ▶</b></button>`;
@@ -1601,14 +1601,15 @@ function updateIncident(dt) {
   }
   // the player works the scene
   const stopped = pv.speed < 2, lit = emerg > 0;
-  if (d < 60 && !lit && pv.speed < 6 && (I.warn = (I.warn || 0) - dt) <= 0) { I.warn = 4; I.pen += 1; toast('Lights on (L) to protect the scene', 1.4); }
+  if (!I.endless && d < 60 && !lit && pv.speed < 6 && (I.warn = (I.warn || 0) - dt) <= 0) { I.warn = 4; I.pen += 1; toast('Lights on (L) to protect the scene', 1.4); }
   if (k === 'secure') { if (d < 40 && stopped && lit) { I.prog += dt / 2; if (I.prog >= 1) { rsay(ME(), `${ME()}, 10-23 at the ${I.kind.toLowerCase()}. Securing the scene.`, { me: 1, always: 1 }); nextStep(); } } }
   else if (st.radio) { if (radioStepDone(I, k)) nextStep(); else if (!I.req[k] && I.stepT > 25 && (I.nag = (I.nag || 0) - dt) <= 0) { I.nag = 20; toast('Use the police radio (📻 / B) to ' + st.txt.toLowerCase(), 2); } }
   else if (k === 'junction') {
     const J = I.junc;
     if (foot && footDist(I.x, I.z) < 40) {
       if (J.mode !== 'manual') { J.mode = 'manual'; J.go.clear(); feedJunction(I, 2); I.feedT = 0; toast('You are in charge. Tap a side to let it GO, tap again to STOP it.', 2.6); }
-      if ((I.feedT += dt) > 22) { I.feedT = 0; const q = junctionQueues(J); if (Object.values(q).reduce((a, b) => a + b, 0) < 5) feedJunction(I, 2); }
+      if ((I.feedT += dt) > (I.endless ? 2.5 : 22)) { I.feedT = 0; const q = junctionQueues(J); if (Object.values(q).reduce((a, b) => a + b, 0) < (I.endless ? 30 : 5)) feedJunction(I, I.endless ? 3 : 2); }
+      if (I.endless) { flowPostTick(I, dt); return; }
       I.prog = Math.min(1, jPassed(J) / jNeed(I));
       if (junctionDone(I)) { J.go = new Set(J.ap.map(jKey)); nextStep(); toast('Junction cleared! Now reset the signals.', 2.2); }
     } else { if (J.mode === 'manual' && footDist(I.x, I.z) > 60) J.mode = 'out'; if ((I.footNag = (I.footNag || 0) - dt) <= 0 && d < 60) { I.footNag = 8; toast('Get out (🚪 OUT) and walk into the junction to direct traffic', 1.8); } }
@@ -1616,7 +1617,8 @@ function updateIncident(dt) {
   else if (k === 'direct') {
     if (foot && footDist(I.x, I.z) < 45) {
       if (!I.flow) { I.flow = { with: 'stop', against: 'go' }; feedScene(I, 10, 8); I.feedT = 0; }
-      if ((I.feedT += dt) > 6 && (I.qWith || 0) + (I.qAg || 0) < 8) { I.feedT = 0; feedScene(I, 6, 5); }
+      if ((I.feedT += dt) > 6 && (I.qWith || 0) < 6) { I.feedT = 0; feedScene(I, 6, 0); }
+      if ((I.feedA = (I.feedA || 0) + dt) > 3 && (I.qAg || 0) < 5) { I.feedA = 0; feedScene(I, 0, 5); }
       const need = I.backup ? 5 : 7; I.prog = Math.min(1, ((I.passed || 0) / need) * 0.7 + Math.min(1, (I.agPassed || 0) / 3) * 0.3);
       if (directDone(I) || (I.stepT > 160 && (I.passed || 0) >= 2)) { I.flow = { with: 'go', against: 'go' }; nextStep(); I.flow = null; toast('Traffic is flowing again. Collect the cones.', 2); }
     } else if ((I.footNag = (I.footNag || 0) - dt) <= 0 && d < 60) { I.footNag = 8; toast('Get out (🚪 OUT) and walk to the scene to direct traffic', 1.8); }
@@ -1775,9 +1777,12 @@ function updateIncidents(dt) {
 }
 let phoneT = 0;
 async function setDuty(m) {
-  const CARFOR = { police: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren', sweep: 'sweep' }, want = CARFOR[m] || null;
+  const CARFOR = { police: 'vigil', flow: 'vigil', patrol: 'sentinel', medic: 'medic', dot: 'warden', bus: 'transit', school: 'wren', sweep: 'sweep' }, want = CARFOR[m] || null;
   if ((want || m === 'courier') && city.track) { toast('No work on the race track', 1.2); return; }
+  if (m === 'flow' && !city.grid) { toast('Traffic police 2 works in Meridian City (choose it in Maps)', 2); return; }
   if (foot) toggleFoot();
+  if (flowPost) endFlowPost();
+  if (m === 'flow' && incident) resolveIncident(false);
   if (duty && duty !== m) {   // going off the previous shift
     if (duty === 'medic' && med) { med = null; patientMesh && (patientMesh.visible = false); marker.visible = false; gpsTarget = null; }
     if (work) endWork(false, 'Shift ended'); if (trail) { const t = detachTrailer(); if (t.kind === 'box') scene.remove(t.root); }
@@ -1788,6 +1793,7 @@ async function setDuty(m) {
   if (want) {
     if (save.current !== want) { if (!dutyPrev) dutyPrev = save.current; toast('Collecting your ' + CARS[want].cls.toLowerCase() + '…', 1); await ensureModel(want); spawnPlayer(want); }
     duty = m; workT = 6;
+    if (m === 'flow') { duty = 'police'; if (!spawnFlowPost()) { toast('No crossroads free right now, try again', 1.6); duty = null; } return; }
     if (m === 'police') { incT = Math.min(incT, 6); toast('🚓 Traffic police: crashes and jams. Get out (🚪) to work the scene. Radio 📻 (B).', 3); rsay('Traffic 12', 'Traffic 12, 10-8, starting shift.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Traffic 12, good morning.', { always: 1 }); }
     else if (m === 'patrol') { toast('👮 Patrol police: speeders, stolen cars and calls. Lights (L) to pull people over.', 3); rsay('Meridian 12', 'Meridian 12, 10-8, on patrol.', { me: 1, always: 1 }); later(2.5, 'Dispatch', 'Copy Meridian 12.', { always: 1 }); }
     else if (m === 'dot') { toast('🚧 Highway service: beacons on (LIGHTS) at every job, then get out and work.', 3); rsay('Highway 12', 'Highway 12, in service.', { me: 1, always: 1 }); }
@@ -1994,6 +2000,12 @@ const footDist = (x, z) => foot ? Math.hypot(foot.x - x, foot.z - z) : 1e9;
 // ---------------- traffic control at a scene: choose which side stops and which side goes
 const flowEl = document.createElement('div'); flowEl.id = 'flow'; document.body.appendChild(flowEl);
 flowEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b && incident && incident.junc && b.dataset.side && b.dataset.side.startsWith('j:')) { const J = incident.junc, k = b.dataset.side.slice(2); if (k === 'stop') J.go.clear(); else if (k === 'next') { const q = incident.jq || {}, cur = [...J.go][0]; let best = null, bq = -1; for (const d of J.ap) { const dk = jKey(d); if (dk === cur && J.ap.length > 1) continue; if ((q[dk] || 0) > bq) { bq = q[dk] || 0; best = dk; } } J.go.clear(); if (best) J.go.add(best); } else if (J.go.has(k) && J.go.size === 1) J.go.clear(); else { J.go.clear(); J.go.add(k); } audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); return; } if (!b || !incident || !incident.flow) return; const s = b.dataset.side; incident.flow[s] = incident.flow[s] === 'go' ? 'stop' : 'go'; audio.burst(3200, 0.12, 0.25, 'highpass'); renderFlow(true); });
+// angle of a world point as seen from the player's view (0 = straight ahead, + = to the right)
+function povAngle(x, z) {
+  const px = foot ? foot.x : pv.x, pz = foot ? foot.z : pv.z, yaw = foot ? (foot.cy ?? foot.h) + look.yaw : pv.h;
+  const sx = x - px, sz = z - pz; return Math.atan2(sx * Math.sin(yaw) + sz * Math.cos(yaw), sx * Math.cos(yaw) - sz * Math.sin(yaw));
+}
+const povWord = a => Math.abs(a) < Math.PI / 4 ? '⬆ Ahead' : Math.abs(a) > Math.PI * 3 / 4 ? '⬇ Behind' : a > 0 ? '➡ Right' : '⬅ Left';
 function flowPanelOn() { const I = incident; return !!(I && duty === 'police' && foot && (curStep() === 'direct' || curStep() === 'junction') && footDist(I.x, I.z) < 45); }
 let flowT = 0;
 function renderFlow(force) {
@@ -2002,10 +2014,13 @@ function renderFlow(force) {
   flowEl.classList.toggle('j', !!incident.junc); if (incident.junc) flowEl.style.display = 'grid';
   if (incident.junc) { flowEl.innerHTML = junctionPanelHTML(incident); return; }
   const I = incident, F = I.flow, need = I.backup ? 5 : 7;
-  const btn = (s, name, q) => `<button data-side="${s}" class="${F[s]}"><small>${name}</small><b>${F[s] === 'go' ? '🟢 GO' : '✋ STOP'}</b><small>${q} waiting</small></button>`;
-  flowEl.innerHTML = btn('with', '⬆ Blocked lane', I.qWith || 0)
+  const fx = Math.cos(I.h), fz = -Math.sin(I.h);
+  const aW = povAngle(I.x - fx * 40, I.z - fz * 40), aA = povAngle(I.x + fx * 40, I.z + fz * 40);
+  const btn = (s, name, q, a) => `<button data-side="${s}" class="${F[s]}"><small>${povWord(a)} · ${name}</small><b>${F[s] === 'go' ? '🟢 GO' : '✋ STOP'}</b><small>${q} waiting</small></button>`;
+  const bw = btn('with', 'blocked lane', I.qWith || 0, aW), ba = btn('against', 'oncoming', I.qAg || 0, aA);
+  flowEl.innerHTML = (aW <= aA ? bw : ba)
     + `<div class="mid"><b>${I.passed || 0}/${need}</b> through<br><b>${I.agPassed || 0}/3</b> oncoming<br><small>Never let both sides go</small></div>`
-    + btn('against', '⬇ Oncoming lane', I.qAg || 0);
+    + (aW <= aA ? ba : bw);
 }
 const sideOf = (a, I) => Math.cos(a.h - I.h) > 0 ? 'with' : 'against';
 function updateFlow(dt) {
@@ -2024,13 +2039,13 @@ function updateFlow(dt) {
     else { const al = along; if (al > -40 && al < 120) A.push([a, al]); }
   }
   // who is inside the single-lane section right now (they always get to finish)
-  const wIn = W.some(([a, al]) => (a.dodgeC || 0) > 1 && al < 34 && al > -24), aIn = A.some(([a, al]) => al < 36 && al > -30 && a.speed > 0.5);
+  const wIn = W.some(([a, al]) => (a.dodgeC || 0) > 1 && al < 34 && al > -24), aIn = A.some(([a, al]) => a.phase === 'road' && al < 36 && al > -30 && a.speed > 0.5);
   let qW = 0, qA = 0;
   for (const [a, al] of W) {
     if (!I.closed && !F) continue;
     const go = F && F.with === 'go', mid = (a.dodgeC || 0) > 1 && al < 34;
     if (mid || (go && !(aIn && al > 34))) {
-      if (al < 46 && al > -24) { a.dodge = a.off + 1.75; if (al > 0) a.flowSeen = true; }
+      if (al < 46 && al > -24) { if (Math.abs(a.off - I.ai.off) < 1) a.dodge = a.off + 1.75; if (al > 0) a.flowSeen = true; }   // only the blocked lane swings out
       else if (al >= 46 && go) { /* rolling up to the cones */ }
       if (go && aIn && al > 34 && al < 50) a.holdAt = Math.max(0, al - 36);
       if (a.flowSeen && al < -7) { a.flowSeen = false; I.passed = (I.passed || 0) + 1; }
@@ -2039,7 +2054,7 @@ function updateFlow(dt) {
   for (const [a, al] of A) {
     if (!F) continue;
     const stop = F.against === 'stop';
-    if ((stop || wIn) && al > 30) { a.holdAt = Math.max(0, al - 34); if (a.speed < 0.5) qA++; }
+    if ((stop || wIn) && al > 30 && a.phase === 'road') { a.holdAt = Math.max(0, al - 34); if (a.speed < 0.5) qA++; }
     if (al > 0) a.flowSeenA = true; if (a.flowSeenA && al < -12) { a.flowSeenA = false; I.agPassed = (I.agPassed || 0) + 1; }
   }
   I.qWith = qW; I.qAg = qA;
@@ -2472,6 +2487,7 @@ function updateJunction(I, dt) {
   }
   // two cars from different sides meeting in the box = near miss
   const box = traffic.cars.filter(a => a.phase === 'turn' && a.plan && a.plan.bi === J.i && a.plan.bj === J.j && a.jFrom);
+  J.busy = new Set(box.filter(a => a.speed > 0.3).map(a => a.jFrom));
   for (let x = 0; x < box.length; x++) for (let y = x + 1; y < box.length; y++) {
     const A = box[x], B = box[y]; if (A.jFrom === B.jFrom) continue;
     if (Math.hypot(A.x - B.x, A.z - B.z) < 2.8 && (J.nearT || 0) <= 0) {
@@ -2484,18 +2500,54 @@ function updateJunction(I, dt) {
   if (J.mode === 'manual' && I.player) for (const d of J.ap) { const k = jKey(d); if (q[k] > 4 && !J.go.has(k) && ((J.honk ||= {})[k] = (J.honk[k] || 0) - dt) <= 0) { J.honk[k] = 10 + rnd() * 6; audio.distantHorn(); } }
 }
 function endJunction(I) { if (I && I.junc && traffic.junc === I.junc) traffic.junc = null; }
+// ---------------- Traffic police 2: an endless rush-hour post at the busiest crossroads
+let flowPost = false;
+function spawnFlowPost() {
+  if (!city.grid || !traffic.queueAt || traffic.junc) return false;
+  const m = N / 2, opts = [];
+  for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) if (junctionApproaches(i, j).length === 4) opts.push([Math.abs(i - m) + Math.abs(j - m) + rnd() * 1.5, i, j]);
+  if (!opts.length) return false;
+  opts.sort((a, b) => a[0] - b[0]); const [, i, j] = opts[0], c = nodePos(i, j), ap = junctionApproaches(i, j);
+  const J = { i, j, go: new Set(), passed: {}, mode: 'out', t: 0, ap }; traffic.junc = J;
+  const K = KINDS.find(k => k.k === 'junction');
+  const I = { junc: J, x: c.x, z: c.z, h: Math.atan2(-ap[0][1], ap[0][0]), K, kind: 'Rush-hour control', steps: ['junction'], step: 0, stepT: 0, hold: 0, prog: 0, req: {}, units: [], objs: [], debris: [], t: 0, pen: 0, street: pick(STREETS) + ' & ' + pick(STREETS), injured: false, player: true, autoT: 1e9, sides: 4, endless: true, earned: 0, paidN: 0, waitT: {} };
+  const am = new THREE.MeshBasicMaterial({ color: 0xffa000, toneMapped: false });
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const mm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), am); mm.position.set(c.x + sx * 8.5, 5.4, c.z + sz * 8.5); scene.add(mm); I.objs.push(mm); }
+  I.amber = am; incident = I; flowPost = true;
+  traffic.add(S.quality > 1 ? 44 : S.quality > 0 ? 34 : 24);   // rush hour: extra cars in town, fed to your junction
+  feedJunction(I, 8);
+  gpsTarget = new THREE.Vector3(c.x, 0, c.z);
+  rsay('Dispatch', `${num(ME())}, signals are down at ${I.street}, the busiest crossroads in the city. Take the post and keep it moving.`, { always: 1 });
+  toast(`🚦 Traffic police 2: drive to ${I.street} (GPS), get out and run the junction. Every car through pays. It never ends.`, 3.6); audio.chime();
+  return true;
+}
+function flowPostTick(I, dt) {
+  const J = I.junc, p = jPassed(J), n = p - I.paidN;
+  if (n > 0) { I.paidN = p; const e = Math.round(n * 9 * careerPay('police')); if (!S.sandbox) save.money += e; I.earned += e; if (p % 10 === 0) { persist(); careerAdd('police'); } }
+  const q = I.jq || {};
+  for (const d of J.ap) {           // a side left waiting too long gets angry
+    const k = jKey(d); I.waitT[k] = J.go.has(k) || !q[k] ? 0 : (I.waitT[k] || 0) + dt;
+    if (I.waitT[k] > 45 && q[k] > 6) { I.waitT[k] = 20; I.pen += 1; audio.distantHorn(); toast(`😡 ${povWord(povAngle(I.x - d[0] * 16, I.z - d[1] * 16)).slice(2)} side has waited too long!`, 1.8); }
+  }
+  I.prog = 0;
+}
+function endFlowPost() {
+  const I = incident; flowPost = false;
+  if (I && I.endless) { toast(`🚦 Post closed · ${jPassed(I.junc)} cars through · earned ${fmt(I.earned)}`, 3); resolveIncident(false); persist(); }
+  traffic.trimTo(traffic.base);
+}
 // layout of the panel follows where you are looking: the side in front of you is the top button
 function junctionPanelHTML(I) {
-  const J = I.junc, yaw = foot ? (foot.cy ?? foot.h) + look.yaw : pv.h, fx = Math.cos(yaw), fz = -Math.sin(yaw), rx = Math.sin(yaw), rz = Math.cos(yaw);
+  const J = I.junc, C = nodePos(J.i, J.j);
   const cells = Array(9).fill('<div></div>'), q = I.jq || {};
   let busy = null, bq = 0; for (const d of J.ap) { const n = q[jKey(d)] || 0; if (n > bq) { bq = n; busy = jKey(d); } }
   const where = { 1: ['Ahead', '⬇'], 5: ['Right', '⬅'], 7: ['Behind', '⬆'], 3: ['Left', '➡'] };
   for (const d of J.ap) {
-    const sx = -d[0], sz = -d[1], a = Math.atan2(sx * rx + sz * rz, sx * fx + sz * fz);
+    const a = povAngle(C.x - d[0] * 16, C.z - d[1] * 16);
     const cell = Math.abs(a) < Math.PI / 4 ? 1 : Math.abs(a) > Math.PI * 3 / 4 ? 7 : a > 0 ? 5 : 3, k = jKey(d), go = J.go.has(k);
     cells[cell] = `<button data-side="j:${k}" class="${go ? 'go' : 'stop'}${!go && k === busy ? ' busy' : ''}"><small>${where[cell][1]} ${where[cell][0]}</small><b>${go ? '🟢 GO' : '✋ STOP'}</b><small>${q[k] || 0} waiting</small></button>`;
   }
-  cells[4] = `<button data-side="j:next" class="mid nx"><small>${jPassed(J)}/${jNeed(I)} through</small><b>NEXT ▶</b><small>busiest side</small></button>`;
+  cells[4] = `<button data-side="j:next" class="mid nx"><small>${I.endless ? jPassed(J) + ' through · ' + fmt(I.earned || 0) : jPassed(J) + '/' + jNeed(I) + ' through'}</small><b>NEXT ▶</b><small>busiest side</small></button>`;
   cells[8] = `<button data-side="j:stop" class="mid as"><b>✋</b><small>ALL STOP</small></button>`;
   return cells.join('');
 }

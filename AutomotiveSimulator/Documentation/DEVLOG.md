@@ -300,3 +300,10 @@
 
 ### Session 7e — busier traffic direction
 - Directing traffic at a breakdown now fills BOTH lanes on each side, packed close (10 cars behind, 8 oncoming), and tops up every 6 s while fewer than 8 are waiting (it used to be 4+4, refilled every 25 s).
+
+### Session 7f — Traffic police 2, view-based panels, rougher bumps
+- New job **Traffic police 2** (phone → Jobs): an endless rush-hour post at the most central 4-way crossroads. It adds 24–44 extra cars to town (depending on quality setting) and keeps feeding all four queues. It pays $9 per car through, angry horns and a penalty when a side waits more than 45 s, and the post closes when you change job.
+- The lane buttons follow your view: the junction panel and the breakdown panel both place each side where it actually is from where you stand and look, and recalculate as you move.
+- Breakdown traffic direction: the oncoming side refills every 3 s. Fixed oncoming spawns failing on blocks longer than 34 m. Only the blocked lane swings out, and oncoming cars aren't held inside the junction box (this fixed a deadlock).
+- Junctions under manual control: a side only enters once the box is clear of other sides' moving cars, and cars stuck in a box for 2.5 s squeeze out for 3 s (no more total gridlock).
+- Speed bumps are 10 cm and sharper-edged (were 7 cm), so the body moves about twice as much. Each bump adds a camera jolt and a short phone vibration, and the bump models are taller to match.

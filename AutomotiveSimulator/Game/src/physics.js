@@ -209,17 +209,17 @@ export class Vehicle {
       s.vz += F / m * h; s.vp += Mp / Ip * h; s.vr += Mr / Ir * h;
       s.z += s.vz * h; s.p += s.vp * h; s.r += s.vr * h;
     }
-    s.z = Math.max(-0.12, Math.min(0.12, s.z)); s.p = Math.max(-0.09, Math.min(0.09, s.p)); s.r = Math.max(-0.09, Math.min(0.09, s.r));
+    s.z = Math.max(-0.16, Math.min(0.16, s.z)); s.p = Math.max(-0.12, Math.min(0.12, s.p)); s.r = Math.max(-0.09, Math.min(0.09, s.r));
     return s;
   }
 }
 
-// Speed bumps: { x, z, fx, fz, hw } -> 7 cm hump, 0.5 m long. Fine road texture adds a few millimetres.
+// Speed bumps: { x, z, fx, fz, hw } -> 10 cm hump, sharp-edged, 0.5 m long. Fine road texture adds a few millimetres.
 export function roadHeight(bumps, x, z) {
   let h = 0.0035 * Math.sin(x * 2.9 + z * 1.3) * Math.sin(z * 3.7 - x * 0.9) + 0.002 * Math.sin(x * 11.3 + z * 7.1);
   for (const b of bumps) {
     const dx = x - b.x, dz = z - b.z, al = dx * b.fx + dz * b.fz;
-    if (al > -0.25 && al < 0.25 && Math.abs(-dx * b.fz + dz * b.fx) < b.hw) h += 0.07 * Math.pow(Math.cos(al * Math.PI * 2), 1.2);
+    if (al > -0.25 && al < 0.25 && Math.abs(-dx * b.fz + dz * b.fx) < b.hw) h += 0.10 * Math.pow(Math.cos(al * Math.PI * 2), 0.7);
   }
   return h;
 }
