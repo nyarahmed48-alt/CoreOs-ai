@@ -97,14 +97,14 @@ export class Vehicle {
     Fxf -= bk * this.bias; Fxr -= bk * (1 - this.bias);
     if (this.hand > 0) Fxr -= this.hand * m * G * 0.5 * Math.tanh(u * 3);
     // tyre temperature and wear, road surface, front lift at speed
-    const tT = this.tyreT, tg = tT < 65 ? 0.86 + 0.14 * Math.max(0, tT - 15) / 50 : tT > 115 ? Math.max(0.78, 1 - (tT - 115) / 90) : 1;
-    const base = this.mu * this.grip * this.surf * tg * (0.8 + 0.2 * this.wear);
+    const tT = this.tyreT, tg = tT < 65 ? 0.94 + 0.06 * Math.max(0, tT - 15) / 50 : tT > 115 ? Math.max(0.78, 1 - (tT - 115) / 90) : 1;
+    const base = 1.2 * this.mu * this.grip * this.surf * tg * (0.88 + 0.12 * this.wear);   // 1.2: grippier road tyres all round
     // lateral load transfer: the axle carrying more of the roll moment loses grip (load sensitivity)
     const track = g.halfW * 1.7, dN = Math.abs(m * this.ay * s.cg / track);
-    const lsF = Math.max(0.68, 1 - 0.32 * (dN * this.rollF / Math.max(Nf * 0.5, 1)) ** 2);
-    const lsR = Math.max(0.68, 1 - 0.32 * (dN * (1 - this.rollF) / Math.max(Nr * 0.5, 1)) ** 2);
+    const lsF = Math.max(0.8, 1 - 0.2 * (dN * this.rollF / Math.max(Nf * 0.5, 1)) ** 2);
+    const lsR = Math.max(0.8, 1 - 0.2 * (dN * (1 - this.rollF) / Math.max(Nr * 0.5, 1)) ** 2);
     const lift = s.down ? 1 : 1 - Math.min(0.07, spd * spd / 36000);
-    const muF = base * lsF * lift, muR = base * lsR * (this.hand > 0 ? 0.5 : 1);
+    const muF = base * lsF * lift, muR = base * lsR * (this.hand > 0 ? 0.5 : 1.3);   // rear a touch grippier: planted, not tail-happy (handbrake still slides)
     this.lsF = lsF; this.lsR = lsR;
     const capF = muF * Nf, capR = muR * Nr;
     // --- driver aids
@@ -141,7 +141,7 @@ export class Vehicle {
     const ar = Math.atan2(wr, uu);
     const tyre = (alpha, N, mu, used) => {
       const left = Math.sqrt(Math.max(0.05, 1 - (used / (mu * N)) ** 2));
-      return -mu * N * left * Math.sin(1.45 * Math.atan(9 * alpha));
+      return -mu * N * left * Math.sin(1.32 * Math.atan(10 * alpha));   // gentler fall-off past the peak: less snap into a slide
     };
     const Fyf = tyre(af, Nf, muF, Fxf) * (1 - 0.75 * this.lockF), Fyr = tyre(ar, Nr, muR, Fxr);
     const cd = Math.cos(delta), sd = Math.sin(delta);

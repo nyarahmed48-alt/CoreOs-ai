@@ -395,3 +395,18 @@
   - Offline, 12% steer: yaw after 0.3 s at 150 km/h goes from 11.0 to 17.4 °/s; at 100 km/h from 14.6 to 19.5 °/s.
   - The steady-state radius is grip-limited (about 0.8 g), so turn-in is quicker but the cornering limit is unchanged.
 - Published version 1796983496-f0c1.
+
+## Session 7r — More grip, less sliding
+- Tyres:
+  - Base grip ×1.2.
+  - Cold-tyre penalty 0.86 → 0.94.
+  - Worn tread costs at most 12% (was 20%).
+  - Load-sensitivity loss 0.32 → 0.2, floor 0.68 → 0.8.
+  - Gentler fall-off past the slip peak (`sin(1.32·atan(10α))`).
+- Rear axle ×1.3 (handbrake still halves it), so more grip doesn't turn into oversteer.
+- Sport tyre upgrade steps 0.07/0.14 → 0.12/0.25.
+- Offline at 70 km/h:
+  - Max lateral g 0.87 → 1.10 (Vigil with tyres 0.95 → 1.36; Harrier 1.17 → 1.41).
+  - Body slide at full lock 10–13° → 3–4°.
+  - Handbrake turn still slides about 30°. Turn-in response unchanged.
+- Published version 1796989944-57e5.

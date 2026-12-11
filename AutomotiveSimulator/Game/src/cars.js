@@ -83,7 +83,7 @@ export const RIMS = ['#2a2c30', '#c8cacc', '#0a0a0a', '#8a6a3a', '#b01818', '#e8
 export const LEATHERS = ['#5a2410', '#0e0d0d', '#6e1212', '#c8b89a', '#28344a'];
 export const UPGRADES = {
   engine: { label: 'Engine tune', steps: [0, 0.12, 0.24, 0.36], cost: [0, 2500, 6000, 12000] },
-  tyres: { label: 'Sport tyres', steps: [0, 0.07, 0.14], cost: [0, 1500, 4000] },
+  tyres: { label: 'Sport tyres', steps: [0, 0.12, 0.25], cost: [0, 1500, 4000] },
   brakes: { label: 'Big brakes', steps: [0, 0.15, 0.3], cost: [0, 1200, 3500] },
   weight: { label: 'Weight reduction', steps: [0, 0.05, 0.1], cost: [0, 2000, 6000] },
 };
