@@ -431,3 +431,22 @@ Nyar sent three screen recordings of sound effects (YouTube/Google). They were a
 - LIGHTS now cycles lights → wail → yelp → off.
 - Emergency vehicles (police, ambulance, DOT trucks) get an air horn on HORN: three detuned sawtooth reeds at 233/277/311 Hz with a pitch swoop. Measured 312 Hz.
 - Published version 1797007321-79a7.
+
+## Session 7t — Remodelled buildings, pit services on the straight
+**City kit remodel** (`build_city_kit.py`; 32 pieces, about 42k tris for the whole kit)
+- Facade detail lines up with the painted windows; UVs are world-space, one tile = 4 bays × 4 floors = 12 m:
+  - Punched (brick/plaster): stone sills under every window.
+  - Ribbon (concrete): continuous ledges.
+  - Curtain (glass): vertical fins every 3 m and spandrel lines every floor.
+- Stone plinth, cornice, front entrance with canopy, wall lamps and steps. Setback terraces get glass railings; the tower crown gets a lit band and a red beacon. Balconies get handrails.
+- Roofs: parapet coping, AC units with fans, stair core with door, timber water tank on brick/plaster blocks, solar panels on concrete offices, antenna.
+- Shops: striped sloped awnings, a sign board with a plain-word name (CORNER MARKET, HARBOR CAFE, PHARMACY, MERIDIAN BAKERY; no logos), planters.
+- Houses: door surround, porch with posts and roof, chimney, gutters, window boxes, mailbox.
+- Garage (Torque & Tint): open middle bay with a tiled floor, yellow two-post lift, tool wall and chest, strip lights, air compressor, customer bays, and a REPAIR . TUNE . PAINT roadside pylon.
+- Fuel station: canopy downlights, pump screens and hoses, shop fascia (SHOP . COFFEE), AIR machine, bins.
+- Fixed: rooftops on the lots were centred on the pad instead of the building, which gave a big floating roof slab. `rooftop(..., at=)` now offsets them. Sign boards use a non-metal dark material.
+
+**Endless Straight**
+- Pit garage (repair, tune, paint, upgrades: the full garage menu) and pit fuel, inside the loop 120–190 m before the start line.
+- `RoadWorld.putLot()` factored out of `placeLots()` for reuse. Tested: the GARAGE and REFUEL buttons appear in their zones.
+- Published version 1797011518-c495.

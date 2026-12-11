@@ -107,7 +107,7 @@ export class RoadWorld {
     this.buildRoads();
     this.hash = new Map(); this.taken = [];
     this.track = !!this.g.track; this.bumps = [];
-    if (this.track) { this.placeTrack(); if (this.g.straight) this.kmBoards(); } else { this.placeLots(); this.placeBumps(); }
+    if (this.track) { this.placeTrack(); if (this.g.straight) { this.kmBoards(); this.serviceArea(); } } else { this.placeLots(); this.placeBumps(); }
     if (id === 'coast') this.water = this.bounds.maxZ - 90;
     this.dress(); this.instantiate(); this.buildGround();
   }
@@ -280,13 +280,7 @@ export class RoadWorld {
         if (s < 26 || s > e.len - 26) continue;
         const f = this.frontage(e, s, side, 50, 0);
         if (!this.free(f.x, f.z, 27) || !this.roadClear(f.x, f.z, 22)) continue;
-        this.take(f.x, f.z, 27);
-        this.add(kitName, f.x, f.z, f.rot);
-        for (const [lx, by, w, d] of FP[kitName]) { const c = new THREE.Vector3(lx, 0, -by).applyAxisAngle(Y, f.rot); this.obb(f.x + c.x, f.z + c.z, w / 2, d / 2, f.rot); }
-        if (kitName === 'LOT_GasStation') for (const lx of [-7, 7]) for (const y of [-10, -2]) { const c = new THREE.Vector3(lx, 0, -y).applyAxisAngle(Y, f.rot); this.circles.push({ x: f.x + c.x, z: f.z + c.z, r: 0.35 }); }
-        const zx = f.x - f.rx * 8, zz = f.z - f.rz * 8;
-        this.zones[key] = { x: zx, z: zz, r: 15, kit: kitName, label, road: f.p, e, s, side };
-        if (kitName === 'LOT_Park') for (let k = 0; k < 10; k++) { const a = R() * 6.28, rr = 8 + R() * 14; this.tree(f.x + Math.cos(a) * rr, f.z + Math.sin(a) * rr, 0.5); }
+        this.take(f.x, f.z, 27); this.putLot(key, kitName, label, e, s, side, f);
         break;
       }
     }
@@ -304,6 +298,23 @@ export class RoadWorld {
         const s = e.len * ((k + 0.5) / n + (R() - 0.5) * 0.12), p = this.at(e, Math.min(e.len - 25, Math.max(25, s)));
         this.bumps.push({ x: p.x, z: p.z, fx: p.fx, fz: p.fz, hw: e.hwid });
       }
+    }
+  }
+  putLot(key, kitName, label, e, s, side, f) {
+    const R = this.R, Y = new THREE.Vector3(0, 1, 0);
+    const FP = { LOT_GasStation: [[0, 13, 14, 9]], LOT_TaxiDepot: [[0, 12, 26, 14]], LOT_Dealership: [[0, 9, 30.4, 18]], LOT_Garage: [[0, 11, 28, 16]], LOT_Park: [[0, 0, 11, 11]], LOT_Parking: [] };
+        this.add(kitName, f.x, f.z, f.rot);
+    for (const [lx, by, w, d] of FP[kitName]) { const c = new THREE.Vector3(lx, 0, -by).applyAxisAngle(Y, f.rot); this.obb(f.x + c.x, f.z + c.z, w / 2, d / 2, f.rot); }
+    if (kitName === 'LOT_GasStation') for (const lx of [-7, 7]) for (const y of [-10, -2]) { const c = new THREE.Vector3(lx, 0, -y).applyAxisAngle(Y, f.rot); this.circles.push({ x: f.x + c.x, z: f.z + c.z, r: 0.35 }); }
+    const zx = f.x - f.rx * 8, zz = f.z - f.rz * 8;
+    this.zones[key] = { x: zx, z: zz, r: 15, kit: kitName, label, road: f.p, e, s, side };
+    if (kitName === 'LOT_Park') for (let k = 0; k < 10; k++) { const a = R() * 6.28, rr = 8 + R() * 14; this.tree(f.x + Math.cos(a) * rr, f.z + Math.sin(a) * rr, 0.5); }
+  }
+  // pit-side services on the top-speed strip: workshop (repair / tune / paint) and a fuel station, inside the loop before the start line
+  serviceArea() {
+    const e = this.g.edges[0], mid = e.len / 2;
+    for (const [key, kit, label, ds] of [['garage', 'LOT_Garage', 'Pit garage: repair, tune, paint', -190], ['gas1', 'LOT_GasStation', 'Pit fuel', -120]]) {
+      const f = this.frontage(e, mid + ds, 1, 50, 0); this.take(f.x, f.z, 27); this.putLot(key, kit, label, e, mid + ds, 1, f);
     }
   }
   placeTrack() {

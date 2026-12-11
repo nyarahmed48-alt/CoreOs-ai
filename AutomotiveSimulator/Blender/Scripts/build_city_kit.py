@@ -145,6 +145,11 @@ M = dict(
     sign_white=mat("M_Sign_White", (0.95, 0.95, 0.95), emission=(1, 1, 1), estr=1.2),
     water=mat("M_Water", (0.10, 0.25, 0.32), 0.05, 0.2), skin=mat("M_Person_Skin", (0.55, 0.38, 0.28), 0.6),
     shirt=mat("M_Person_Shirt", (0.15, 0.35, 0.65), 0.8), trousers=mat("M_Person_Trousers", (0.08, 0.08, 0.10), 0.8),
+    signbg=mat("M_Sign_Board", (0.035, 0.04, 0.05), 0.6),
+    stone=mat("M_Stone_Trim", (0.70, 0.68, 0.63), 0.75), plinth=mat("M_Stone_Plinth", (0.30, 0.30, 0.31), 0.85),
+    solar=mat("M_Solar", (0.03, 0.06, 0.16), 0.15, 0.6), fin=mat("M_Fin_Dark", (0.12, 0.13, 0.15), 0.35, 0.8),
+    door=mat("M_Door_Dark", (0.08, 0.06, 0.05), 0.5), brand_green=mat("M_Brand_Green", (0.05, 0.38, 0.20), 0.4),
+    lift=mat("M_Lift_Yellow", (0.85, 0.62, 0.05), 0.45, 0.3), tile=mat("M_Floor_Tile", (0.55, 0.56, 0.57), 0.6),
     rubber=mat("M_Tyre_Stack", (0.03, 0.03, 0.03), 0.9), roller=mat("M_RollerDoor", (0.55, 0.57, 0.6), 0.5, 0.7),
 )
 
@@ -233,39 +238,117 @@ def lot_grass():
     b = MB(); b.box((42, 42, 0.05), (0, 0, 0.15), M["grass"], uvs=6, base=True); return b.obj("LOT_Grass")
 
 # ----------------------------------------------------------------------------- buildings
-def rooftop(b, w, d, h, kind):
+def rooftop(b, w, d, h, kind, tank=False, solar=False, at=(0, 0)):
+    ox, oy = at; bb = b
+    class _O:   # offsets every part by `at`
+        def box(self, size, loc, m, rot=(0, 0, 0), uvs=1.0, base=False): bb.box(size, (loc[0] + ox, loc[1] + oy, loc[2]), m, rot=rot, uvs=uvs, base=base)
+        def cyl(self, r, h_, loc, m, segs=12, r2=None, rot=(0, 0, 0), base=True): bb.cyl(r, h_, (loc[0] + ox, loc[1] + oy, loc[2]), m, segs, r2=r2, rot=rot, base=base)
+    b = _O()
     b.box((w, d, 0.05), (0, 0, h), M["roof"], uvs=4, base=True)
-    for s in (1, -1):
-        b.box((w, 0.3, 1.0), (0, s*(d/2 - 0.15), h), M["parapet"], base=True)
-        b.box((0.3, d, 1.0), (s*(w/2 - 0.15), 0, h), M["parapet"], base=True)
-    for i in range(kind):
-        b.box((2.2, 1.6, 1.4), (rng.uniform(-w/3, w/3), rng.uniform(-d/3, d/3), h), M["metal"], base=True)
-    if w > 14:
-        b.box((4, 4, 3), (w/4, -d/4, h), M["concrete"], uvs=12, base=True)
+    for s_ in (1, -1):                                         # parapet with a lighter coping
+        b.box((w, 0.3, 1.0), (0, s_*(d/2 - 0.15), h), M["parapet"], base=True)
+        b.box((0.3, d, 1.0), (s_*(w/2 - 0.15), 0, h), M["parapet"], base=True)
+        b.box((w + 0.1, 0.42, 0.1), (0, s_*(d/2 - 0.15), h + 1.0), M["stone"], base=True)
+        b.box((0.42, d + 0.1, 0.1), (s_*(w/2 - 0.15), 0, h + 1.0), M["stone"], base=True)
+    for i in range(kind):                                      # AC units with a fan on top
+        x, y = rng.uniform(-w/3, w/3), rng.uniform(-d/3, d/3)
+        b.box((2.2, 1.6, 1.3), (x, y, h), M["metal"], base=True); b.cyl(0.55, 0.08, (x, y, h + 1.3), M["dark"], 12)
+    if w > 10:                                                 # stair / lift core with a door
+        cx, cy = -w/4, d/4
+        b.box((3.6, 3.0, 2.8), (cx, cy, h), M["concrete"], uvs=12, base=True)
+        b.box((1.0, 0.08, 2.1), (cx + 0.6, cy - 1.52, h), M["door"], base=True)
+        b.box((3.9, 3.3, 0.15), (cx, cy, h + 2.8), M["parapet"], base=True)
+    if tank:                                                   # water tank on legs
+        tx, ty = w/4, -d/4
+        for lx in (-0.9, 0.9):
+            for ly in (-0.9, 0.9): b.box((0.15, 0.15, 1.6), (tx + lx, ty + ly, h), M["dark"], base=True)
+        b.cyl(1.4, 2.6, (tx, ty, h + 1.6), M["wood"], 14); b.cyl(1.5, 0.6, (tx, ty, h + 4.2), M["dark"], 14, r2=0.1)
+    if solar and w > 14:                                       # rows of tilted solar panels
+        for k in range(3):
+            b.box((w * 0.45, 1.4, 0.06), (w/8, -d/2 + 3 + k * 2.4, h + 0.6), M["solar"], rot=(0.35, 0, 0), base=True)
+    b.cyl(0.05, 4.5, (w/2 - 1.5, d/2 - 1.5, h), M["metal"], 6)  # antenna
 
-def building(name, w, d, floors, mat_k, shop=None, fh=3.0, balconies=False, setback=False, crown=False):
-    b = MB(); g = 0.0
+# facade detail lined up with the painted windows (UVs are world-space: one tile = 4 bays x 4 floors = 12 x 12 m)
+def bays(span):
+    """window centres (3 m bays at 3b + 1.5) that sit fully on a face of this width"""
+    return [c for c in np.arange(-60, 60, 3.0) + 1.5 if abs(c) + 0.85 < span / 2]
+
+def facade_detail(b, w, d, z0, z1, style):
+    floors = [k for k in range(0, 60) if z0 + 0.3 < 3 * k + 0.5 and 3 * k + 2.2 < z1 - 0.2]
+    faces = [((0, -1), w), ((0, 1), w), ((1, 0), d), ((-1, 0), d)]
+    for (nx, ny), span in faces:
+        off = (d / 2 if ny else w / 2)
+        for k in floors:
+            if style == "punched":                                 # sills under every window
+                for c in bays(span):
+                    x, y = (c, ny * (off + 0.08)) if ny else (nx * (off + 0.08), c)
+                    sz = (1.7, 0.2, 0.09) if ny else (0.2, 1.7, 0.09)
+                    b.box(sz, (x, y, 3 * k + 0.44), M["stone"], base=True)
+            elif style == "ribbon":                                # continuous ledge under each window band
+                sz = (span + 0.1, 0.22, 0.14) if ny else (0.22, span + 0.1, 0.14)
+                b.box(sz, (0, ny * (off + 0.09), 3 * k + 0.32) if ny else (nx * (off + 0.09), 0, 3 * k + 0.32), M["stone"], base=True)
+            elif style == "curtain":                               # spandrel line at each floor
+                sz = (span + 0.06, 0.12, 0.16) if ny else (0.12, span + 0.06, 0.16)
+                b.box(sz, (0, ny * (off + 0.04), 3 * k) if ny else (nx * (off + 0.04), 0, 3 * k), M["fin"], base=True)
+        if style == "curtain":                                     # vertical fins on the bay lines
+            for c in np.arange(-60, 61, 3.0):
+                if abs(c) >= span / 2 - 0.2: continue
+                sz = (0.12, 0.35, z1 - z0) if ny else (0.35, 0.12, z1 - z0)
+                b.box(sz, (c, ny * (off + 0.17), z0) if ny else (nx * (off + 0.17), c, z0), M["fin"], base=True)
+
+STYLE = dict(brick="punched", plaster="punched", concrete="ribbon", glassf="curtain", glassf2="curtain", siding="punched")
+
+def entrance(b, w, d, z0, wide=False):
+    """front door (-Y) with a canopy, wall lamps and steps"""
+    dw = 3.2 if wide else 2.0
+    b.box((dw + 0.6, 0.35, 3.0), (0, -d/2 - 0.1, z0), M["stone"], base=True)
+    b.box((dw, 0.4, 2.6), (0, -d/2 - 0.15, z0), M["glass" if wide else "door"], base=True)
+    b.box((dw + 1.6, 1.6, 0.18), (0, -d/2 - 0.8, z0 + 3.0), M["dark"], base=True)
+    for sx in (-1, 1): b.box((0.18, 0.12, 0.3), (sx * (dw / 2 + 0.6), -d/2 - 0.08, z0 + 2.2), M["lamp"], base=True)
+    b.box((dw + 1.2, 1.2, 0.15), (0, -d/2 - 0.6, 0.0), M["concrete"], base=True)
+
+def building(name, w, d, floors, mat_k, shop=None, fh=3.0, balconies=False, setback=False, crown=False, label=None):
+    b = MB(); g = 0.0; style = STYLE.get(mat_k, "punched")
     if shop:
         b.box((w, d, 4.5), (0, 0, 0.15), M[shop], uvs=4.5 * 1.0, base=True)
         g = 4.5
-        b.box((w + 1.6, 2.0, 0.2), (0, -d/2 - 0.8, 3.6), M["brand_red" if shop == "shop_a" else "brand_blue"], base=True)  # awning
+        brand = "brand_red" if shop == "shop_a" else "brand_blue"
+        for k, x in enumerate(np.arange(-w/2 - 0.8, w/2 + 0.8, 1.0)):   # striped awning, sloped
+            b.box((1.0, 2.0, 0.12), (x + 0.5, -d/2 - 0.8, 3.55), M[brand if k % 2 == 0 else "canopy"], rot=(-0.22, 0, 0), base=True)
+        b.box((w * 0.6, 0.25, 0.9), (0, -d/2 - 0.12, 4.0), M["signbg"], base=True)     # sign board
+        if label: b.text(label, 0.62, (0, -d/2 - 0.27, 4.45), (math.pi/2, 0, 0), M["sign_white"], 0.04)
+        for x in (-w/2 + 0.9, w/2 - 0.9): b.box((0.9, 0.9, 0.6), (x, -d/2 - 0.5, 0.15), M["concrete"], base=True)  # planters
+        b.box((w + 0.3, d + 0.3, 0.35), (0, 0, 4.5), M["stone"], base=True)          # band over the shop floor
+    else:
+        b.box((w + 0.14, d + 0.14, 0.9), (0, 0, 0.15), M["plinth"], base=True)      # plinth
     h1 = floors * fh if not setback else int(floors * 0.65) * fh
     b.box((w, d, h1), (0, 0, 0.15 + g), M[mat_k], uvs=12, base=True)
+    facade_detail(b, w, d, 0.15 + g + (0 if shop else 0.9), 0.15 + g + h1, style)
+    if not shop: entrance(b, w, d, 0.15, wide=style != "punched")
     top = 0.15 + g + h1
+    b.box((w + 0.45, d + 0.45, 0.35), (0, 0, top - 0.35), M["stone" if style != "curtain" else "fin"], base=True)  # cornice
     if setback:
         w2, d2 = w * 0.7, d * 0.7; h2 = (floors - int(floors * 0.65)) * fh
         b.box((w, d, 0.6), (0, 0, top), M["parapet"], base=True)
+        for s_ in (1, -1):                                                         # terrace railing
+            b.box((w, 0.06, 1.0), (0, s_ * (d/2 - 0.1), top + 0.6), M["glass"], base=True)
+            b.box((0.06, d, 1.0), (s_ * (w/2 - 0.1), 0, top + 0.6), M["glass"], base=True)
         b.box((w2, d2, h2), (0, 0, top), M[mat_k], uvs=12, base=True)
+        facade_detail(b, w2, d2, top, top + h2, style)
         top += h2; w, d = w2, d2
+        b.box((w + 0.45, d + 0.45, 0.35), (0, 0, top - 0.35), M["fin"], base=True)
     if balconies:
         for f in range(1, floors):
             for x in np.arange(-w/2 + 3, w/2 - 1, 6):
                 b.box((3.6, 1.2, 0.15), (x + 1.5, -d/2 - 0.6, 0.15 + g + f * fh), M["concrete"], base=True)
                 b.box((3.6, 0.05, 0.9), (x + 1.5, -d/2 - 1.18, 0.30 + g + f * fh), M["glass"], base=True)
-    rooftop(b, w, d, top, 2 if w > 12 else 1)
+                b.box((3.6, 0.08, 0.06), (x + 1.5, -d/2 - 1.18, 1.2 + g + f * fh), M["metal"], base=True)
+    rooftop(b, w, d, top, 2 if w > 12 else 1, tank=style == "punched" and not shop, solar=style == "ribbon")
     if crown:
         b.box((w * 0.5, d * 0.5, 6), (0, 0, top + 1), M["glassf"], uvs=12, base=True)
+        b.box((w * 0.5 + 0.3, d * 0.5 + 0.3, 0.4), (0, 0, top + 4.4), M["lamp"], base=True)   # lit crown band
         b.cyl(0.25, 8, (0, 0, top + 7), M["metal"], 8)
+        b.cyl(0.35, 0.35, (0, 0, top + 15), M["red"], 8)
     return b.obj(name)
 
 def house(name, wall="siding", roof_col=(0.35, 0.12, 0.08)):
@@ -281,6 +364,14 @@ def house(name, wall="siding", roof_col=(0.35, 0.12, 0.08)):
         bm.faces.new(v if s > 0 else v[::-1]); b._tag(n0, M[wall], 12)
     b.box((1.2, 0.2, 2.3), (0, -d/2 - 0.05, 0.15), M["wood"], base=True)
     b.box((3, 2, 0.2), (0, -d/2 - 1.0, 0.15), M["concrete"], base=True)
+    b.box((1.6, 0.25, 2.6), (0, -d/2 - 0.02, 0.15), M["stone"], base=True)                 # door surround
+    for sx in (-1.3, 1.3): b.box((0.18, 0.18, 2.7), (sx, -d/2 - 1.7, 0.35), M["canopy"], base=True)   # porch posts
+    b.box((3.4, 2.2, 0.15), (0, -d/2 - 1.0, 3.05), M["dark"], rot=(0.12, 0, 0), base=True)            # porch roof
+    b.box((0.9, 0.9, 3.0), (w/2 - 2, d/4, z0 + 0.6), M["brick"], uvs=12, base=True)                  # chimney
+    b.box((1.1, 1.1, 0.15), (w/2 - 2, d/4, z0 + 3.6), M["parapet"], base=True)
+    for s_ in (1, -1): b.box((w + 1.0, 0.16, 0.14), (0, s_ * (d/2 + 0.45), z0 - 0.45), M["metal"], base=True)   # gutters
+    for x in (-3.5, 3.5): b.box((1.8, 0.35, 0.35), (x, -d/2 - 0.2, 3.3), M["wood"], base=True)                 # window boxes
+    b.cyl(0.08, 1.1, (2.6, -d/2 - 3.5, 0.0), M["dark"], 6); b.box((0.5, 0.3, 0.3), (2.6, -d/2 - 3.5, 1.1), M["brand_red"], base=True)   # mailbox
     return b.obj(name)
 
 # ----------------------------------------------------------------------------- props
@@ -369,8 +460,18 @@ def lot_gas():
             b.box((0.82, 0.52, 0.5), (x, y, Z0 + 1.45), M["brand_red"], base=True)
     b.box((14, 9, 4.2), (0, 13, Z0), M["plaster"], uvs=12, base=True)
     b.box((10, 0.2, 2.6), (0, 8.45, Z0 + 0.3), M["glass"], base=True)
-    rooftop(b, 14, 9, Z0 + 4.2, 1)
+    rooftop(b, 14, 9, Z0 + 4.2, 1, at=(0, 13))
     b.text("PETRONA", 1.3, (0, -12.35, 6.2), (math.pi/2, 0, 0), M["sign_white"], 0.05)
+    for x in (-7, 0, 7):
+        for y in (-10, -6, -2): b.box((1.2, 1.2, 0.05), (x, y, 5.8), M["lamp"], base=True)   # canopy downlights
+    for x in (-4.5, 4.5):
+        for y in (-8, -4):
+            b.box((0.5, 0.52, 0.35), (x, y, Z0 + 1.0), M["sign_white"], base=True)          # pump screens
+            for sx in (-1, 1): b.cyl(0.03, 1.1, (x + sx * 0.42, y, Z0 + 0.45), M["dark"], 6)  # hoses
+    b.box((14.2, 0.3, 0.6), (0, 8.45, Z0 + 3.4), M["brand_red"], base=True)                 # shop fascia
+    b.text("SHOP  .  COFFEE", 0.5, (0, 8.25, Z0 + 3.72), (math.pi/2, 0, 0), M["sign_white"], 0.03)
+    b.box((1.2, 0.9, 1.4), (-12, 8.0, Z0), M["brand_blue"], base=True); b.text("AIR", 0.35, (-12, 7.53, Z0 + 1.05), (math.pi/2, 0, 0), M["sign_white"], 0.02)
+    for x in (-5.5, 5.5): b.cyl(0.3, 0.9, (x, 7.6, Z0), M["dark"], 10)
     b.cyl(0.25, 7, (17, -17, Z0), M["metal"], 8)
     sign(b, "PETRONA  1.79", 5.0, (17, -17, 7.0), 0, "brand_red", size=0.75, h=1.6)
     return b.obj("LOT_GasStation")
@@ -380,7 +481,7 @@ def lot_taxi():
     b.box((26, 14, 7), (0, 12, Z0), M["concrete"], uvs=12, base=True)
     for x in (-8, 0, 8):
         b.box((6, 0.2, 5), (x, 4.95, Z0), M["roller"], base=True)
-    rooftop(b, 26, 14, Z0 + 7, 2)
+    rooftop(b, 26, 14, Z0 + 7, 2, at=(0, 12))
     sign(b, "MERIDIAN CABS", 14, (0, 4.6, Z0 + 5.4), 0, "brand_yellow", "dark", h=1.5, size=1.0)
     for i in range(7):
         x = -15 + i * 5
@@ -408,14 +509,32 @@ def lot_dealer():
 
 def lot_garage():
     b = MB(); asphalt_pad(b, 42, 42)
-    b.box((28, 16, 8), (0, 11, Z0), M["brick"], uvs=12, base=True)
-    for x in (-8.5, 0, 8.5):
-        b.box((6.5, 0.2, 5.5), (x, 2.95, Z0), M["roller"], base=True)
-    rooftop(b, 28, 16, Z0 + 8, 2)
-    sign(b, "TORQUE & TINT", 15, (0, 2.6, Z0 + 5.9), 0, "dark", "sign_white", h=1.6, size=1.1)
+    # shell: brick workshop with an open middle bay (interior, car lift, tool wall)
+    b.box((28, 16, 0.9), (0, 11, Z0), M["plinth"], base=True)
+    b.box((10.75, 16, 8), (-8.625, 11, Z0), M["brick"], uvs=12, base=True)
+    b.box((10.75, 16, 8), (8.625, 11, Z0), M["brick"], uvs=12, base=True)
+    b.box((6.5, 16, 2.4), (0, 11, Z0 + 5.6), M["brick"], uvs=12, base=True)              # lintel over the open bay
+    b.box((6.5, 0.3, 5.6), (0, 18.85, Z0), M["brick"], uvs=12, base=True)                 # back wall of the bay
+    b.box((6.5, 15.6, 0.05), (0, 11, Z0 + 0.01), M["tile"], base=True)                    # workshop floor
+    for x in (-8.5, 8.5): b.box((6.5, 0.2, 5.5), (x, 2.95, Z0), M["roller"], base=True)   # closed doors either side
+    b.box((6.5, 0.4, 0.5), (0, 3.0, Z0 + 5.1), M["roller"], base=True)                    # rolled-up door
+    for sx in (-1.9, 1.9):                                                                 # two-post lift with arms
+        b.box((0.45, 0.45, 4.2), (sx, 10, Z0), M["lift"], base=True)
+        for ay in (-1.2, 1.2): b.box((1.6, 0.18, 0.12), (sx * 0.62, 10 + ay, Z0 + 1.6), M["lift"], base=True)
+    b.box((4.3, 0.3, 0.3), (0, 10, Z0 + 4.2), M["lift"], base=True)
+    b.box((6.0, 0.25, 2.2), (0, 18.6, Z0 + 1.0), M["metal"], base=True)                   # tool wall
+    for k in range(10): b.box((0.12, 0.05, 0.5), (-2.6 + k * 0.58, 18.45, Z0 + 2.0 + (k % 3) * 0.3), M["brand_red"], base=True)
+    b.box((1.0, 0.6, 1.0), (2.4, 16.5, Z0), M["brand_red"], base=True)                    # tool chest
+    for k in range(3): b.box((1.6, 0.3, 0.12), (0, 4.5 + k * 3.5, Z0 + 5.5), M["lamp"], base=True)   # strip lights
+    rooftop(b, 28, 16, Z0 + 8, 2, at=(0, 11))
+    sign(b, "TORQUE & TINT", 15, (0, 2.6, Z0 + 6.2), 0, "signbg", "sign_white", h=1.6, size=1.1)
+    b.cyl(0.25, 7, (-17, -17, Z0), M["metal"], 8)                                          # roadside pylon
+    sign(b, "REPAIR . TUNE . PAINT", 7.5, (-17, -17, 7.0), 0, "brand_red", "sign_white", h=1.4, size=0.6)
     for i in range(5):
         for k in range(3 + i % 2):
             b.cyl(0.35, 0.25, (-18 + i * 1.0, 4, Z0 + k * 0.25), M["rubber"], 12)
+    b.box((0.6, 0.5, 1.3), (16, 3.6, Z0), M["brand_red"], base=True); b.cyl(0.25, 0.1, (16, 3.3, Z0 + 1.0), M["dark"], 10, rot=(math.pi/2, 0, 0))   # air compressor
+    for x in (-14, -9, 9, 14): b.box((0.15, 5.5, 0.01), (x, -5, Z0 + 0.03), M["white"], base=True)   # customer bays
     return b.obj("LOT_Garage")
 
 def lot_park():
@@ -438,12 +557,12 @@ def lot_parking():
 road_straight(); road_cross(); block_base(); lot_grass()
 building("BLD_Apartment_Brick", 18, 18, 6, "brick")
 building("BLD_Apartment_Plaster", 16, 18, 9, "plaster", balconies=True)
-building("BLD_Shop_Red", 18, 18, 2, "brick", shop="shop_a")
-building("BLD_Shop_Blue", 18, 16, 3, "plaster", shop="shop_b")
-building("BLD_Office_Concrete", 18, 18, 12, "concrete", shop="shop_b")
+building("BLD_Shop_Red", 18, 18, 2, "brick", shop="shop_a", label="CORNER MARKET")
+building("BLD_Shop_Blue", 18, 16, 3, "plaster", shop="shop_b", label="HARBOR CAFE")
+building("BLD_Office_Concrete", 18, 18, 12, "concrete", shop="shop_b", label="PHARMACY")
 building("BLD_Office_Glass", 18, 18, 18, "glassf", setback=True)
 building("BLD_Tower_Glass", 36, 36, 34, "glassf2", setback=True, crown=True)
-building("BLD_Office_Wide", 38, 18, 8, "concrete", shop="shop_a")
+building("BLD_Office_Wide", 38, 18, 8, "concrete", shop="shop_a", label="MERIDIAN BAKERY")
 house("BLD_House_A"); house("BLD_House_B", "plaster", (0.15, 0.17, 0.2))
 prop_streetlight(); prop_trafficlight(); prop_tree("PROP_Tree_Round", 0); prop_tree("PROP_Tree_Conifer", 1)
 prop_bench(); prop_misc(); prop_person()
