@@ -1,0 +1,93 @@
+/* CoreOs Shell: black, white, VGA blue, gray. No gradients, shadows,
+   rounded corners or animation, apart from the blinking cursor. */
+
+@font-face {
+  font-family: 'Px437 IBM VGA 8x16';
+  src: url('/fonts/Px437_IBM_VGA_8x16.woff') format('woff');
+  font-display: swap;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#screen {
+  position: relative;
+  background: #000;
+  color: #fff;
+  font-family: 'Px437 IBM VGA 8x16', 'VT323', monospace;
+  font-size: var(--fs);
+  line-height: var(--ch);
+  letter-spacing: var(--ls);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  outline: none;
+}
+
+.row {
+  height: var(--ch);
+  white-space: pre;
+  overflow: hidden;
+  display: flex;
+}
+
+.row > span {
+  display: block;
+  flex: none;
+  height: var(--ch);
+  overflow: hidden;
+  white-space: pre;
+}
+
+/* Arabic / Sorani runs: bold Kufi, shaped as one string, right-aligned
+   inside its cells, never letter-spaced (that would break joining). */
+.row > span.a {
+  font-family: 'Noto Kufi Arabic', 'Px437 IBM VGA 8x16', 'VT323', sans-serif;
+  font-weight: 700;
+  font-size: var(--rtl-fs);
+  letter-spacing: 0;
+  text-align: right;
+  unicode-bidi: isolate;
+}
+.row > span.a > span {
+  display: inline-block;
+  transform-origin: right center;
+}
+
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cw);
+  height: var(--ch);
+  background: #fff;
+  pointer-events: none;
+  animation: blink 1.06s steps(1, end) infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor { animation: none; }
+}
