@@ -61,18 +61,39 @@ export class Audio {
     this.horn = null;
     this.setProfile(this.profileName || 'i4');
   }
-  setCabin(on) { if (this.eng && this.eng.cab) this.eng.cab.frequency.setTargetAtTime(on ? 1100 : 18000, this.ctx.currentTime, 0.15); }
+  setCabin(on) { if (this.sir) this.sir.g.gain.setTargetAtTime(on ? 0.05 : 0.08, this.ctx.currentTime, 0.2);
+    if (this.eng && this.eng.cab) this.eng.cab.frequency.setTargetAtTime(on ? 1100 : 18000, this.ctx.currentTime, 0.15); }
+  // sirens: two detuned oscillators through an overdriven horn speaker. kind: police (wail), yelp (fast), medic (hi-lo)
+  sirenGraph(gain) {
+    const C = this.ctx, o1 = C.createOscillator(), o2 = C.createOscillator(), l = C.createOscillator(), lg = C.createGain();
+    const mix = C.createGain(), sh = C.createWaveShaper(), bp = C.createBiquadFilter(), hp = C.createBiquadFilter(), g = C.createGain(), pan = C.createStereoPanner ? C.createStereoPanner() : C.createGain();
+    o1.type = 'square'; o2.type = 'sawtooth'; o2.detune.value = 9; mix.gain.value = 0.5;
+    const cur = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cur[i] = Math.tanh(3 * x); } sh.curve = cur;
+    bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6; hp.type = 'highpass'; hp.frequency.value = 380; g.gain.value = gain;
+    l.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
+    o1.connect(mix); o2.connect(mix); mix.connect(sh); sh.connect(bp); bp.connect(hp); hp.connect(g); g.connect(pan); pan.connect(this.out);
+    o1.start(); o2.start(); l.start();
+    return { o1, o2, l, lg, g, pan, bp, stop() { [o1, o2, l].forEach(o => o.stop()); } };
+  }
+  sirenMode(sg, kind) {
+    const t = this.ctx.currentTime, set = (o, v) => o.setValueAtTime(v, t);
+    if (kind === 'medic') { sg.l.type = 'square'; set(sg.l.frequency, 0.9); set(sg.o1.frequency, 720); set(sg.o2.frequency, 720); set(sg.lg.gain, 110); }
+    else if (kind === 'yelp') { sg.l.type = 'triangle'; set(sg.l.frequency, 3.4); set(sg.o1.frequency, 1050); set(sg.o2.frequency, 1050); set(sg.lg.gain, 420); }
+    else { sg.l.type = 'triangle'; set(sg.l.frequency, 0.2); set(sg.o1.frequency, 1020); set(sg.o2.frequency, 1020); set(sg.lg.gain, 430); }
+  }
   siren(kind) {
     if (!this.ctx) return;
-    const C = this.ctx;
-    if (this.sir) { this.sir.o.stop(); this.sir.l.stop(); this.sir = null; }
-    if (!kind) return;
-    const o = C.createOscillator(), l = C.createOscillator(), lg = C.createGain(), g = C.createGain(), f = C.createBiquadFilter();
-    o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0.07;
-    if (kind === 'medic') { l.type = 'square'; l.frequency.value = 1.1; o.frequency.value = 760; lg.gain.value = 190; }
-    else { l.type = 'triangle'; l.frequency.value = 0.32; o.frequency.value = 1000; lg.gain.value = 380; }
-    l.connect(lg); lg.connect(o.frequency); o.connect(f); f.connect(g); g.connect(this.out); o.start(); l.start();
-    this.sir = { o, l, g };
+    if (!kind) { if (this.sir) { this.sir.stop(); this.sir = null; } return; }
+    if (!this.sir) this.sir = this.sirenGraph(this.env.cabin ? 0.05 : 0.08);
+    this.sirenMode(this.sir, kind); this.sirKind = kind;
+  }
+  // a siren somewhere else in the city (police chases): gain by distance, panned left / right
+  farSiren(on, gain = 0, pan = 0) {
+    if (!this.ctx) return;
+    if (!on) { if (this.far) { this.far.stop(); this.far = null; } return; }
+    if (!this.far) { this.far = this.sirenGraph(0); this.sirenMode(this.far, 'police'); }
+    const t = this.ctx.currentTime; this.far.g.gain.setTargetAtTime(gain, t, 0.2); if (this.far.pan.pan) this.far.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.2);
+    this.far.bp.frequency.setTargetAtTime(700 + gain * 6000, t, 0.3);   // far away = duller
   }
   wiper() { this.burst(400, 0.12, 0.05, 'lowpass'); }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
@@ -100,7 +121,8 @@ export class Audio {
       set(e.lfo.frequency, veh.rpm / 120, 0.02);
       const burb = (p.burble + 0.12) * (1 - thr * 0.7) * (veh.rpm < s.redline * 0.6 ? 1 : 0.4);
       e.am.gain.value = 1 - burb; set(e.lfoG.gain, burb);
-      set(e.vol.gain, active ? p.gain * (0.10 + 0.22 * thr + 0.06 * veh.rpm / s.redline) : 0, 0.03);
+      const miss = (veh.damage || 0) > 0.7 && Math.random() < (veh.damage - 0.7) * 0.5 ? 0.25 : 1;   // a wrecked engine misfires
+      set(e.vol.gain, active ? miss * p.gain * (0.10 + 0.22 * thr + 0.06 * veh.rpm / s.redline) : 0, 0.03);
       set(e.turbo.ga.gain, active && p.turbo ? p.turbo * thr * Math.min(1, veh.rpm / s.redline) * 0.12 : 0);
       set(e.turbo.fl.frequency, 2000 + veh.rpm * 0.6);
       set(e.clat.ga.gain, active && p.clatter ? p.clatter * 0.04 * (0.4 + thr) : 0);
@@ -112,6 +134,8 @@ export class Audio {
     set(this.roof.ga.gain, this.env.wet * (this.env.cabin ? 0.22 : 0.07), 0.3);
     set(this.wind.ga.gain, active ? Math.min(0.3, spd * spd / 3600) * (this.env.cabin ? 0.6 : 1) : 0);
     set(this.wind.fl.frequency, 350 + spd * 12);
+    if (p.turbo && active && (this.lastThr || 0) > 0.7 && thr < 0.25 && veh.rpm > s.redline * 0.45) this.burst(2600, 0.32, 0.1, 'highpass');
+    this.lastThr = thr;
     if (veh.shifted) { set(e.vol.gain, 0.02, 0.01); this.click(); veh.shifted = 0; }
   }
   burst(freq, dur, gain, type = 'lowpass') {
@@ -123,7 +147,29 @@ export class Audio {
   }
   squelch() { this.burst(1700, 0.14, 0.22, 'bandpass'); }
   click() { this.burst(3000, 0.05, 0.15, 'highpass'); }
-  crash(power) { this.burst(250, 0.5, Math.min(1, power), 'lowpass'); this.burst(1800, 0.25, Math.min(0.5, power * 0.5), 'bandpass'); }
+  // crunch: body thump + staggered metal crumple + glass for the big ones
+  crash(power) {
+    if (!this.ctx) return;
+    const C = this.ctx, t0 = C.currentTime, pw = Math.min(1, power);
+    const o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.25);
+    g.gain.setValueAtTime(0.9 * pw, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35); o.connect(g); g.connect(this.out); o.start(t0); o.stop(t0 + 0.4);
+    this.burst(260, 0.45, pw, 'lowpass');
+    const n = 3 + Math.round(pw * 5);
+    for (let k = 0; k < n; k++) setTimeout(() => this.burst(600 + Math.random() * 2400, 0.06 + Math.random() * 0.12, 0.25 * pw + 0.05, 'bandpass'), k * (18 + Math.random() * 35));
+    setTimeout(() => this.burst(900, 0.35, 0.12 * pw, 'bandpass'), 120);   // scrape
+    if (power > 0.5) for (let k = 0; k < 7; k++) {   // glass tinkle
+      const tt = t0 + 0.08 + Math.random() * 0.45, p = C.createOscillator(), pg = C.createGain(); p.type = 'sine'; p.frequency.value = 3000 + Math.random() * 3500;
+      pg.gain.setValueAtTime(0, tt); pg.gain.linearRampToValueAtTime(0.05 * pw, tt + 0.004); pg.gain.exponentialRampToValueAtTime(0.0005, tt + 0.18); p.connect(pg); pg.connect(this.out); p.start(tt); p.stop(tt + 0.2);
+    }
+  }
+  // speed bump / pothole: thunk through the chassis plus a short tyre chirp
+  chirp(j) {
+    if (!this.ctx) return;
+    const C = this.ctx, t0 = C.currentTime, o = C.createOscillator(), g = C.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.12);
+    g.gain.setValueAtTime(Math.min(0.6, j * 1.6), t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18); o.connect(g); g.connect(this.out); o.start(t0); o.stop(t0 + 0.2);
+    if (j > 0.18) this.burst(1250 + Math.random() * 350, 0.13, Math.min(0.22, (j - 0.1) * 0.6), 'bandpass');
+  }
   chime() {
     if (!this.ctx) return;
     const C = this.ctx;
@@ -144,6 +190,15 @@ export class Audio {
     } else if (!on && this.horn) {
       this.horn.o1.stop(); this.horn.o2.stop(); this.horn = null;
     }
+  }
+  // a nearby car leaning on its horn (len: 0.45 short toot, 1.1 long blast); dist in metres
+  carHorn(len, dist) {
+    if (!this.ctx) return;
+    const C = this.ctx, t0 = C.currentTime, g = C.createGain(), lp = C.createBiquadFilter(), f = 360 + Math.random() * 140;
+    lp.frequency.value = 1400; const vol = 0.12 * Math.max(0.25, 1 - dist / 40);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.setValueAtTime(vol, t0 + len); g.gain.linearRampToValueAtTime(0, t0 + len + 0.05);
+    for (const m of [1, 1.26]) { const o = C.createOscillator(); o.type = 'square'; o.frequency.value = f * m; o.connect(lp); o.start(t0); o.stop(t0 + len + 0.1); }
+    lp.connect(g); g.connect(this.out);
   }
   distantHorn() {
     if (!this.ctx) return;

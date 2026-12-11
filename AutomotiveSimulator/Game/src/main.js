@@ -341,7 +341,7 @@ function dent(hit, amt) {
       if (d > 0.8) continue;
       const f = amt * (1 - d / 0.8) ** 2;
       const nx = a[k] + dl.x * f, ny = a[k + 1] + dl.y * f - f * 0.15, nz = a[k + 2] + dl.z * f;
-      if (Math.hypot(nx - orig[k], ny - orig[k + 1], nz - orig[k + 2]) > 0.2) continue;
+      if (Math.hypot(nx - orig[k], ny - orig[k + 1], nz - orig[k + 2]) > 0.3) continue;
       a[k] = nx; a[k + 1] = ny; a[k + 2] = nz; moved = true;
     }
     if (moved) { pos.needsUpdate = true; o.geometry.computeVertexNormals(); }
@@ -369,6 +369,7 @@ function updateSmoke(dt) {
   }
   for (let k = 0; k < smokeN; k++) { if (smokeLife[k] > 0) { smokeLife[k] -= dt; smokeArr[k * 3 + 1] += dt * 1.4; } else smokeArr[k * 3 + 1] = -50; }
   smokeGeo.attributes.position.needsUpdate = true;
+  smoke.material.color.setHex(pv.damage > 0.85 ? 0x262626 : pv.damage > 0.7 ? 0x444444 : 0x6a6a6a); smoke.material.opacity = 0.35 + Math.max(0, pv.damage - 0.6) * 0.8;
 }
 // ------------------------------------------------------------------ weather
 let wet = 0, rainTarget = 0, weatherT = 40;
@@ -377,9 +378,35 @@ rainGeo.setAttribute('position', new THREE.BufferAttribute(rainArr, 3));
 const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaab4c0, transparent: true, opacity: 0.45 }));
 rain.frustumCulled = false; scene.add(rain);
 for (let k = 0; k < rainN; k++) { rainArr[k * 6] = (Math.random() - 0.5) * 60; rainArr[k * 6 + 1] = Math.random() * 30; rainArr[k * 6 + 2] = (Math.random() - 0.5) * 60; }
+// weather follows the day: a forecast per in-game day (morning mist, afternoon showers or a storm, sometimes a wet night)
+let fc = null, fcDay = -1, dayN = 0, todPrev = 12.5, mist = 0, mistT = 0;
+function makeForecast() {
+  const f = { mist: rnd() < 0.5, rain: null, night: rnd() < 0.2 };
+  if (rnd() < 0.55) { const a = 11 + rnd() * 8; f.rain = { a, b: a + 1.5 + rnd() * 2.5, k: rnd() < 0.28 ? 1 : 0.55 }; }
+  return f;
+}
+const hh = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
+function fcText(f) {
+  const p = [];
+  if (f.mist) p.push('mist early on'); 
+  if (f.rain) p.push((f.rain.k > 0.8 ? 'a storm' : 'showers') + ' from about ' + hh(f.rain.a) + ' to ' + hh(f.rain.b)); else p.push('dry through the afternoon');
+  if (f.night) p.push('light rain tonight');
+  return p.join(', ');
+}
+function dayWeather(dt) {
+  if (tod < todPrev - 12) dayN++; todPrev = tod;
+  if (fcDay !== dayN) { fc = makeForecast(); fcDay = dayN; }
+  const h = tod; let r = 0;
+  if (fc.rain && h >= fc.rain.a && h < fc.rain.b) r = fc.rain.k;
+  if (fc.night && (h > 21.5 || h < 2)) r = Math.max(r, 0.45);
+  if (r !== rainTarget) { if (r > rainTarget) toast(r > 0.8 ? '⛈ Storm rolling in' : '🌧 Rain starting', 1.5); else if (!r) toast('🌤 The rain is clearing', 1.4); rainTarget = r; }
+  mistT = fc.mist && h > 4.8 && h < 8.6 ? 1 : 0;
+  if (!fc.told && h > 6.4 && h < 7.5) { fc.told = 1; toast('📻 Forecast: ' + fcText(fc), 3.2); }
+}
 function updateWeather(dt) {
-  if (S.weather === 'auto') { weatherT -= dt; if (weatherT <= 0) { weatherT = 120 + Math.random() * 200; rainTarget = Math.random() < 0.45 ? (Math.random() < 0.35 ? 1 : 0.55) : 0; if (rainTarget) toast(rainTarget > 0.8 ? 'Storm rolling in' : 'Rain starting', 1.5); } }
-  else rainTarget = { clear: 0, rain: 0.6, storm: 1 }[S.weather] ?? 0;
+  if (S.weather === 'auto') dayWeather(dt);
+  else { mistT = 0; rainTarget = { clear: 0, rain: 0.6, storm: 1 }[S.weather] ?? 0; }
+  mist += (mistT - mist) * Math.min(1, dt * 0.15);
   wet += (rainTarget - wet) * Math.min(1, dt * 0.25);
   const n = Math.floor(rainN * wet); rain.visible = n > 10; rainGeo.setDrawRange(0, n * 2);
   if (rain.visible) {
@@ -397,6 +424,7 @@ function updateWeather(dt) {
   sun.intensity *= 1 - 0.75 * wet; renderer.toneMappingExposure *= 1 - 0.2 * wet;
   scene.fog.color.lerp(new THREE.Color(0x6d757e).multiplyScalar(0.25 + 0.75 * (1 - night)), wet * 0.8);
   scene.fog.near = 120 - 90 * wet; scene.fog.far = [380, 600, 900][S.quality] * (1 - 0.55 * wet);
+  if (mist > 0.01) { scene.fog.near += (12 - scene.fog.near) * mist; scene.fog.far *= 1 - 0.62 * mist; scene.fog.color.lerp(new THREE.Color(0xc4cad0).multiplyScalar(0.35 + 0.65 * (1 - night)), mist * 0.75); }
   su.turbidity.value = 4 + wet * 16; su.rayleigh.value = 1.2 - wet * 0.9;
   radio.setRain(wet);
   if (wet > 0.85 && Math.random() < dt * 0.04) { audio.crash(0.6); hemi.intensity += 2; }   // distant thunder + flash
@@ -408,12 +436,12 @@ function radioNext() { toast('📻 ' + radio.cycle(), 1.4); }
 const input = { steer: 0, gas: 0, brake: 0, hand: 0, keys: {}, steerTouch: null, gasT: 0, brakeT: 0 };
 addEventListener('keydown', e => {
   input.keys[e.code] = true;
-  if (e.code === 'KeyC') cycleCam(); if (e.code === 'KeyH') audio.hornOn(true);
+  if (e.code === 'KeyC') cycleCam(); if (e.code === 'KeyH' && !e.repeat) hornPress(true);
   if (e.code === 'KeyE' || e.code === 'Enter') doAction(); if (e.code === 'Escape' || e.code === 'KeyM') toggleMenu();
   if (e.code === 'KeyR') toggleGear(); if (e.code === 'Digit1' || e.code === 'BracketLeft') setBlink(-1); if (e.code === 'Digit2' || e.code === 'BracketRight') setBlink(1); if (e.code === 'Digit3') setBlink(2); if (e.code === 'KeyO') toggleHood(); if (e.code === 'KeyN') radioNext(); if (e.code === 'KeyB') toggleRadioPanel(); if (e.code === 'KeyQ') shift(-1); if (e.code === 'KeyZ') shift(1);
   if (e.code === 'KeyK') toggleCruise(); if (e.code === 'KeyV') cycleWiper(); if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyL') toggleSiren(); if (e.code === 'KeyG') setBlink(2); if (e.code === 'KeyF') toggleFoot(); if (e.code === 'KeyY') { if (RP.on) stopReplay(); else startReplay(); }
 });
-addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyH') audio.hornOn(false); });
+addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyH') hornPress(false); });
 
 const ctl = id => $('ctl-' + id);
 function bindHold(id, on, off) {
@@ -436,7 +464,7 @@ pedal('gas', 'gasT'); pedal('brake', 'brakeT');
 bindHold('hand', () => input.hand = 1, () => input.hand = 0);
 bindHold('left', () => input.btnSteer = 1, () => input.btnSteer = 0);
 bindHold('right', () => input.btnSteer = -1, () => input.btnSteer = 0);
-bindHold('horn', () => audio.hornOn(true), () => audio.hornOn(false));
+bindHold('horn', () => hornPress(true), () => hornPress(false));
 bindHold('cam', () => cycleCam());
 bindHold('gear', () => toggleGear());
 bindHold('up', () => shift(1)); bindHold('down', () => shift(-1));
@@ -618,7 +646,7 @@ function collide(dt) {
   if (pv.z < B.minZ) push(0, 1, B.minZ - pv.z, pv.x, pv.z); if (pv.z > B.maxZ) push(0, -1, pv.z - B.maxZ, pv.x, pv.z);
   if (impact > 2.5) {
     audio.crash(impact / 15);
-    const dmg = (impact - 2.5) * 0.02; if (hitAt && impact > 3.5) dent(hitAt, Math.min(0.13, (impact - 3.5) * 0.012)); pv.damage = Math.min(1, pv.damage + dmg); custom(save.current).damage = pv.damage;
+    const dmg = (impact - 2.5) * 0.02; if (hitAt && impact > 3.5) { dent(hitAt, Math.min(0.19, (impact - 3.5) * 0.017)); crackHit = hitAt; } pv.damage = Math.min(1, pv.damage + dmg); custom(save.current).damage = pv.damage;
     if (job && job.onboard) job.hits++;
     if (impact > 6) toast('Crash!', 0.6);
     shake = Math.min(0.6, impact / 25);
@@ -1088,7 +1116,7 @@ function frame(now) {
     if (foot) footInput(dt); else if (drone) droneHold(); else readInput(dt);
     pv.step(dt); updateSuspension(dt);
     collide(dt);
-    traffic.update(dt, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet);
+    traffic.update(dt, pv, (foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }]).concat(city.grid ? pedObstacles() : []), wet);
     walkers && walkers.update(dt, pv);
     updateSmoke(dt);
     updateTaxi(dt); checkRed(); updatePlaces(); updateIncidents(dt); updateLaps(dt);
@@ -1158,7 +1186,13 @@ function applyCruise() {
 function cycleWiper() { wiperMode = (wiperMode + 1) % 3; toast('Wipers: ' + ['off', 'auto', 'fast'][wiperMode], 0.9); }
 // emergency lights: off -> lights only -> lights + siren
 let emerg = 0;
-function sirenKind() { const svc = CARS[save.current].service; return svc === 'medic' ? 'medic' : svc === 'dot' ? null : 'police'; }
+let yelp = false;
+function sirenKind() { const svc = CARS[save.current].service; return svc === 'medic' ? 'medic' : svc === 'dot' ? null : yelp ? 'yelp' : 'police'; }
+// horn while the siren wails switches wail <-> yelp (like a real siren controller)
+function hornPress(on) {
+  if (on && emerg === 2 && sirenKind() && CARS[save.current].service === 'police') { yelp = !yelp; audio.siren(sirenKind()); toast(yelp ? 'Siren: YELP' : 'Siren: WAIL', 0.7); return; }
+  audio.hornOn(on);
+}
 function setEmerg(m) {
   emerg = m; sirenOn = m > 0; audio.siren(m === 2 ? sirenKind() : null);
   const b = ctl('siren'); if (b) { b.textContent = ['LIGHTS', '🔵 ON', '🔊 SIREN'][m]; b.classList.toggle('on', m > 0); }
@@ -1195,13 +1229,42 @@ function updateSuspension(dt) {
   bumpT -= dt; if (bumpT <= 0) { bumpT = 0.4; nearBumps = (city.bumps || []).filter(b => Math.hypot(b.x - pv.x, b.z - pv.z) < 60); }
   const vz0 = pv.sus ? pv.sus.vz : 0;
   const su = pv.suspend(dt, roadAt);
-  thudCD -= dt; const jolt = Math.abs(su.vz - vz0); if (jolt > 0.12 && thudCD <= 0 && pv.speed > 1.5) { thudCD = 0.25; audio.burst(110, 0.22, Math.min(0.7, jolt * 1.8), 'lowpass'); if (jolt > 0.14) { shake = Math.max(shake, Math.min(0.14, jolt * 0.12)); buzz(Math.min(90, 25 + jolt * 30)); } }
+  thudCD -= dt; const jolt = Math.abs(su.vz - vz0); if (jolt > 0.12 && thudCD <= 0 && pv.speed > 1.5) { thudCD = 0.25; audio.burst(110, 0.22, Math.min(0.7, jolt * 1.8), 'lowpass'); audio.chirp(jolt); if (jolt > 0.14) { shake = Math.max(shake, Math.min(0.14, jolt * 0.12)); buzz(Math.min(90, 25 + jolt * 30)); } }
 }
 // windscreen raindrops (screen-space, cockpit view) cleared by the wiper sweep
 const dropsCv = document.createElement('canvas'); dropsCv.id = 'drops';
 Object.assign(dropsCv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2 }); document.body.appendChild(dropsCv);
 const dctx = dropsCv.getContext('2d'); let drops = [], dropsT = 0;
+// cracked windscreen seen from the cockpit: grows with damage, starts where the car was hit
+const crackCv = document.createElement('canvas'); crackCv.id = 'crack';
+Object.assign(crackCv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2, display: 'none' }); document.body.appendChild(crackCv);
+let crackLvl = 0, crackHit = null;
+function spider(x, cx, cy, size, rays) {
+  x.lineCap = 'round';
+  for (let k = 0; k < rays; k++) {
+    let px = cx, py = cy, a = k / rays * 6.283 + Math.random() * 0.4; x.beginPath(); x.moveTo(px, py);
+    for (let j = 0; j < 7; j++) { a += (Math.random() - 0.5) * 0.7; px += Math.cos(a) * size * (0.6 + Math.random() * 0.6); py += Math.sin(a) * size * (0.6 + Math.random() * 0.6); x.lineTo(px, py); }
+    x.strokeStyle = 'rgba(30,35,40,0.35)'; x.lineWidth = 2.6; x.stroke(); x.strokeStyle = 'rgba(235,242,248,0.75)'; x.lineWidth = 1.1; x.stroke();
+  }
+  for (let r = size * 0.5; r < size * 2.2; r += size * 0.55) { x.beginPath(); for (let k = 0; k <= rays; k++) { const a = k / rays * 6.283, rr = r * (0.8 + Math.random() * 0.4); k ? x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.strokeStyle = 'rgba(235,242,248,0.4)'; x.lineWidth = 0.9; x.stroke(); }
+  const g = x.createRadialGradient(cx, cy, 0, cx, cy, size * 0.5); g.addColorStop(0, 'rgba(240,245,250,0.55)'); g.addColorStop(1, 'rgba(240,245,250,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, size * 0.5, 0, 6.283); x.fill();
+}
+function updateCrack() {
+  const lvl = pv.damage > 0.75 ? 3 : pv.damage > 0.5 ? 2 : pv.damage > 0.25 ? 1 : 0;
+  const show = lvl > 0 && camMode === 2 && !hoodOpen && !foot && !drone;
+  crackCv.style.display = show ? '' : 'none';
+  if (lvl === crackLvl) return;
+  const W = crackCv.width = Math.round(innerWidth * 0.75), H = crackCv.height = Math.round(innerHeight * 0.75), x = crackCv.getContext('2d');
+  if (lvl < crackLvl || !lvl) x.clearRect(0, 0, W, H);
+  for (let L = (lvl < crackLvl ? 1 : crackLvl + 1); L <= lvl; L++) {
+    let side = 0; if (crackHit) { const rx = Math.sin(pv.h), rz = Math.cos(pv.h); side = Math.sign(crackHit.nx * rx + crackHit.nz * rz) || 0; }
+    const cx = W * (0.5 - side * 0.22 + (Math.random() - 0.5) * 0.3), cy = H * (0.18 + Math.random() * 0.2);
+    spider(x, cx, cy, H * (0.04 + L * 0.014), 7 + L * 2);
+  }
+  crackLvl = lvl;
+}
 function updateDrops(dt, angs) {
+  updateCrack();
   const show = camMode === 2 && !hoodOpen && (wet > 0.04 || drops.length);
   dropsCv.style.display = show ? '' : 'none'; if (!show) { drops.length = 0; return; }
   const W = dropsCv.width = Math.round(innerWidth * 0.5), H = dropsCv.height = Math.round(innerHeight * 0.5);
@@ -1255,7 +1318,7 @@ function renderPhone() {
       .map(([k, n, d]) => `<button class="ph-row" data-call="${k}"><b>${n}</b><small>${d}</small><i>📞</i></button>`).join('')
       + (responders.length ? `<div class="ph-card">${responders.map(r => `${r.cs} (${r.label}): ${r.state === 'scene' ? 'on scene' : r.state === 'leave' ? 'leaving' : 'ETA ' + Math.ceil(r.eta) + ' s'}`).join('<br>')}</div>` : '');
   } else if (phoneApp === 'weather') {
-    body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%</div>` +
+    body = back + `<h4>Weather</h4><div class="ph-card">Now: ${wet > 0.75 ? 'Storm' : wet > 0.15 ? 'Rain' : 'Clear'} · road grip ${Math.round(pv.grip * 100)}%${mist > 0.3 ? ' · misty' : ''}</div>${S.weather === 'auto' && fc ? `<div class="ph-card">📻 Today: ${fcText(fc)}</div>` : ''}` +
       [['auto', 'Automatic'], ['clear', '☀ Clear'], ['rain', '🌧 Rain'], ['storm', '⛈ Storm']].map(([k, n]) => `<button class="ph-row ${S.weather === k ? 'sel' : ''}" data-w="${k}"><b>${n}</b></button>`).join('');
   } else if (phoneApp === 'mode') {
     body = back + `<h4>Jobs</h4>` + [['free', '🚗 Free roam', 'Drive anywhere'], ['taxi', '🚕 Taxi driver', 'Pick up fares around town'], ['courier', '📦 Courier', 'Parcels, fragile goods and trailer freight'], ['police', '🚓 Traffic police', 'Crashes, jams, directing traffic · choose your car ›'], ['flow', '🚦 Traffic police 2', 'Endless rush hour at the busiest crossroads · choose your car ›'], ['patrol', '👮 Patrol police', 'Speeders, stolen cars, traffic stops (black and white)'], ['medic', '🚑 Paramedic', 'Medical calls in a fast ambulance'], ['dot', '🚧 Highway service (DOT)', 'Debris, potholes, lane closures, towing'], ['sweep', '🧹 Street sweeper', 'Clean littered streets with the brush truck'], ['bus', '🚌 Bus driver', 'Five-stop city routes: on time and smooth'], ['school', '🎓 Driving school', 'Lessons and the driving test with an instructor']]
@@ -2386,7 +2449,7 @@ function updateLaw(dt) {
 // ---------------- rush hour: more cars morning and evening, fewer late at night
 let rushT = 0;
 function updateRush(dt) {
-  if ((rushT -= dt) > 0 || city.track) return; rushT = 1.5;
+  if ((rushT -= dt) > 0 || city.track) return; rushT = 1.5; rushExtra();
   const h = tod, rush = (h > 7.2 && h < 9.6) || (h > 16.2 && h < 18.9), late = h < 5.5 || h > 22.5;
   const cars = traffic.cars, want = Math.round(cars.length * (rush ? 1 : late ? 0.45 : 0.78)), act = cars.filter(a => !a.asleep).length;
   const busy = a => a.stalled || a.rogue || a.towedBy || a.pulled || (work && work.a === a) || (incident && (a === incident.ai || a === incident.ai2));
@@ -2394,6 +2457,151 @@ function updateRush(dt) {
   else if (act < want) { const a = cars.find(a => a.asleep); if (a) { traffic.place(a, true); a.asleep = false; a.speed = a.cruise * 0.6; } }
 }
 const isRush = () => (tod > 7.2 && tod < 9.6) || (tod > 16.2 && tod < 18.9);
+
+// ---------------- living city: zebra-crossing pedestrians, bus stops, honking, driver mistakes, police chases
+const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const peds = [], stopsAmb = []; let lifeInit = false, honkScan = 0, mistakeT = 25, chase = null, chaseT = 150, pedWarnT = 0;
+const redLeft = ax => { const t = city.lightT; return ax === 'A' ? (t >= 17 ? 37 - t : 0) : (t < 18.5 ? 18.5 - t : t >= 35.5 ? 37 - t + 18.5 : 0); };
+function lifeSetup() {
+  lifeInit = true;
+  if (city.grid) for (let k = 0; k < [5, 8, 12][S.quality]; k++) { const g = makeFigure(pick([0x2f5f9e, 0x9e2f2f, 0x2f8a5a, 0xd0a020, 0x444444, 0x7a3e9e, 0xc9c1ad, 0xe07a2f])); scene.add(g); const p = { g, st: 'idle', t: 0, ph: rnd() * 6 }; pedRespawn(p, true); peds.push(p); }
+  if (!city.track) for (let k = 0; k < [4, 6, 9][S.quality]; k++) {   // bus stops with people waiting
+    const sp = city.curbSpot(rnd); if (stopsAmb.some(o => Math.hypot(o.s.walk.x - sp.walk.x, o.s.walk.z - sp.walk.z) < 90)) continue;
+    const st = { s: sp, pole: busStopMesh(sp), figs: [] }, n = 1 + Math.floor(rnd() * 3);
+    for (let q = 0; q < n; q++) { const f = makeFigure(pick([0x2f5f9e, 0x9e2f2f, 0x2f8a5a, 0xd0a020, 0x444444, 0x7a3e9e])); const t = (q - n / 2) * 0.8 + 0.4; f.position.set(sp.walk.x + Math.cos(sp.face + Math.PI / 2) * t, 0.12, sp.walk.z - Math.sin(sp.face + Math.PI / 2) * t); f.rotation.y = sp.face + Math.PI + (rnd() - 0.5) * 0.8; f.userData.ph = rnd() * 6; scene.add(f); st.figs.push(f); }
+    stopsAmb.push(st);
+  }
+}
+// put a pedestrian at the curb of a zebra crossing near the player
+function pedRespawn(p, any) {
+  for (let n = 0; n < 30; n++) {
+    const i = Math.floor(rnd() * (N + 1)), j = Math.floor(rnd() * (N + 1)), d = pick(DIR4);
+    if (i + d[0] < 0 || j + d[1] < 0 || i + d[0] > N || j + d[1] > N) continue;
+    const C = nodePos(i, j), dist = Math.hypot(C.x - pv.x, C.z - pv.z);
+    if (!any && (dist < 35 || dist > 150)) continue;
+    if (traffic.junc && traffic.junc.i === i && traffic.junc.j === j) continue;
+    if (incident && Math.hypot(C.x - incident.x, C.z - incident.z) < 45) continue;
+    const r = [-d[1], d[0]], side = rnd() < 0.5 ? 1 : -1, cx = C.x + d[0] * 8.9, cz = C.z + d[1] * 8.9;
+    Object.assign(p, { i, j, d, ax: d[0] !== 0 ? 'A' : 'B', cx, cz, r, side, u: 7.9 * side, st: 'wait', t: 1 + rnd() * 4 });
+    return true;
+  }
+  return false;
+}
+function pedPose(p, walking, dt) {
+  const g = p.g, x = p.cx + p.r[0] * p.u, z = p.cz + p.r[1] * p.u; p.x = x; p.z = z;
+  g.position.set(x, Math.abs(p.u) > 7 ? 0.15 : 0.02, z);
+  const ud = g.userData; p.ph += dt * (walking ? 7.5 : 1.2);
+  const sw = walking ? Math.sin(p.ph) * 0.55 : 0; ud.legL.rotation.z = sw; ud.legR.rotation.z = -sw; ud.armL.rotation.z = -sw * 0.8; ud.armR.rotation.z = sw * 0.8;
+}
+function updatePeds(dt) {
+  for (const p of peds) {
+    if (p.st === 'wait') {   // facing the road, waiting for the cars on this arm to get a red with time to spare
+      p.g.rotation.y = Math.atan2(p.r[1] * p.side, -p.r[0] * p.side); p.t -= dt;
+      if (p.t <= 0 && redLeft(p.ax) > 12.5 && !(traffic.junc && traffic.junc.i === p.i && traffic.junc.j === p.j)) { p.st = 'cross'; p.dir = -p.side; }
+      pedPose(p, false, dt);
+    } else if (p.st === 'cross') {
+      p.u += p.dir * 1.35 * dt; p.g.rotation.y = Math.atan2(-p.r[1] * p.dir, p.r[0] * p.dir);
+      // a car in the way? step back to the kerb (and the driver gets told off)
+      if (!foot && pv.speed > 2 && Math.hypot(pv.x - p.x, pv.z - p.z) < 2.6 && Math.abs(p.u) < 7) {
+        p.u = 7.9 * -p.dir; p.st = 'wait'; p.t = 3; p.side = -p.dir;
+        if (pedWarnT <= 0) { pedWarnT = 8; toast('⚠ Pedestrian on the crossing! −$40', 1.6); spend(40); buzz(120); audio.burst(900, 0.15, 0.2, 'bandpass'); }
+      }
+      if (Math.abs(p.u) >= 7.9) { p.st = 'leave'; p.t = 4 + rnd() * 3; }
+      pedPose(p, true, dt);
+    } else if (p.st === 'leave') {   // walk off along the pavement, then reappear at another crossing
+      p.t -= dt; const fx = p.d[0], fz = p.d[1]; p.cx += fx * 1.3 * dt; p.cz += fz * 1.3 * dt; p.g.rotation.y = Math.atan2(-fz, fx); pedPose(p, true, dt);
+      if (p.t <= 0 && !pedRespawn(p, false)) pedRespawn(p, true);
+    }
+    p.g.visible = Math.hypot(p.x - pv.x, p.z - pv.z) < 170;
+  }
+  for (const st of stopsAmb) { const near = Math.hypot(st.s.walk.x - pv.x, st.s.walk.z - pv.z) < 170; st.pole.visible = near; for (const f of st.figs) { f.visible = near; if (near) { f.userData.ph += dt; f.rotation.y += Math.sin(f.userData.ph * 0.4) * dt * 0.08; } } }
+}
+// people on a crossing are obstacles for the AI traffic (they stop for them, turning cars give way)
+const pedObstacles = () => peds.filter(p => p.st === 'cross' && Math.abs(p.u) < 7.2).map(p => ({ x: p.x, z: p.z, ref: 'ped' }));
+
+// drivers behind you lean on the horn when you sit still at a green light
+function updateHonks(dt) {
+  if ((honkScan -= dt) > 0) return; honkScan = 0.5;
+  if (pv.speed > 0.6 || emerg > 0 || foot || drone || incident && Math.hypot(incident.x - pv.x, incident.z - pv.z) < 60) { for (const a of traffic.cars) a.blockT = 0; return; }
+  const fx = Math.cos(pv.h), fz = -Math.sin(pv.h);
+  for (const a of traffic.cars) {
+    if (a.asleep || a.phase !== 'road' || a.speed > 0.5) { a.blockT = 0; continue; }
+    const rx = pv.x - a.x, rz = pv.z - a.z, ah = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
+    if (ah < 3 || ah > 16 || lat > 1.8 || Math.cos(a.h - pv.h) < 0.85 || traffic.lightFor(a) !== 'Green' || a.greenT < 1.5) { a.blockT = 0; continue; }
+    a.blockT = (a.blockT || 0) + 0.5;
+    if (a.blockT >= 3 && (a.honkNext ?? 0) <= a.blockT) { a.honkNext = a.blockT + 3.5 + rnd() * 2; audio.carHorn(a.blockT > 9 ? 1.1 : 0.45, ah); if (a.blockT > 9 && !a.told) { a.told = 1; toast('The driver behind you is losing patience 📯', 1.6); } }
+  }
+}
+// other drivers make mistakes now and then: brake-checks, drifting out of lane, running a red, dozing at a green
+const MISTAKES = [];
+function updateMistakes(dt) {
+  for (let k = MISTAKES.length - 1; k >= 0; k--) {
+    const m = MISTAKES[k], a = m.a; m.t -= dt;
+    if (m.kind === 'drift' && m.t < 1.6) a.dodge = 0;
+    if (m.kind === 'red' && (a.i + ',' + a.j + ',' + a.d) !== m.seg && a.phase === 'road') m.t = 0;
+    if (m.t <= 0) { if (m.kind === 'red') a.rogue = false; if (m.kind === 'drift') { a.dodge = 0; a.noBlink = false; } if (m.kind === 'doze') a.react = m.react; MISTAKES.splice(k, 1); }
+  }
+  if ((mistakeT -= dt) > 0 || !city.grid) return; mistakeT = 18 + rnd() * 22;
+  const fx = Math.cos(pv.h), fz = -Math.sin(pv.h);
+  const near = traffic.cars.filter(a => !a.asleep && !a.rogue && !a.stalled && !a.pulled && a.phase === 'road' && !(work && work.a === a) && !(incident && (a === incident.ai || a === incident.ai2)) && !MISTAKES.some(m => m.a === a) && (() => { const rx = a.x - pv.x, rz = a.z - pv.z, d = Math.hypot(rx, rz); return d > 15 && d < 110 && (rx * fx + rz * fz) > -40; })());
+  if (!near.length) return;
+  const a = pick(near), kind = pick(['brake', 'drift', 'drift', 'red', 'doze']);
+  if (kind === 'brake' && a.speed > 6) { a.wait = 1.2 + rnd(); MISTAKES.push({ a, kind, t: 3 }); }
+  else if (kind === 'drift' && a.speed > 6) { a.dodge = 0.75; a.noBlink = true; MISTAKES.push({ a, kind, t: 4 }); }
+  else if (kind === 'red' && a.len - a.s > 25) { a.rogue = true; MISTAKES.push({ a, kind, t: 25, seg: a.i + ',' + a.j + ',' + a.d }); }
+  else if (kind === 'doze') { MISTAKES.push({ a, kind, t: 40, react: a.react }); a.react = 4.5 + rnd() * 2; }
+}
+// police chase passing through: a fleeing car and a patrol car on its tail, sirens heard across town
+function updateChase(dt) {
+  if (!city.grid) return;
+  if (!chase) {
+    if ((chaseT -= dt) > 0 || flowPost || (work && work.kind === 'stolen') || incident && incident.junc) return; chaseT = 160 + rnd() * 140;
+    const cand = traffic.cars.filter(a => !a.asleep && a.phase === 'road' && !a.rogue && !a.stalled && !a.pulled && !(work && work.a === a) && !(incident && (a === incident.ai || a === incident.ai2)) && (() => { const d = Math.hypot(a.x - pv.x, a.z - pv.z); return d > 110 && d < 230; })() && a.s > 20);
+    if (!MODELS.sentinel) { ensureModel('sentinel').catch(() => {}); chaseT = 5; return; }
+    if (!cand.length) { chaseT = 10; return; }
+    const r = pick(cand), keep = { cruise: r.cruise, style: r.style };
+    r.trail = {}; r.rogue = true; r.cruise = 23; r.style = 1.45;
+    const c = traffic.spawnBehind('sentinel', r, 20); if (!c) { r.trail = null; r.rogue = false; Object.assign(r, keep); return; }
+    c.follow = r; c.rogue = true; c.cruise = 22.5; c.chaser = true;
+    chase = { r, c, keep, t: 0, close: 0, done: 0 };
+    rsay('Dispatch', `All units, ${pick(STREETS)}: vehicle failing to stop, patrol in pursuit.`, { always: 1 });
+    toast('🚨 Police chase nearby: listen for the sirens', 2.2);
+    return;
+  }
+  const { r, c } = chase; chase.t += dt;
+  c.v.flash && c.v.flash(blinkClock);
+  // traffic ahead of the chase pulls over
+  for (const car of [r, c]) { if (car.pulled) continue; const fx = Math.cos(car.h), fz = -Math.sin(car.h); for (const a of traffic.cars) { if (a === r || a === c || a.asleep) continue; const rx = a.x - car.x, rz = a.z - car.z, ah = rx * fx + rz * fz; if (car === c && ah > 4 && ah < 55 && Math.abs(rx * fz - rz * fx) < 9) a.yieldT = 2; } }
+  const dC = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), cr = new THREE.Vector3(); camera.getWorldDirection(cr);
+  const rgt = { x: -cr.z, z: cr.x }, pan = ((c.x - camera.position.x) * rgt.x + (c.z - camera.position.z) * rgt.z) / Math.max(1, dC);
+  audio.farSiren(!chase.done || chase.done > 0, Math.pow(Math.max(0, 1 - dC / 420), 2) * 0.1, pan);
+  // police on duty can help: get close with your lights on to box the runner in
+  const dr = Math.hypot(r.x - pv.x, r.z - pv.z);
+  if (!chase.done && emerg > 0 && (duty === 'patrol' || duty === 'police') && dr < 14) { chase.close += dt; if (chase.close > 4) { chase.done = 8; r.rogue = false; r.pulled = true; r.cruise = 0; c.vcap = 0; const pay = Math.round(300 * careerPay(duty === 'patrol' ? 'patrol' : 'police')); if (!S.sandbox) save.money += pay; persist(); audio.chime(); toast(`✔ Runner boxed in! +$${pay}`, 2.2); rsay('Dispatch', 'Suspect stopped, good work. Units can resume.', { always: 1 }); } }
+  if (chase.done) chase.done = Math.max(0.001, chase.done - dt);
+  const far = dr > 420 && Math.hypot(c.x - pv.x, c.z - pv.z) > 420;
+  if (chase.t > 75 || far || (chase.done && chase.done <= 0.01)) endChase();
+}
+function endChase() {
+  if (!chase) return; const { r, c, keep } = chase;
+  r.rogue = false; r.trail = null; r.pulled = false; Object.assign(r, keep); traffic.remove(c);
+  audio.farSiren(false); chase = null;
+}
+// evening rush hour: extra cars on the grid
+function rushExtra() {
+  if (!city.grid || flowPost || city.track) return;
+  const h = tod, want = h > 16.2 && h < 18.9 ? Math.round(traffic.base * 0.45) : h > 7.2 && h < 9.6 ? Math.round(traffic.base * 0.2) : 0;
+  const have = traffic.cars.length - traffic.base - (chase ? 1 : 0);
+  if (have < want) { traffic.add(Math.min(4, want - have)); if (want - have > 4 && h > 16.2 && h < 16.5) toast('🚗 Evening rush hour: the streets are filling up', 2); }
+  else if (have > want && !chase) { const extra = traffic.cars.slice(traffic.base).filter(a => !a.rogue && !a.pulled && !a.stalled && !(work && work.a === a) && !(incident && (a === incident.ai || a === incident.ai2)) && Math.hypot(a.x - pv.x, a.z - pv.z) > 170); if (extra.length) traffic.remove(extra[0]); }
+}
+function updateLife(dt) {
+  if (city.track) return;
+  if (!lifeInit) lifeSetup();
+  pedWarnT -= dt;
+  updatePeds(dt);
+  if (city.grid) { updateHonks(dt); updateMistakes(dt); updateChase(dt); }
+}
 
 // ---------------- replay of the last 15 seconds (TV cameras)
 const RP = { buf: [], t: 0, on: false, i: 0, cam: null, camT: 0 };
@@ -2950,7 +3158,7 @@ function updateFootControls() {
 // ---------------- frame hook for all v6 systems
 function updateV6(dt) {
   updateSurface(dt);
-  if (!paused) { if (drone) updateDrone(dt); if (foot) updateFoot(dt); updateFlow(dt); updateWork(dt); updateLaw(dt); updateRush(dt); recordReplay(dt); }
+  if (!paused) { if (drone) updateDrone(dt); if (foot) updateFoot(dt); updateFlow(dt); updateWork(dt); updateLaw(dt); updateRush(dt); updateLife(dt); recordReplay(dt); }
   renderFlow(false); updateGlow(); updatePerf(dt);
   const lim = $('limit'); if (lim) { lim.style.display = limitNow && !city.track ? 'grid' : 'none'; lim.textContent = S.units === 'mph' ? Math.round(limitNow * 0.621 / 5) * 5 : limitNow; lim.classList.toggle('over', pv.speed * 3.6 > limitNow + 5); }
 }
@@ -2996,4 +3204,4 @@ function updateV6(dt) {
   requestAnimationFrame(frame);
   for (const id of CAR_ORDER) await ensureModel(id).catch(() => {});   // rest of the line-up in the background
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get drone() { return drone; }, droneSim: (n, dt = 0.05) => { for (let i = 0; i < n && drone; i++) updateDrone(dt); return drone ? [drone.phase, +drone.y.toFixed(1)] : 'docked'; }, get blink() { return blink; }, setBlinkRaw: b => { blink = b; } };
+window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get drone() { return drone; }, droneSim: (n, dt = 0.05) => { for (let i = 0; i < n && drone; i++) updateDrone(dt); return drone ? [drone.phase, +drone.y.toFixed(1)] : 'docked'; }, get blink() { return blink; }, setBlinkRaw: b => { blink = b; }, life: { peds, stopsAmb, MISTAKES, get chase() { return chase; }, startChase: () => { chaseT = 0; }, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, [{ x: pv.x, z: pv.z, ref: null }].concat(pedObstacles()), wet); updateLife(d); } return true; }, get fc() { return fc; }, get mist() { return mist; }, get rainTarget() { return rainTarget; }, dayWeather } };

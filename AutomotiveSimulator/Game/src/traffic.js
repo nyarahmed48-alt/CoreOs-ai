@@ -5,6 +5,7 @@ import { N, nodePos } from './city.js';
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const right = d => [-d[1], d[0]];
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+const SL = 4.6;   // the stop line sits 4.6 m before the end of the lane, so the zebra crossing stays clear
 
 export class Traffic {
   constructor(city, makeCar, types, count, rnd) {
@@ -22,6 +23,13 @@ export class Traffic {
       this.cars.push(ai);
     }
   }
+  // a single car of a given type, dropped behind another car (police chases)
+  spawnBehind(type, ref, back) {
+    const ai = { v: this.makeCar(type), style: 1.3, react: 0.2, greenT: 0, i: 0, j: 0, d: [1, 0], off: 1.75, s: 0, len: 1, speed: 0, cruise: 20, phase: 'road', next: null, wait: 0, horn: 0, x: 0, z: 0, h: 0, spin: 0 };
+    if (!this.spawnNear(ai, ref, back, false, ref.off)) { ai.v.root.parent && ai.v.root.parent.remove(ai.v.root); return null; }
+    ai.speed = ref.speed; this.cars.push(ai); return ai;
+  }
+  remove(ai) { const k = this.cars.indexOf(ai); if (k >= 0) this.cars.splice(k, 1); ai.v.root.parent && ai.v.root.parent.remove(ai.v.root); }
   trimTo(n) { while (this.cars.length > n) { const a = this.cars.pop(); a.v.root.parent && a.v.root.parent.remove(a.v.root); } }
   valid(i, j, d) { const a = i + d[0], b = j + d[1]; return a >= 0 && b >= 0 && a <= N && b <= N; }
   pickNext(i, j, d) {
@@ -67,8 +75,10 @@ export class Traffic {
     ai.s = Math.min(sv, ai.len - 1); ai.speed = opposite ? ai.cruise * 0.6 : 0; ai.wait = 0; return true;
   }
   startTurn(ai) {
-    const d = ai.d, d2 = ai.next, bi = ai.i + d[0], bj = ai.j + d[1];
-    const d3 = this.pickNext(bi + d2[0], bj + d2[1], d2);
+    const F = ai.follow && ai.follow.trail, d = ai.d, bi = ai.i + d[0], bj = ai.j + d[1];
+    const d2 = (F && F[bi + ',' + bj]) || ai.next, nk = (bi + d2[0]) + ',' + (bj + d2[1]);   // a chasing car takes the same turns as the car it follows
+    const d3 = (F && F[nk] && this.valid(bi + d2[0], bj + d2[1], F[nk])) ? F[nk] : this.pickNext(bi + d2[0], bj + d2[1], d2);
+    if (ai.trail) { ai.trail[bi + ',' + bj] = d2; ai.trail[nk] = d3; }
     const off2 = this.laneFor(d2, d3);
     const B = nodePos(bi, bj), r2 = right(d2);
     const X = new THREE.Vector3(B.x + d2[0] * 7 + r2[0] * off2, 0, B.z + d2[1] * 7 + r2[1] * off2);
@@ -120,17 +130,18 @@ export class Traffic {
       }
       let target = (ai.phase === 'turn' ? (same(ai.d, ai.next) ? ai.cruise : 6.5) : ai.cruise) * (1 - wet * 0.2);
       if (ai.phase === 'road') {
-        const toStop = ai.len - ai.s;
+        const J = this.junc, man = J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j;   // hand-run junction: keep the old stopping point (no crossing there)
+        const toStop = ai.len - ai.s, stopD = !man && toStop - SL > -0.5 ? toStop - SL : toStop;   // already over the line: creep to the box edge as before
         const light = this.lightFor(ai);
         if (ai.rogue) ai.committed = true;     // fleeing / speeding drivers run the lights
         ai.greenT = light === 'Green' ? ai.greenT + dt : 0;
         if (ai.speed < 0.5 && light === 'Green' && ai.greenT < ai.react) target = 0;   // reaction time when it turns green
         if (!ai.committed && toStop < 45) {
           if (light === 'Green') { if (toStop < 3) ai.committed = true; }
-          else if (light === 'Amber' && toStop < ai.speed * ai.speed / 8 + 1) ai.committed = true;
-          else target = Math.min(target, Math.sqrt(Math.max(0, 2 * 4.5 * (toStop - 0.5))));
+          else if (light === 'Amber' && stopD < ai.speed * ai.speed / 8 + 1) ai.committed = true;
+          else target = Math.min(target, Math.sqrt(Math.max(0, 2 * 4.5 * (stopD - 0.5))));
         }
-        if (!ai.committed && light !== 'Green' && toStop < 0.6) target = 0;
+        if (!ai.committed && light !== 'Green' && stopD < 0.6) target = 0;
       }
       target = Math.min(target, Math.max(0, gap * (ai.style > 1 ? 1.05 : 0.9)));
       if (ai.vcap != null) target = Math.min(target, ai.vcap);
@@ -174,7 +185,7 @@ export class Traffic {
       ai.spin += ai.speed * dt / v.r;
       v.wheelSpin(ai.spin, ai.phase === 'turn' && !same(ai.d, ai.next) ? (same(ai.next, right(ai.d)) ? -0.35 : 0.35) : 0);
       v.setBrake(ai.braking);
-      v.setBlink && v.setBlink(ai.stalled || ai.pulled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.dodgeC > 0.3 ? -1 : ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
+      v.setBlink && v.setBlink(ai.stalled || ai.pulled ? 2 : ai.pull > 0.05 && ai.yieldT > 0 ? 1 : ai.dodgeC > 0.3 && !ai.noBlink ? -1 : ai.phase === 'road' && ai.len - ai.s < 45 || ai.phase === 'turn' ? ai.blink : 0);
       v.update && v.update(dt);
       const far = Math.hypot(ai.x - player.x, ai.z - player.z) > 320;
       v.root.visible = !far;

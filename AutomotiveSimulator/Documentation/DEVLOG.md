@@ -361,3 +361,30 @@
 - New `bumpAmp` 2.4: the road profile under its wheels is amplified. With damp 0.12 it keeps bouncing.
 - Offline vs Vigil: bump heave 13.6 cm vs 4.4, pitch 7.4° vs 2.0°; yaw 13.0 vs 12.6 °/s; roll 1.9° vs 1.0°.
 - Published version 1796939357-534d.
+
+## Session 7p — Living city + feel and sound
+**Living city** (Meridian grid; bus stops and weather on every map)
+- Zebra-crossing pedestrians (5/8/12 by quality):
+  - They wait at the kerb until their arm has a red with 12.5 s or more left, then walk across with a leg/arm swing.
+  - They are obstacles for AI traffic, so turning cars give way.
+  - The player gets a −$40 warning and the pedestrian steps back.
+  - They respawn at crossings 35–150 m away.
+- Stop line: cars now stop 4.6 m earlier, at the painted line, so the crossing stays clear. Hand-run junctions keep the old point. Traffic police 2 throughput unchanged (27 vs 28 in the regression test).
+- Bus stops around town with 1–3 people waiting (4/6/9 by quality); hidden beyond 170 m.
+- Honking: a car stuck behind you at a green honks after 3 s, with longer blasts after 9 s.
+- Driver mistakes every 18–40 s near you: brake-check, drifting out of lane (no indicator), running a red, dozing at a green.
+- Police chases every ~3–5 min:
+  - A fleeing car (about 83 km/h) and a Sentinel take the same turns via a trail map.
+  - Distant siren, panned and dulled by distance; traffic ahead of the chase pulls over.
+  - On police duty with lights on, staying within 14 m for 4 s boxes the runner in (+$300).
+- Day-based weather: a forecast per in-game day (morning mist 4.8–8.6, showers or a storm in the afternoon, sometimes rain at night). Radio forecast around 06:30; the phone Weather app shows it.
+- Evening rush: +45% cars 16:12–18:54 (+20% in the morning), removed out of sight afterwards.
+
+**Feel and sound**
+- New siren: overdriven two-oscillator horn speaker. Wail, yelp (tap HORN while the siren is on), hi-lo for the ambulance.
+- Crash: thump, staggered metal crunch, scrape, and glass tinkle on big hits.
+- Speed bumps: chassis thunk plus tyre chirp. Turbo blow-off on lift.
+- A wrecked engine misfires.
+- Each traffic police car sounds different: Strix V8TT, Harrier V10, Marshal turbo-4, Bastion diesel.
+- Damage: deeper dents; a cracked windscreen in the cockpit that grows at 25/50/75% damage and starts on the side that was hit; darker, thicker engine smoke.
+- Published version 1796983016-0e84.
