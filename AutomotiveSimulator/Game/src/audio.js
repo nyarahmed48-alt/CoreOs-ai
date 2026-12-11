@@ -73,13 +73,23 @@ export class Audio {
     l.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
     o1.connect(mix); o2.connect(mix); mix.connect(sh); sh.connect(bp); bp.connect(hp); hp.connect(g); g.connect(pan); pan.connect(this.out);
     o1.start(); o2.start(); l.start();
-    return { o1, o2, l, lg, g, pan, bp, stop() { [o1, o2, l].forEach(o => o.stop()); } };
+    const sg = { o1, o2, l, lg, g, pan, bp, timer: null, stop() { clearTimeout(sg.timer); [o1, o2, l].forEach(o => o.stop()); } };
+    return sg;
   }
   sirenMode(sg, kind) {
-    const t = this.ctx.currentTime, set = (o, v) => o.setValueAtTime(v, t);
+    const t = this.ctx.currentTime, set = (o, v) => { o.cancelScheduledValues(t); o.setValueAtTime(v, t); };
+    clearTimeout(sg.timer); sg.timer = null;
     if (kind === 'medic') { sg.l.type = 'square'; set(sg.l.frequency, 0.9); set(sg.o1.frequency, 720); set(sg.o2.frequency, 720); set(sg.lg.gain, 110); }
-    else if (kind === 'yelp') { sg.l.type = 'triangle'; set(sg.l.frequency, 3.4); set(sg.o1.frequency, 1050); set(sg.o2.frequency, 1050); set(sg.lg.gain, 420); }
-    else { sg.l.type = 'triangle'; set(sg.l.frequency, 0.2); set(sg.o1.frequency, 1020); set(sg.o2.frequency, 1020); set(sg.lg.gain, 430); }
+    else if (kind === 'yelp') { sg.l.type = 'triangle'; set(sg.l.frequency, 3.6); set(sg.o1.frequency, 1100); set(sg.o2.frequency, 1100); set(sg.lg.gain, 380); }
+    else {   // wail: scheduled sweeps, not an LFO, so the rise is quicker than the fall
+      set(sg.lg.gain, 0); const lo = 850, hi = 1550;
+      const from = sg.started ? null : 600; sg.started = true;
+      const cycle = (t0, f0) => {
+        for (const o of [sg.o1.frequency, sg.o2.frequency]) { o.cancelScheduledValues(t0); o.setValueAtTime(f0, t0); o.linearRampToValueAtTime(hi, t0 + 1.5); o.exponentialRampToValueAtTime(lo, t0 + 4.0); }
+        sg.timer = setTimeout(() => cycle(this.ctx.currentTime, lo), 3950);
+      };
+      cycle(t, from ?? lo);
+    }
   }
   siren(kind) {
     if (!this.ctx) return;
@@ -136,7 +146,18 @@ export class Audio {
     set(this.wind.fl.frequency, 350 + spd * 12);
     if (p.turbo && active && (this.lastThr || 0) > 0.7 && thr < 0.25 && veh.rpm > s.redline * 0.45) this.burst(2600, 0.32, 0.1, 'highpass');
     this.lastThr = thr;
-    if (veh.shifted) { set(e.vol.gain, 0.02, 0.01); this.click(); veh.shifted = 0; }
+    if (veh.shifted) { this.shiftFx(veh.shifted, thr, p); veh.shifted = 0; }
+  }
+  shiftFx(dir, thr, p) {
+    const C = this.ctx, t = C.currentTime, e = this.eng;
+    e.vol.gain.cancelScheduledValues(t); e.vol.gain.setValueAtTime(e.vol.gain.value, t);
+    e.vol.gain.linearRampToValueAtTime(e.vol.gain.value * 0.12, t + 0.025);              // ignition cut / clutch in
+    e.vol.gain.linearRampToValueAtTime(e.vol.gain.value, t + (dir > 0 ? 0.13 : 0.09));
+    const o = C.createOscillator(), g = C.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.07);   // gearbox clunk
+    g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.1);
+    this.burst(2300, 0.035, 0.12, 'bandpass');                                         // selector click
+    if (dir > 0 && thr > 0.7 && !p.ev) for (let k = 0; k < 3; k++) setTimeout(() => this.burst(380 + Math.random() * 300, 0.04, 0.16 + (p.burble || 0) * 0.3, 'bandpass'), 15 + k * 28);   // exhaust crackle on a flat-out upshift
+    if (p.turbo && dir > 0 && thr > 0.6) this.burst(3000, 0.18, 0.06, 'highpass');       // wastegate chatter
   }
   burst(freq, dur, gain, type = 'lowpass') {
     if (!this.ctx) return;
@@ -178,6 +199,21 @@ export class Audio {
       const t0 = C.currentTime + i * 0.09; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.2, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.5); o.connect(g); g.connect(this.out); o.start(t0); o.stop(t0 + 0.6);
     });
+  }
+  airHorn(on) {
+    if (!this.ctx) return;
+    const C = this.ctx, t = C.currentTime;
+    if (on && !this.air) {
+      const g = C.createGain(), sh = C.createWaveShaper(), lp = C.createBiquadFilter(), pk = C.createBiquadFilter();
+      const cur = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cur[i] = Math.tanh(2.5 * x); } sh.curve = cur;
+      lp.type = 'lowpass'; lp.frequency.value = 2400; pk.type = 'peaking'; pk.frequency.value = 520; pk.Q.value = 1.2; pk.gain.value = 7;
+      const os = [233, 277, 311].map((f, i) => { const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.86, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.12); o.detune.value = (i - 1) * 6; o.connect(sh); o.start(); return o; });
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.06);
+      sh.connect(pk); pk.connect(lp); lp.connect(g); g.connect(this.out); this.air = { os, g };
+    } else if (!on && this.air) {
+      const a = this.air; this.air = null; a.g.gain.cancelScheduledValues(t); a.g.gain.setValueAtTime(a.g.gain.value, t); a.g.gain.linearRampToValueAtTime(0, t + 0.12);
+      a.os.forEach(o => { o.frequency.exponentialRampToValueAtTime(o.frequency.value * 0.8, t + 0.12); o.stop(t + 0.15); });
+    }
   }
   hornOn(on) {
     if (!this.ctx) return;

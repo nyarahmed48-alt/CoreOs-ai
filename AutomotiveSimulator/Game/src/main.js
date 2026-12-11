@@ -1187,9 +1187,10 @@ function cycleWiper() { wiperMode = (wiperMode + 1) % 3; toast('Wipers: ' + ['of
 let emerg = 0;
 let yelp = false;
 function sirenKind() { const svc = CARS[save.current].service; return svc === 'medic' ? 'medic' : svc === 'dot' ? null : yelp ? 'yelp' : 'police'; }
-// horn while the siren wails switches wail <-> yelp (like a real siren controller)
+// emergency vehicles blast an air horn; LIGHTS cycles lights -> wail -> yelp -> off
 function hornPress(on) {
-  if (on && emerg === 2 && sirenKind() && CARS[save.current].service === 'police') { yelp = !yelp; audio.siren(sirenKind()); toast(yelp ? 'Siren: YELP' : 'Siren: WAIL', 0.7); return; }
+  const svc = CARS[save.current].service;
+  if (svc === 'police' || svc === 'medic' || (svc === 'dot' && save.current !== 'sweep')) { audio.airHorn(on); return; }   // emergency vehicles: air horn
   audio.hornOn(on);
 }
 function setEmerg(m) {
@@ -1198,9 +1199,12 @@ function setEmerg(m) {
 }
 function toggleSiren() {
   if (!CARS[save.current].service) { toast('No emergency lights on this vehicle', 1); return; }
-  const svc = CARS[save.current].service, next = (emerg + 1) % 3;
+  const svc = CARS[save.current].service;
+  // lights -> siren (wail) -> siren (yelp, police) -> off
+  if (emerg === 2 && svc === 'police' && !yelp) { yelp = true; audio.siren(sirenKind()); toast('Siren: YELP', 0.9); return; }
+  const next = (emerg + 1) % 3; yelp = false;
   setEmerg(svc === 'dot' && next === 2 ? 0 : next);   // DOT trucks have amber beacons but no siren
-  toast(['Emergency lights off', 'Lights only: traffic pulls over', 'Lights and siren: traffic pulls over'][emerg], 1.1);
+  toast(['Emergency lights off', 'Lights only: traffic pulls over', 'Lights and siren (WAIL): traffic pulls over'][emerg], 1.1);
 }
 // speed bumps (Blender props kit, instanced)
 function propInstances(name, mats) {
@@ -1864,6 +1868,7 @@ async function setDuty(m) {
 const lap = { t0: 0, n: 0, last: 0, prevA: null, started: false };
 function updateLaps(dt) {
   const el = $('lapHUD'); if (!city.track || !city.startLine) { el.style.display = 'none'; return; }
+  if (city.g && city.g.straight) { speedHUD(el); return; }
   const L = city.startLine, dx = pv.x - L.x, dz = pv.z - L.z, a = dx * L.fx + dz * L.fz, lat = Math.abs(-dx * L.fz + dz * L.fx);
   const now = performance.now() / 1000;
   if (lap.prevA !== null && lap.prevA < 0 && a >= 0 && lat < L.hw) {
@@ -1872,7 +1877,20 @@ function updateLaps(dt) {
   }
   lap.prevA = a;
   const best = save.best && save.best[save.map];
-  el.style.display = ''; el.innerHTML = `<b>${lap.started ? fmtLap(now - lap.t0) : 'Cross the line'}</b><span>Lap ${lap.n + (lap.started ? 1 : 0)} · Last ${lap.last ? fmtLap(lap.last) : '–'} · Best ${best ? fmtLap(best) : '–'}</span>`;
+  el.style.display = 'block'; el.innerHTML = `<b>${lap.started ? fmtLap(now - lap.t0) : 'Cross the line'}</b><span>Lap ${lap.n + (lap.started ? 1 : 0)} · Last ${lap.last ? fmtLap(lap.last) : '–'} · Best ${best ? fmtLap(best) : '–'}</span>`;
+}
+// top-speed strip: live top speed, best per car, 0-100 and 0-200 times
+const TS = { top: 0, t0: null, t100: null, t200: null, shown: 0 };
+function speedHUD(el) {
+  const kmh = pv.speed * 3.6, now = performance.now() / 1000, id = save.current;
+  save.vmax ||= {}; const best = save.vmax[id] || 0;
+  if (kmh < 1 && pv.throttle < 0.1) { TS.t0 = null; TS.t100 = TS.t200 = null; TS.top = 0; }
+  else if (TS.t0 === null && pv.throttle > 0.3 && kmh < 3) TS.t0 = now;
+  if (TS.t0 !== null) { if (TS.t100 === null && kmh >= 100) { TS.t100 = now - TS.t0; toast('0–100 km/h: ' + TS.t100.toFixed(2) + ' s', 1.6); } if (TS.t200 === null && kmh >= 200) { TS.t200 = now - TS.t0; toast('0–200 km/h: ' + TS.t200.toFixed(2) + ' s', 1.6); } }
+  TS.top = Math.max(TS.top, kmh);
+  if (TS.top > best + 0.5 && pv.throttle < 0.5 && TS.top > 60 && now - TS.shown > 3) { save.vmax[id] = Math.round(TS.top); persist(); TS.shown = now; toast(`🏁 New top speed for the ${CARS[id].name}: ${Math.round(TS.top)} km/h`, 2.4); audio.chime(); }
+  const u = S.units === 'mph' ? 0.621 : 1, un = S.units === 'mph' ? 'mph' : 'km/h';
+  el.style.display = 'block'; el.innerHTML = `<b>${Math.round(kmh * u)} ${un}</b><span>Top ${Math.round(TS.top * u)} · Best ${Math.round(Math.max(best, 0) * u)} ${un} · 0–100 ${TS.t100 ? TS.t100.toFixed(2) + ' s' : '–'} · 0–200 ${TS.t200 ? TS.t200.toFixed(2) + ' s' : '–'}</span>`;
 }
 const fmtLap = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0');
 
@@ -3151,7 +3169,7 @@ function updateV6(dt) {
     walkers = new Walkers(MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
   } else {
     city = new RoadWorld(MODELS.kit.scene, scene, S.quality, mapId);
-    traffic = new RoadTraffic(city, makeAICar, city.track ? ['lyra', 'vanta', 'solenne', 'wren'].filter(id => MODELS[id]).concat(BOOT_TRAFFIC).slice(0, 4) : BOOT_TRAFFIC, city.track ? 6 : [22, 36, 50][S.quality] * (mapId === 'coast' ? 1.3 : 1) | 0, rnd);
+    traffic = new RoadTraffic(city, makeAICar, city.track ? ['lyra', 'vanta', 'solenne', 'wren'].filter(id => MODELS[id]).concat(BOOT_TRAFFIC).slice(0, 4) : BOOT_TRAFFIC, city.track ? (mapId === 'straight' ? 0 : 6) : [22, 36, 50][S.quality] * (mapId === 'coast' ? 1.3 : 1) | 0, rnd);
     walkers = new RoadWalkers(city, MODELS.kit.scene, scene, [16, 36, 60][S.quality]);
   }
   if (!city.track) setupHospital();
@@ -3169,9 +3187,9 @@ function updateV6(dt) {
     audio.start(); audio.setVolume(S.volume); radio.init();
     $('splash').style.display = 'none';
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* not allowed */ }
-    toast(city.track ? 'Track day: cross the start line to start the lap timer' : 'Taxi depot, police duty and emergency calls are on your phone (📱 / P)', 3.5);
+    toast(city.g && city.g.straight ? 'Endless Straight: 8 km, no traffic. Floor it! Top speed and 0–100 times are recorded.' : city.track ? 'Track day: cross the start line to start the lap timer' : 'Taxi depot, police duty and emergency calls are on your phone (📱 / P)', 3.5);
   };
   requestAnimationFrame(frame);
   for (const id of CAR_ORDER) await ensureModel(id).catch(() => {});   // rest of the line-up in the background
 })();
-window.__game = { setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get drone() { return drone; }, droneSim: (n, dt = 0.05) => { for (let i = 0; i < n && drone; i++) updateDrone(dt); return drone ? [drone.phase, +drone.y.toFixed(1)] : 'docked'; }, get blink() { return blink; }, setBlinkRaw: b => { blink = b; }, life: { peds, stopsAmb, MISTAKES, get chase() { return chase; }, startChase: () => { chaseT = 0; }, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, [{ x: pv.x, z: pv.z, ref: null }].concat(pedObstacles()), wet); updateLife(d); } return true; }, get fc() { return fc; }, get mist() { return mist; }, get rainTarget() { return rainTarget; }, dayWeather } };
+window.__game = { audio, setTime: h => { S.timeMode = 'auto'; tod = h; }, get player() { return player; }, camera, toggleHood: () => toggleHood(), setBlink: b => setBlink(b), get pv() { return pv; }, get traffic() { return traffic; }, get city() { return city; }, input, save, openMenu, openGarage, openDealer, startShift: () => { taxiOn = true; }, get offer() { return offer; }, get job() { return job; }, S, dent, radio, get wet() { return wet; }, callService, setDuty, spawnIncident: k => spawnIncident(k), get incident() { return incident; }, togglePhone, toggleCruise, cycleWiper, toggleSiren, radioRequest, toggleRadioPanel, doAction, sim: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, foot && !footInJunction() ? [{ x: pv.x, z: pv.z, ref: null }, { x: foot.x, z: foot.z, ref: null }] : [{ x: pv.x, z: pv.z, ref: null }], wet); updatePlaces(); updateIncidents(d); updateFlow(d); updateWork(d); } return true; }, get med() { return med; }, get responders() { return responders; }, get hospital() { return hospital; }, get cruise() { return cruise; }, get lap() { return lap; }, ensureModel, get camMode() { return camMode; }, setCam: m => { camMode = m; }, toggleFoot, get foot() { return foot; }, get work() { return work; }, newWork, endWork, get trail() { return trail; }, startReplay, stopReplay, get surf() { return surfName; }, get limit() { return limitNow; }, pullOver, get po() { return po; }, updateFlow, setTod: h => { tod = h; }, renderTask: () => renderTask(1), spawn: async id => { await ensureModel(id); spawnPlayer(id); }, joy, junctionQueues, jpanel: () => junctionPanelHTML(incident), povAngle, get drone() { return drone; }, droneSim: (n, dt = 0.05) => { for (let i = 0; i < n && drone; i++) updateDrone(dt); return drone ? [drone.phase, +drone.y.toFixed(1)] : 'docked'; }, get blink() { return blink; }, setBlinkRaw: b => { blink = b; }, life: { peds, stopsAmb, MISTAKES, get chase() { return chase; }, startChase: () => { chaseT = 0; }, step: (n, d = 0.05) => { for (let i = 0; i < n; i++) { city.updateLights(d); traffic.update(d, pv, [{ x: pv.x, z: pv.z, ref: null }].concat(pedObstacles()), wet); updateLife(d); } return true; }, get fc() { return fc; }, get mist() { return mist; }, get rainTarget() { return rainTarget; }, dayWeather } };

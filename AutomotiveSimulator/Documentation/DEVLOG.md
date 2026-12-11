@@ -410,3 +410,24 @@
   - Body slide at full lock 10–13° → 3–4°.
   - Handbrake turn still slides about 30°. Turn-in response unchanged.
 - Published version 1796989944-57e5.
+
+## Session 7s — Endless Straight, shift sound, siren, air horn
+Nyar sent three screen recordings of sound effects (YouTube/Google). They were analysed only as references: no third-party audio is shipped, and every sound is synthesised.
+
+**Map: Endless Straight** (`straight`)
+- Two 8 km straights (3 lanes each way), joined by 110 m radius loops. Counts as a track: no bumps, no traffic, no incidents.
+- Distance boards every 500 m on both straights.
+- Speed HUD replaces the lap timer: live speed, run top, best per car (saved in `save.vmax`), 0–100 and 0–200 times.
+
+**Fixes found while testing**
+- The grass ground plane (two huge triangles) poked through the road at speed through depth imprecision. It is now tessellated 64×64, lowered to −0.12 and given a polygon offset. Affects every RoadWorld map.
+- The lap/speed HUD was never visible: the code cleared the inline display, so the stylesheet's `display:none` won. Now set to `block` (fixes the lap timer on the circuits too). Moved to top 72 px, clear of the top bar.
+
+**Sound**
+- Gear shifts: ignition-cut dip, gearbox clunk, selector click, exhaust crackle on flat-out upshifts, wastegate chatter on turbos.
+- Siren wail rebuilt to match the reference:
+  - Scheduled sweeps 850 → 1550 Hz over 1.5 s, falling back over 2.5 s, plus a start-up whoop from 600 Hz.
+  - Measured in the browser: 851–1523 Hz with a ~4 s cycle.
+- LIGHTS now cycles lights → wail → yelp → off.
+- Emergency vehicles (police, ambulance, DOT trucks) get an air horn on HORN: three detuned sawtooth reeds at 233/277/311 Hz with a pitch swoop. Measured 312 Hz.
+- Published version 1797007321-79a7.

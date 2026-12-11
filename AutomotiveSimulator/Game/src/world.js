@@ -13,6 +13,7 @@ export const MAPS = {
   bay: { name: 'Harbor Bay', size: 'Large', desc: 'Sprawling irregular city wrapped by a two-lane ring highway.', seed: 23 },
   coast: { name: 'Coast Highway', size: 'Huge', desc: 'Long coastal highway loop through countryside linking two villages.', seed: 37 },
   track: { name: 'Ridgeline Circuit', size: 'Race track', desc: 'Twisting 4 km road course with curbs, grandstands, lap timer and track-day traffic.', seed: 51 },
+  straight: { name: 'Endless Straight', size: 'Top speed', desc: '8 km dead-straight, three lanes each way, no traffic and no bumps. Floor it.', seed: 71 },
   oval: { name: 'Bayview Speedway', size: 'Race track', desc: 'Flat-out oval with a lap timer. Keep it pinned.', seed: 63 },
 };
 
@@ -74,6 +75,12 @@ function makeGraph(id, R) {
     }
     for (let k = 0; k < n; k++) edge(ids[k], ids[(k + 1) % n], 2, true, 0.06);
     g.track = true;
+  } else if (id === 'straight') {   // two 8 km straights joined by wide loops at each end
+    const L = 4000, Rr = 110, A = node(-L, -Rr), B = node(L, -Rr), C = node(L, Rr), D = node(-L, Rr);
+    edge(A, B, 3, true, 0);                       // edge 0: the main straight (start line in the middle)
+    const loop = (from, to, cx, a0) => { let prev = from; for (let k = 1; k < 8; k++) { const a = a0 + k / 8 * Math.PI; const n = node(cx + Math.cos(a) * Rr, Math.sin(a) * Rr); edge(prev, n, 3, true, 0); prev = n; } edge(prev, to, 3, true, 0); };
+    loop(B, C, L, -Math.PI / 2); edge(C, D, 3, true, 0); loop(D, A, -L, Math.PI / 2);
+    g.track = true; g.straight = true;
   } else if (id === 'oval') {
     ring(0, 0, 560, 230, 24, 0, 2); g.track = true;
   } else {                                    // coast
@@ -100,7 +107,7 @@ export class RoadWorld {
     this.buildRoads();
     this.hash = new Map(); this.taken = [];
     this.track = !!this.g.track; this.bumps = [];
-    if (this.track) this.placeTrack(); else { this.placeLots(); this.placeBumps(); }
+    if (this.track) { this.placeTrack(); if (this.g.straight) this.kmBoards(); } else { this.placeLots(); this.placeBumps(); }
     if (id === 'coast') this.water = this.bounds.maxZ - 90;
     this.dress(); this.instantiate(); this.buildGround();
   }
@@ -331,6 +338,19 @@ export class RoadWorld {
       this.obb(bx - q.fz * sd * 5.5, bz + q.fx * sd * 5.5, 17, 7, ry);
     }
   }
+  // distance boards every 500 m along both straights of the top-speed strip
+  kmBoards() {
+    const mat = t => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#0d3b8c'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(6, 6, 244, 116); x.fillStyle = '#fff'; x.font = 'bold 64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 128, 66); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 }); };
+    const post = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.5, roughness: 0.4 });
+    const e0 = this.g.edges[0], eR = this.g.edges.find(e => e !== e0 && e.len > 3000);
+    for (const e of [e0, eR]) if (e) for (let s = 500; s < e.len - 100; s += 500) {
+      const p = this.at(e, s), off = e.hwid + 3, x = p.x + p.fz * off, z = p.z - p.fx * off;   // left of travel
+      const label = (s / 1000).toFixed(1).replace('.0', '') + ' km';
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 3.2), mat(label)); board.position.set(x, 3.2, z); board.rotation.y = Math.atan2(-p.fz, p.fx) + Math.PI; this.scene.add(board);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 8), post); pole.position.set(x, 1.3, z); this.scene.add(pole);
+      this.circles.push({ x, z, r: 0.2 });
+    }
+  }
   tree(x, z, r = 0.5, conifer) {
     const R = this.R;
     this.add(conifer ?? R() < 0.5 ? 'PROP_Tree_Conifer' : 'PROP_Tree_Round', x, z, R() * 6.28, 0.8 + R() * 0.6);
@@ -400,8 +420,8 @@ export class RoadWorld {
   }
   buildGround() {
     const b = this.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x46612f, roughness: 1 }));
-    ground.position.set(cx, -0.05, cz); ground.receiveShadow = this.q > 0; this.scene.add(ground);
+    const gs = Math.max(9000, (b.maxX - b.minX) + 3000), ground = new THREE.Mesh(new THREE.PlaneGeometry(gs, gs, 64, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x46612f, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));   // tessellated + pushed back: huge triangles lose depth precision and poke through the road
+    ground.position.set(cx, -0.12, cz); ground.receiveShadow = this.q > 0; this.scene.add(ground);
     if (this.id === 'coast') {
       const sea = makeSea(6000, 2400); sea.position.set(cx, -0.25, b.maxZ + 1200 - 60); this.scene.add(sea); this.sea = sea;
       const sand = new THREE.Mesh(new THREE.PlaneGeometry(9000, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd8c79a, roughness: 1 }));
