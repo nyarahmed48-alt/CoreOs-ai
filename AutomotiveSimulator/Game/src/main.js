@@ -529,9 +529,9 @@ function readInput(dt) {
 }
 
 // ------------------------------------------------------------------ camera
-let camMode = S.cam ?? 2; const CAMS = ['Chase', 'Far chase', 'Cockpit', 'Bonnet'];
+let camMode = S.cam ?? 2; const CAMS = ['Chase', 'Far chase', 'Cockpit', 'Bonnet', 'Drone'];
 let camSnap = true; const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-function cycleCam() { camMode = (camMode + 1) % CAMS.length; S.cam = camMode; persist(); camT = 0; toast(CAMS[camMode] + ' camera', 0.8); }
+function cycleCam() { camMode = (camMode + 1) % CAMS.length; S.cam = camMode; persist(); camT = 0; FC.mode = null; toast(camMode === 4 ? '🛸 Drone camera: it follows you and flies ahead for fly-bys at speed' : CAMS[camMode] + ' camera', camMode === 4 ? 2 : 0.8); }
 let camT = 1;
 // soft cabin fill so the interior reads in first person (dark headliner otherwise)
 const cabinLight = new THREE.PointLight(0xfff1e0, 0, 2.6, 1.2);
@@ -544,6 +544,7 @@ function updateCamera(dt) {
   if (drone && !window.__freeCam) { droneCamera(dt); return; }
   if (foot && !window.__freeCam) { footCamera(dt); return; }
   if (window.__freeCam) { const c = window.__freeCam; camera.position.set(...c.p); camera.lookAt(...c.t); camera.fov = c.fov || 60; camera.updateProjectionMatrix(); return; }
+  if (camMode === 4 && !hoodOpen) { followDrone(dt); return; }
   const ud = player.userData, g = ud.geo;
   const f = new THREE.Vector3(Math.cos(pv.h), 0, -Math.sin(pv.h));
   if (look.id === null) { look.yaw *= Math.pow(0.02, dt); look.pitch *= Math.pow(0.05, dt); }
@@ -585,6 +586,48 @@ function updateCamera(dt) {
   if (camMode === 2) { camera.rotateZ(clamp(-pv.ay * 0.0035, -0.04, 0.04) + (pv.sus ? pv.sus.r * 0.6 : 0)); if (pv.speed > 38) camera.rotateX((Math.random() - 0.5) * 0.0012 * (pv.speed - 38) / 10); }
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
   ud.body.visible = true;
+}
+
+// follow drone: a camera drone that trails the car, and at speed races ahead, hovers by the road and lets the car blast past
+const FC = { mode: null, p: new THREE.Vector3(), a: new THREE.Vector3(), look: new THREE.Vector3(), t: 0, side: 1, fov: 55 };
+function followDrone(dt) {
+  const ud = player.userData; ud.body.visible = true;
+  const f = new THREE.Vector3(Math.cos(pv.h), 0, -Math.sin(pv.h)), r = new THREE.Vector3(Math.sin(pv.h), 0, Math.cos(pv.h));
+  const car = new THREE.Vector3(pv.x, player.position.y + 0.8, pv.z), v = pv.speed, hi = city.grid ? 7 : 4.5;
+  if (!FC.mode) { FC.mode = 'chase'; FC.t = 0; FC.p.copy(car).addScaledVector(f, -14).add(new THREE.Vector3(0, hi, 0)); FC.look.copy(car); }
+  FC.t += dt;
+  let fov = 55, kLook = 1 - Math.exp(-dt * 6);
+  if (FC.mode === 'chase') {
+    // trail behind and to one side, swinging slowly; orbit when parked
+    const sw = Math.sin(FC.t * 0.25) * 6;
+    const want = v < 3 ? car.clone().add(new THREE.Vector3(Math.cos(FC.t * 0.25) * 10, hi - 1, Math.sin(FC.t * 0.25) * 10))
+                       : car.clone().addScaledVector(f, -(9.5 + v * 0.05)).addScaledVector(r, sw * 0.8).add(new THREE.Vector3(0, hi - 3.2 + Math.min(2, v * 0.02), 0));
+    if (v < 3) FC.p.lerp(want, 1 - Math.exp(-dt * 1.2));
+    else { FC.off ||= FC.p.clone().sub(car); FC.off.lerp(want.clone().sub(car), 1 - Math.exp(-dt * 2.2)); FC.p.copy(car).add(FC.off); }
+    FC.look.lerp(car.clone().addScaledVector(f, Math.min(5, v * 0.08)), kLook);
+    fov = 46 + Math.min(8, v * 0.08);
+    if (v > 22 && FC.t > 6) {   // pick a spot well ahead, beside the road, low down
+      FC.off = null; FC.mode = 'ahead'; FC.t = 0; FC.side = Math.random() < 0.5 ? 1 : -1;
+      FC.a.copy(car).addScaledVector(f, v * 2.4 + 30).addScaledVector(r, FC.side * (9 + Math.random() * 4)); FC.a.y = 1.4 + Math.random() * 3.5;
+    }
+  } else if (FC.mode === 'ahead') {   // sprint there (overtaking the car on the way)
+    FC.p.lerp(FC.a, 1 - Math.exp(-dt * 3.2));
+    FC.look.lerp(car, kLook);
+    fov = 50;
+    if (FC.p.distanceTo(FC.a) < 2 || FC.t > 3) { FC.mode = 'hold'; FC.t = 0; }
+  } else {   // hold still and track the car through the pass, zooming to keep it framed
+    FC.p.lerp(FC.a, 1 - Math.exp(-dt * 4));
+    FC.look.lerp(car, 1 - Math.exp(-dt * 14));
+    const d = FC.p.distanceTo(car); fov = clamp(2 * Math.atan2(4.2, d) * 57.3, 14, 62);
+    const past = (car.x - FC.a.x) * f.x + (car.z - FC.a.z) * f.z;
+    if (past > 40 || FC.t > 14 || v < 8) { FC.mode = 'chase'; FC.t = 0; FC.off = FC.p.clone().sub(car); }
+  }
+  FC.p.y = Math.max(FC.p.y, 1.2);
+  // a touch of hover wobble
+  const wob = new THREE.Vector3(Math.sin(performance.now() * 0.0013) * 0.06, Math.sin(performance.now() * 0.0017) * 0.05, 0);
+  camera.position.copy(FC.p).add(wob); camera.lookAt(FC.look);
+  camera.fov += (fov - camera.fov) * Math.min(1, dt * (FC.mode === 'hold' ? 6 : 3)); camera.updateProjectionMatrix();
+  camPos.copy(camera.position); camLook.copy(FC.look);
 }
 
 // ------------------------------------------------------------------ collisions
@@ -1166,6 +1209,7 @@ function frame(now) {
   saveT += dt; if (saveT > 10) { saveT = 0; save.fuel[save.current] = pv.fuel; custom(save.current).wear = pv.wear; persist(); }
   $('cluster').style.display = camMode === 2 ? 'none' : '';
   updateHUD(dt); drawMinimap(); drawDash(dt);
+  sky.position.set(camera.position.x, 0, camera.position.z);   // the sky box travels with the camera (long maps leave its 4 km box)
   renderer.render(scene, camera);
 }
 

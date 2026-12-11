@@ -450,3 +450,12 @@ Nyar sent three screen recordings of sound effects (YouTube/Google). They were a
 - Pit garage (repair, tune, paint, upgrades: the full garage menu) and pit fuel, inside the loop 120–190 m before the start line.
 - `RoadWorld.putLot()` factored out of `placeLots()` for reuse. Tested: the GARAGE and REFUEL buttons appear in their zones.
 - Published version 1797011518-c495.
+
+## Session 7u — Follow drone camera
+- New CAM mode **Drone** (5th in the cycle; `followDrone()`):
+  - Chase: trails 9.5–14 m behind and about 3 m up, swinging gently side to side, lagging by an offset relative to the car so it keeps up at 300 km/h. Orbits slowly when you're parked.
+  - Fly-by: above 80 km/h, after 6 s of chasing it sprints about v·2.4 + 30 m ahead to a spot 9–13 m beside the road, 1.4–5 m up, overtaking the car.
+  - Hold: it stays put and tracks the car, zooming the FOV (14–62°) to keep it framed as it blasts past. 40 m after the pass it chases again. Light hover wobble throughout.
+- Verified on the straight in the Harrier: about 200 m ahead, then the car passes at 275 km/h with FOV 50 → 14°.
+- Fix: the sky box (±2 km at the origin) now follows the camera. On the 8 km straight the far end of the map was outside it and showed a black sky.
+- Published version 1797012107-754b.
