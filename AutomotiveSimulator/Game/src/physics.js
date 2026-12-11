@@ -47,7 +47,7 @@ export class Vehicle {
     let u = this.vx * fx + this.vz * fz, w = this.vx * rx + this.vz * rz;
     const spd = Math.hypot(u, w);
     // speed-sensitive steering lock
-    const lock = s.lock / (1 + spd * spd / (900 * (s.lockKeep || 1)));
+    const lock = s.lock / (1 + spd * spd / (2400 * (s.lockKeep || 1)));   // keeps more lock at speed: sharp turn-in on the motorway
     const delta = Math.max(-1, Math.min(1, this.steer * (s.steerGain || 1))) * lock;   // steerGain > 1: twitchy rack, less wheel for the same turn
     // gearbox
     const wheelRpm = Math.abs(u) / g.r * 60 / (2 * Math.PI);

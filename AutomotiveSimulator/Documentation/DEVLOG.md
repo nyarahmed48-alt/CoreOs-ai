@@ -388,3 +388,10 @@
 - Each traffic police car sounds different: Strix V8TT, Harrier V10, Marshal turbo-4, Bastion diesel.
 - Damage: deeper dents; a cracked windscreen in the cockpit that grows at 25/50/75% damage and starts on the side that was hit; darker, thicker engine smoke.
 - Published version 1796983016-0e84.
+
+## Session 7q — No windscreen crack, sharper high-speed steering
+- Removed the cockpit crack overlay and the crack texture on the glass. Dents and smoke stay.
+- Speed-sensitive lock fades less: `spd²/900` → `spd²/2400`.
+  - Offline, 12% steer: yaw after 0.3 s at 150 km/h goes from 11.0 to 17.4 °/s; at 100 km/h from 14.6 to 19.5 °/s.
+  - The steady-state radius is grip-limited (about 0.8 g), so turn-in is quicker but the cornering limit is unchanged.
+- Published version 1796983496-f0c1.

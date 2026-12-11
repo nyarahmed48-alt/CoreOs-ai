@@ -346,7 +346,6 @@ function dent(hit, amt) {
     }
     if (moved) { pos.needsUpdate = true; o.geometry.computeVertexNormals(); }
   }
-  if (pv.damage > 0.3) { crackTex ||= makeCrack(); (player.userData.mats['M_Glass_Tinted'] || []).forEach(m => { m.map = crackTex; m.color.set(0x8a9096); m.needsUpdate = true; }); }
 }
 function repairVisual() {
   const ud = player.userData;
@@ -646,7 +645,7 @@ function collide(dt) {
   if (pv.z < B.minZ) push(0, 1, B.minZ - pv.z, pv.x, pv.z); if (pv.z > B.maxZ) push(0, -1, pv.z - B.maxZ, pv.x, pv.z);
   if (impact > 2.5) {
     audio.crash(impact / 15);
-    const dmg = (impact - 2.5) * 0.02; if (hitAt && impact > 3.5) { dent(hitAt, Math.min(0.19, (impact - 3.5) * 0.017)); crackHit = hitAt; } pv.damage = Math.min(1, pv.damage + dmg); custom(save.current).damage = pv.damage;
+    const dmg = (impact - 2.5) * 0.02; if (hitAt && impact > 3.5) dent(hitAt, Math.min(0.19, (impact - 3.5) * 0.017)); pv.damage = Math.min(1, pv.damage + dmg); custom(save.current).damage = pv.damage;
     if (job && job.onboard) job.hits++;
     if (impact > 6) toast('Crash!', 0.6);
     shake = Math.min(0.6, impact / 25);
@@ -1235,36 +1234,7 @@ function updateSuspension(dt) {
 const dropsCv = document.createElement('canvas'); dropsCv.id = 'drops';
 Object.assign(dropsCv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2 }); document.body.appendChild(dropsCv);
 const dctx = dropsCv.getContext('2d'); let drops = [], dropsT = 0;
-// cracked windscreen seen from the cockpit: grows with damage, starts where the car was hit
-const crackCv = document.createElement('canvas'); crackCv.id = 'crack';
-Object.assign(crackCv.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2, display: 'none' }); document.body.appendChild(crackCv);
-let crackLvl = 0, crackHit = null;
-function spider(x, cx, cy, size, rays) {
-  x.lineCap = 'round';
-  for (let k = 0; k < rays; k++) {
-    let px = cx, py = cy, a = k / rays * 6.283 + Math.random() * 0.4; x.beginPath(); x.moveTo(px, py);
-    for (let j = 0; j < 7; j++) { a += (Math.random() - 0.5) * 0.7; px += Math.cos(a) * size * (0.6 + Math.random() * 0.6); py += Math.sin(a) * size * (0.6 + Math.random() * 0.6); x.lineTo(px, py); }
-    x.strokeStyle = 'rgba(30,35,40,0.35)'; x.lineWidth = 2.6; x.stroke(); x.strokeStyle = 'rgba(235,242,248,0.75)'; x.lineWidth = 1.1; x.stroke();
-  }
-  for (let r = size * 0.5; r < size * 2.2; r += size * 0.55) { x.beginPath(); for (let k = 0; k <= rays; k++) { const a = k / rays * 6.283, rr = r * (0.8 + Math.random() * 0.4); k ? x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.strokeStyle = 'rgba(235,242,248,0.4)'; x.lineWidth = 0.9; x.stroke(); }
-  const g = x.createRadialGradient(cx, cy, 0, cx, cy, size * 0.5); g.addColorStop(0, 'rgba(240,245,250,0.55)'); g.addColorStop(1, 'rgba(240,245,250,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, size * 0.5, 0, 6.283); x.fill();
-}
-function updateCrack() {
-  const lvl = pv.damage > 0.75 ? 3 : pv.damage > 0.5 ? 2 : pv.damage > 0.25 ? 1 : 0;
-  const show = lvl > 0 && camMode === 2 && !hoodOpen && !foot && !drone;
-  crackCv.style.display = show ? '' : 'none';
-  if (lvl === crackLvl) return;
-  const W = crackCv.width = Math.round(innerWidth * 0.75), H = crackCv.height = Math.round(innerHeight * 0.75), x = crackCv.getContext('2d');
-  if (lvl < crackLvl || !lvl) x.clearRect(0, 0, W, H);
-  for (let L = (lvl < crackLvl ? 1 : crackLvl + 1); L <= lvl; L++) {
-    let side = 0; if (crackHit) { const rx = Math.sin(pv.h), rz = Math.cos(pv.h); side = Math.sign(crackHit.nx * rx + crackHit.nz * rz) || 0; }
-    const cx = W * (0.5 - side * 0.22 + (Math.random() - 0.5) * 0.3), cy = H * (0.18 + Math.random() * 0.2);
-    spider(x, cx, cy, H * (0.04 + L * 0.014), 7 + L * 2);
-  }
-  crackLvl = lvl;
-}
 function updateDrops(dt, angs) {
-  updateCrack();
   const show = camMode === 2 && !hoodOpen && (wet > 0.04 || drops.length);
   dropsCv.style.display = show ? '' : 'none'; if (!show) { drops.length = 0; return; }
   const W = dropsCv.width = Math.round(innerWidth * 0.5), H = dropsCv.height = Math.round(innerHeight * 0.5);
