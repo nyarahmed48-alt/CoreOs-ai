@@ -8,11 +8,13 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:single": "tsc --noEmit && vite build --config vite.single.config.ts"
   },
   "devDependencies": {
     "typescript": "~5.8",
     "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^3.2.7"
   },
   "dependencies": {
