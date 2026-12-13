@@ -4,13 +4,13 @@ import './style.css';
 
 import { App, keyFromEvent } from './shell/app';
 import { Renderer } from './term/render';
-import { openStore } from './storage/kv';
+import { MemoryStore, openStore } from './storage/kv';
 import { LANGS, type Lang } from './i18n/strings';
 import { BootScreen } from './shell/screens/boot';
 
 async function main(): Promise<void> {
   const root = document.getElementById('screen')!;
-  const store = await openStore();
+  const store = await openStore().catch(() => new MemoryStore());
   const app = new App(store);
 
   const saved = await store.get<Lang>('lang').catch(() => undefined);
@@ -43,14 +43,24 @@ async function main(): Promise<void> {
     const cell = app.renderer.cellFromPoint(e.clientX, e.clientY);
     if (cell) app.handleClick(cell.x, cell.y);
   });
-  root.focus();
+  try {
+    root.focus();
+  } catch {
+    /* previews may block focus; a tap or click focuses it */
+  }
 
   // Anything that escapes a screen ends on the STOP screen, not a blank page.
   window.addEventListener('error', (e) => app.crash(e.error ?? e.message));
   window.addEventListener('unhandledrejection', (e) => app.crash(e.reason));
 
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // Offline cache. Locked-down previews and file:// pages refuse service
+  // workers, sometimes by throwing; the shell must run there anyway.
+  try {
+    if (import.meta.env.PROD && location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  } catch {
+    /* no offline cache here; the page itself still works */
   }
 }
 

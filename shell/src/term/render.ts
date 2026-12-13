@@ -27,7 +27,9 @@ export function pickScale(winW: number, winH: number, cols: number, rows: number
   // Work in device pixels so 1.5x / 2x / 3x screens still get whole multiples.
   const device = Math.floor(fit * dpr);
   if (device >= 1) return device / dpr;
-  return fit;
+  // Too small for 1x: shrink in steps of 1/8 so every cell is still a whole
+  // number of pixels and rows and borders stay lined up.
+  return Math.max(1, Math.floor(fit * 8)) / 8;
 }
 
 export class Renderer {

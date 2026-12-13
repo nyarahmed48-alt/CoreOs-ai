@@ -44,9 +44,11 @@ export class MemoryStore implements Store {
 }
 
 export async function openStore(): Promise<Store> {
-  if (typeof indexedDB === 'undefined') return new MemoryStore();
   try {
-    const open = indexedDB.open(DB_NAME, 1);
+    // Reading indexedDB itself throws in sandboxed frames, so it stays inside try.
+    const idb = globalThis.indexedDB;
+    if (!idb) return new MemoryStore();
+    const open = idb.open(DB_NAME, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     const db = await req(open);
     return new IdbStore(db);

@@ -12,8 +12,12 @@ so you never promise a customer something that isn't built yet.
 | --------------- | ------------------------------------------------------------------- |
 | Any PC / laptop | Double-click **`CoreOs-Shell.html`**. It opens in the browser.      |
 | No internet     | Works anyway. Everything it needs is inside that one file.          |
-| Tablet          | Copy the file to the tablet and open it in Chrome, or host it (below). |
-| Phone           | It opens, but 80 columns is small on a phone; turn it sideways.     |
+| Tablet          | Copy the file to the tablet and open it in Chrome.                  |
+| Phone           | Hold it **sideways**. Upright, it asks you to turn it.              |
+
+**Open it in a real browser tab** (Chrome, Safari, Edge), not a file
+preview: previews may block typing or saving. If keys do nothing, tap or
+click the screen once first.
 
 Tip for a shop PC: put the file on the desktop, open it in the browser, and
 press **F11** for full screen. It then looks like a dedicated machine.

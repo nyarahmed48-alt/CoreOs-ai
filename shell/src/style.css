@@ -91,3 +91,26 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cursor { animation: none; }
 }
+
+/* 80 columns cannot be read on an upright phone: ask to rotate. */
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: #000;
+  color: #fff;
+  font-family: 'Px437 IBM VGA 8x16', 'VT323', monospace;
+  font-size: 24px;
+  line-height: 40px;
+  text-align: center;
+  padding-top: 40vh;
+  z-index: 1;
+}
+#rotate span {
+  font-family: 'Noto Kufi Arabic', sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #rotate { display: block; }
+}
