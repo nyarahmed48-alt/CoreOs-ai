@@ -459,3 +459,28 @@ Nyar sent three screen recordings of sound effects (YouTube/Google). They were a
 - Verified on the straight in the Harrier: about 200 m ahead, then the car passes at 275 km/h with FOV 50 → 14°.
 - Fix: the sky box (±2 km at the origin) now follows the camera. On the 8 km straight the far end of the map was outside it and showed a black sky.
 - Published version 1797012107-754b.
+
+## Session 7v — Box-body rescue ambulance, truck face
+Inspired by Nyar's reference screenshots (general style only: fictional names, a generic six-armed medical star, no badges).
+
+**Chassis** (`_ambulance()` in car_specs)
+- The Ridge truck with the chassis stretched ×1.9 behind the cab, recentred (7.2 m long) and scaled ×1.24 in height (width unchanged).
+- Blunt nose: the hood stays high to the front, square corners. 0.50 m wheels.
+
+**Box module** (`amb_box` in build_car)
+- Shell 3.05 m tall and 2.28 m wide in deep red, with a white lower band and pinstripe, and a wheel arch with liner and trim.
+- Roof cap with an A/C pod. Three or two compartment lockers with chrome handles; a kerb-side walk-in door with window, handle and step.
+- RESCUE AMBULANCE / MERIDIAN EMERGENCY MEDICAL / M1 lettering on both sides.
+- Blue medical star on both sides and on the rear-door windows.
+- Corner warning lights (red), white scene lights, a front-facing pair over the cab.
+- Rear: red/white strip, corner reds, vertical tail clusters (brake/amber/reverse), grab rails, door split, windows.
+- Red/yellow chevron panel (painted texture, slight emission), step bumper.
+
+**New head style `truck`**
+- Wide rectangular clusters with a chrome bezel, twin projectors (low/high), an LED underline and upright, amber corner and wrap-around marker.
+- Tall chrome grille with a crown bar, heavy chrome bumper with recess, fog lamps and white flashers.
+
+**Game**
+- `medic` is now the Corvan Rescue, 3.9 t, the Paramedic job's vehicle.
+- Verified in-game front and rear: the lights flash with the siren.
+- Published version 1797188955-4e0f.

@@ -653,6 +653,96 @@ if S.get("drone_rack"):   # roof carrier for the patrol drone: rails, tray, land
             ext.box((0.03, 0.03, 0.03), loc=(cx, cy, rz + 0.07), m=M["bar_a"])                            # status lamp
     dk = MB(); dk.box((0.02, 0.02, 0.02), loc=(0, 0, 0), m=M["satin_black"])
     ob = dk.obj(f"{P}_DroneDock", C_EXT); ob.location = (xc, 0, rz + 0.08)
+if S.get("amb_box"):   # box-body patient module on the stretched truck chassis
+    M["amb_white"] = mat("M_Amb_White", (0.90, 0.90, 0.88), rough=0.35, coat=0.6)
+    M["amb_blue"] = mat("M_Amb_StarBlue", (0.04, 0.28, 0.95), rough=0.35)
+    M["amb_roof"] = mat("M_Amb_Roof", (0.85, 0.86, 0.86), rough=0.6)
+    bx0, bx1, bz = S["bed"]
+    X0, X1 = -LEN + 0.06, bx1 + 0.02                     # rear face .. front face (just behind the cab)
+    HWB, Z0, Z1 = 1.14, bz - 0.06, 3.05
+    ax = S["axles"][1]; AR = S["wheel_r"] + 0.10           # rear wheel arch
+    zb = max(1.12, bz + 0.38)                             # bottom of the main shell above the arch
+    xm = (X0 + X1) / 2; L_ = X1 - X0
+    ext.box((L_, 2 * HWB, Z1 - zb), loc=(xm, 0, (zb + Z1) / 2), m=M["paint"])
+    for xa, xb in ((X0, ax - AR), (ax + AR, X1)):          # skirts either side of the arch (white band)
+        ext.box((xb - xa, 2 * HWB, zb - Z0), loc=((xa + xb) / 2, 0, (Z0 + zb) / 2), m=M["amb_white"])
+    ext.box((2 * AR, 2 * HWB - 0.3, 0.06), loc=(ax, 0, zb - 0.03), m=M["satin_black"])          # arch liner
+    for s_ in (1, -1):
+        ext.box((2 * AR + 0.08, 0.06, 0.07), loc=(ax, s_ * (HWB + 0.01), zb), m=M["satin_black"])   # arch trim
+        ext.box((L_ - 0.02, 0.012, 0.10), loc=(xm, s_ * (HWB + 0.004), zb + 0.06), m=M["amb_white"])   # white pinstripe over the band
+    ext.box((L_ + 0.02, 2 * HWB + 0.02, 0.07), loc=(xm, 0, Z1 + 0.03), m=M["amb_roof"])          # roof cap
+    ext.box((0.9, 0.8, 0.22), loc=(xm - 0.4, 0, Z1 + 0.17), m=M["amb_roof"])                      # roof A/C pod
+    for k in range(4): ext.box((0.82, 0.02, 0.01), loc=(xm - 0.4, -0.3 + k * 0.2, Z1 + 0.285), m=M["satin_black"])
+    # compartment doors: outlines + chrome handles (both sides; kerb side gets the walk-in door instead of the front locker)
+    def outline(x0, x1, z0, z1, s_, m=M["satin_black"]):
+        y = s_ * (HWB + 0.006)
+        for zz in (z0, z1): ext.box((x1 - x0, 0.012, 0.025), loc=((x0 + x1) / 2, y, zz), m=m)
+        for xx in (x0, x1): ext.box((0.025, 0.012, z1 - z0), loc=(xx, y, (z0 + z1) / 2), m=m)
+    for s_ in (1, -1):
+        lockers = [(ax + AR + 0.08, ax + AR + 0.78), (X0 + 0.12, ax - AR - 0.08)]
+        if s_ > 0: lockers.append((ax + AR + 0.86, X1 - 0.12))
+        for a, b in lockers:
+            outline(a, b, Z0 + 0.08, 2.05, s_); ext.box((0.14, 0.03, 0.04), loc=((a + b) / 2, s_ * (HWB + 0.02), 1.55), m=M["chrome"])
+        for x in (X0 + 0.2, X1 - 0.2): ext.box((0.05, 0.05, 0.05), loc=(x, s_ * (HWB + 0.02), Z0 + 0.1), m=M["tail"] if x < xm else M["bar_a"])   # side markers
+    dx0, dx1 = ax + AR + 0.86, X1 - 0.10                  # kerb-side (right) walk-in door with a window
+    outline(dx0, dx1, Z0 + 0.05, 2.55, -1, M["gloss_black"])
+    ext.box((dx1 - dx0 - 0.24, 0.02, 0.55), loc=((dx0 + dx1) / 2, -(HWB + 0.008), 2.08), m=M["glass"])
+    ext.box((0.04, 0.04, 0.30), loc=(dx0 + 0.12, -(HWB + 0.03), 1.45), m=M["chrome"])
+    ext.box((0.5, 0.35, 0.05), loc=((dx0 + dx1) / 2, -(HWB + 0.12), Z0 - 0.12), m=M["alu"])   # step
+    ext.box((0.7, 0.02, 0.42), loc=(X1 - 0.55, HWB + 0.008, 2.25), m=M["glass"])             # small window, driver side
+    # lettering: RESCUE AMBULANCE / MERIDIAN EMS / unit number (reads front-to-back on each side)
+    def side_text(txt, size, x, z, s_, m, sp=1.05):
+        me_ = text_mesh(txt, size, 0.004, sp)
+        R_ = Matrix.Rotation(math.pi / 2, 4, 'X') if s_ < 0 else Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        ext.add_mesh(me_, Matrix.Translation((x, s_ * (HWB + 0.008), z)) @ R_, m)
+    for s_ in (1, -1):
+        side_text("RESCUE AMBULANCE", 0.24, xm - 0.15, 2.42, s_, M["amb_white"])
+        side_text("MERIDIAN EMERGENCY MEDICAL", 0.085, xm - 0.15, 2.22, s_, M["amb_white"], 1.1)
+        side_text("M1", 0.42, ax - AR - 0.55 if s_ > 0 else ax - AR - 0.55, 1.35, s_, M["amb_white"])
+    # blue six-armed medical star (generic, no staff) on both sides near the front and on the rear doors
+    def star(mtx, r):
+        ext.cyl(r * 1.08, 0.006, loc=(0, 0, 0), rot=(0, 0, 0), m=M["amb_white"], segs=24, matrix=mtx)
+        for k in range(3): ext.box((r * 1.9, r * 0.52, 0.010), loc=(0, 0, 0.004), rot=(0, 0, k * math.pi / 3), m=M["amb_blue"], matrix=mtx)
+    for s_ in (1, -1): star(Matrix.Translation((X1 - 0.45, s_ * (HWB + 0.006), 1.55)) @ Matrix.Rotation(-s_ * math.pi / 2, 4, 'X'), 0.20)
+    # warning lights: round lenses at the box corners, white scene lights mid-side, red/white strip across the top rear
+    for s_ in (1, -1):
+        for x, m_ in ((X0 + 0.22, M["bar_r"]), (X1 - 0.22, M["bar_r"]), (xm - 0.2, M["bar_w"])):
+            ext.cyl(0.11, 0.04, loc=(x, s_ * (HWB + 0.02), 2.70), rot=(math.pi / 2, 0, 0), m=m_, segs=20)
+            ext.cyl(0.13, 0.03, loc=(x, s_ * (HWB + 0.005), 2.70), rot=(math.pi / 2, 0, 0), m=M["chrome"], segs=20)
+        ext.cyl(0.10, 0.04, loc=(X1 + 0.02, s_ * 0.72, 2.72), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)   # front-facing pair over the cab
+    ext.box((0.04, 0.5, 0.14), loc=(X1 + 0.02, 0, 2.72), m=M["bar_w"])
+    for k in range(10): ext.box((0.04, 0.17, 0.10), loc=(X0 - 0.015, -0.9 + k * 0.2, 2.82), m=M["bar_r"] if k % 2 == 0 else M["bar_w"])
+    for s_ in (1, -1):                                   # rear corner reds
+        ext.cyl(0.10, 0.04, loc=(X0 - 0.02, s_ * 0.88, 2.50), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)
+        ext.cyl(0.09, 0.04, loc=(X0 - 0.02, s_ * 0.88, 2.20), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)
+        for k, m_ in enumerate((M["brake_lamp"], M["bar_a"], M["bar_w"])):   # vertical tail cluster
+            ext.box((0.04, 0.16, 0.13), loc=(X0 - 0.02, s_ * 0.95, 1.05 + k * 0.16), m=m_)
+        ext.cyl(0.018, 1.0, loc=(X0 - 0.06, s_ * 0.78, 1.65), m=M["chrome"], segs=10)            # grab rails
+    # rear doors: chevron panel (texture), split line, windows with stars, handles, step bumper
+    def paint_chev(rgb, xx, yy):
+        W_, H_ = rgb.shape[1], rgb.shape[0]
+        u = np.abs(xx / W_ - 0.5) * W_; ph = ((u + (H_ - yy)) / 42.0) % 1.0
+        rgb[:] = np.where((ph < 0.5)[..., None], np.array([0.62, 0.015, 0.01]), np.array([1.0, 1.0, 0.12]))
+    yy_, xx_ = np.mgrid[0:256, 0:256].astype(np.float32); rgb_ = np.zeros((256, 256, 3), np.float32); paint_chev(rgb_, xx_, yy_)
+    img = bpy.data.images.new(f"{P}_RearChevron", 256, 256); img.pixels.foreach_set(np.concatenate([rgb_, np.ones((256, 256, 1), np.float32)], axis=2).ravel())
+    _pth = os.path.join(ROOT, "Exports", "Materials", "Textures", f"{P}_RearChevron.png"); os.makedirs(os.path.dirname(_pth), exist_ok=True)
+    img.filepath_raw = _pth; img.file_format = 'PNG'; img.save(); img.pack()
+    mc = bpy.data.materials.new("M_Amb_Chevron"); mc.use_nodes = True; nt = mc.node_tree; bs = nt.nodes["Principled BSDF"]
+    tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = img; nt.links.new(tx.outputs["Color"], bs.inputs["Base Color"]); bs.inputs["Roughness"].default_value = 0.35
+    nt.links.new(tx.outputs["Color"], bs.inputs["Emission Color"]); bs.inputs["Emission Strength"].default_value = 0.25   # reflective chevrons
+    cm = bpy.data.meshes.new(f"{P}_RearChevrons"); w2 = HWB - 0.03
+    cm.from_pydata([(X0 - 0.008, w2, Z0 + 0.02), (X0 - 0.008, -w2, Z0 + 0.02), (X0 - 0.008, -w2, 2.70), (X0 - 0.008, w2, 2.70)], [], [(0, 1, 2, 3)])
+    uvl = cm.uv_layers.new()
+    for lp in cm.loops: uvl.data[lp.index].uv = {0: (0, 0), 1: (1, 0), 2: (1, 1), 3: (0, 1)}[lp.vertex_index]
+    cm.materials.append(mc); cob = bpy.data.objects.new(f"{P}_RearChevrons", cm); C_EXT.objects.link(cob)
+    ext.box((0.03, 2 * HWB + 0.01, Z1 - Z0), loc=(X0 - 0.002, 0, (Z0 + Z1) / 2), m=M["paint"])   # rear wall behind the panel
+    ext.box((0.02, 0.03, 2.62 - Z0), loc=(X0 - 0.016, 0, (Z0 + 2.62) / 2), m=M["gloss_black"])   # door split
+    for s_ in (1, -1):
+        ext.box((0.02, 0.62, 0.62), loc=(X0 - 0.016, s_ * 0.40, 2.05), m=M["glass"])
+        star(Matrix.Translation((X0 - 0.03, s_ * 0.40, 2.05)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z'), 0.15)
+        ext.box((0.04, 0.16, 0.04), loc=(X0 - 0.04, s_ * 0.12, 1.45), m=M["chrome"])
+    ext.box((0.30, 2 * HWB - 0.2, 0.10), loc=(X0 - 0.12, 0, Z0 - 0.08), m=M["satin_black"])        # step bumper
+    ext.box((0.20, 0.9, 0.03), loc=(X0 - 0.14, 0, Z0 - 0.02), m=M["alu"])
 if S.get("livery"):
     for s_ in (1, -1):
         for zz in (S["handle_z"] - 0.20, S["handle_z"] - 0.36):
@@ -747,6 +837,21 @@ for s in (1, -1):
         strip(lt, [(FX, s*y, z) for y in np.linspace(y0, y1, 16)], (-1, 0, 0), 0.088, 0.006, M["lens"], depth=0.004)
         for k in range(3): lamp_disc(FX, s*(y0 + (k + 0.5) * (y1 - y0) / 3), z - 0.01, (-1, 0, 0), 0.022, ring=False)
         strip(lt, [(FX, s*y, z + 0.032) for y in np.linspace(y0 + 0.02, y1 - 0.02, 16)], (-1, 0, 0), 0.008, 0.0065, M["drl"])
+    elif HS == "truck":                     # medium-duty truck face: wide rectangular clusters, twin projectors, LED underline, amber corner
+        M.setdefault("amber_lens", mat("M_Lens_Amber", (0.95, 0.42, 0.02), rough=0.1, coat=1.0))
+        h_ = hit((FX, s*(y0 + y1) / 2, z), (-1, 0, 0))
+        if h_:
+            fxs = h_[0].x + 0.012; w_ = y1 - y0; yc = s * (y0 + y1) / 2
+            lt.box((0.07, w_ + 0.06, 0.27), loc=(fxs - 0.02, yc, z), m=M["chrome"])                    # bezel
+            lt.box((0.07, w_, 0.23), loc=(fxs - 0.01, yc, z), m=M["lamp_housing"])                     # housing
+            lt.box((0.012, w_ - 0.01, 0.22), loc=(fxs + 0.03, yc, z), m=M["lens"])                     # clear cover
+            for k, yy in enumerate((y0 + w_ * 0.22, y0 + w_ * 0.52)):                                 # twin projectors (low / high)
+                mt = Matrix.Translation((fxs + 0.026, s * yy, z + 0.015)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
+                lt.cyl(0.062, 0.012, m=M["chrome"], matrix=mt, segs=28); lt.cyl(0.048, 0.016, m=M["drl"], matrix=mt, segs=28)
+            lt.box((0.012, w_ * 0.72, 0.022), loc=(fxs + 0.028, s * (y0 + w_ * 0.38), z - 0.085), m=M["drl"])        # LED underline
+            lt.box((0.012, 0.022, 0.15), loc=(fxs + 0.028, s * (y0 + w_ * 0.74), z - 0.02), m=M["drl"])              # LED upright
+            lt.box((0.03, w_ * 0.20, 0.20), loc=(fxs + 0.012, s * (y1 - w_ * 0.10), z), m=M["amber_lens"])          # amber corner
+            lt.box((0.10, 0.05, 0.20), loc=(fxs - 0.06, s * (y1 + 0.04), z), rot=(0, 0, s * 0.6), m=M["amber_lens"])  # wrap-around side marker
     elif HS in ("slim", "lightbar"):        # razor-thin LED line, lamps hidden low in a dark pocket
         strip(lt, [(FX, s*y, z + 0.02) for y in np.linspace(y0, y1, 20)], (-1, 0, 0), 0.012, 0.006, M["drl"], depth=0.01)
         strip(lt, [(FX, s*y, z - 0.07) for y in np.linspace(y0 + 0.05, y1 - 0.1, 12)], (-1, 0, 0), 0.045, 0.004, M["lamp_housing"], depth=0.03)
@@ -776,6 +881,18 @@ if TS in ("bar", "vertical"):
     strip(lt, [(-FX, y, tz) for y in np.linspace(-ty, ty, 48)], (1, 0, 0), 0.007, 0.0065, M["tail"])
 if HS == "lightbar":                        # full-width light bar across the nose
     strip(lt, [(FX, y, hl_z + 0.02) for y in np.linspace(-hl_y0, hl_y0, 30)], (-1, 0, 0), 0.008, 0.006, M["drl"])
+if HS == "truck":
+    h_ = hit((FX, 0, S["grille"][0]), (-1, 0, 0))
+    if h_:
+        bxf = h_[0].x; bw_ = hw(LEN - 0.2) * 2 + 0.06
+        lt.box((0.22, bw_, 0.24), loc=(bxf + 0.08, 0, 0.56), m=M["chrome"])                                 # heavy bumper
+        lt.box((0.24, bw_ - 0.04, 0.05), loc=(bxf + 0.09, 0, 0.43), m=M["satin_black"])
+        lt.box((0.18, 0.9, 0.06), loc=(bxf + 0.11, 0, 0.56), m=M["satin_black"])                              # plate recess
+        for s_ in (1, -1):
+            mt = Matrix.Translation((bxf + 0.20, s_ * (bw_ / 2 - 0.22), 0.56)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
+            lt.cyl(0.058, 0.02, m=M["satin_black"], matrix=mt, segs=24); lt.cyl(0.045, 0.025, m=M["head_lamp"], matrix=mt, segs=24)   # fog lamps
+            lt.box((0.05, 0.04, 0.10), loc=(bxf + 0.20, s_ * (bw_ / 2 - 0.42), 0.56), m=M["bar_w"])           # white flashers in the bumper
+        lt.box((0.03, 2 * S["grille"][1] + 0.12, 0.05), loc=(bxf + 0.02, 0, S["grille"][0] + S["grille_h"] + 0.06), m=M["chrome"])   # grille crown
 lights = lt.obj(P + "_Lights", C_LIGHTS)
 
 # ----------------------------------------------------------------------------- wheels (shared mesh = instancing)

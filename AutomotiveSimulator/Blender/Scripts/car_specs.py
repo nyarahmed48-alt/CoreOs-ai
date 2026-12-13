@@ -184,7 +184,37 @@ SPECS["marshal"] = derive("crest", brand="Brannock", model="Marshal", badge="MAR
     lightbar="police", livery="traffic", push_bar=True, rim_style="six", wood=None, head_style="bar")
 SPECS["bastion"] = derive("haul", brand="Corvan", model="Bastion", badge="BASTION", paint=(0.93, 0.93, 0.92), cls="Traffic police high-roof unit",
     lightbar="police", livery="traffic", push_bar=True, rim_style="six", wood=None, head_style="bar", rear_seats=False)
-SPECS["medic"] = derive("haul", model="Medic", badge="MEDIC", paint=(0.93, 0.93, 0.92), cls="Ambulance", lightbar="medic", livery="medic")
+def _ambulance():
+    """Box-body rescue ambulance: the Ridge truck cab, chassis stretched behind the cab, bed replaced by a tall patient module."""
+    R = SPECS["ridge"]; kr, cut = 1.9, -0.60
+    rear_end = cut + (-R["L"] - cut) * kr; sh = (R["L"] + rear_end) / 2      # recentre so the body runs -L..L
+    T = lambda x: (x if x >= cut else cut + (x - cut) * kr) - sh
+    Zs = 1.24                                                   # medium-duty truck: everything taller
+    tl = lambda L: [(T(x), z * Zs) for x, z in L]
+    L2 = (R["L"] - rear_end) / 2
+    d = derive("ridge", brand="Corvan", model="Rescue", badge="RESCUE", paint=(0.62, 0.015, 0.01), cls="Rescue ambulance",
+               lightbar="medic", livery=None, amb_box=True, rim_style="steel", wood=None, rear_seats=False, head_style="square")
+    d.update(L=L2, ZB=tl(R["ZB"]), ZT=tl(R["ZT"]), HW=[(T(x), y) for x, y in R["HW"]], ZTOP=tl(R["ZTOP"]),
+             GH=(T(R["GH"][0]), R["GH"][1]), glass=dict(side=(T(R["glass"]["side"][0]), T(R["glass"]["side"][1])), b=tuple(T(v) for v in R["glass"]["b"]), ws=T(R["glass"]["ws"]), rw=T(R["glass"]["rw"])),
+             axles=(T(R["axles"][0]), T(R["axles"][1]) - 0.15), wheel_r=0.44,
+             doors=[T(v) for v in R["doors"]], handles=[(T(a), T(b)) for a, b in R["handles"]],
+             mirror=(T(R["mirror"][0]), R["mirror"][1] + 0.08, R["mirror"][2] + 0.05), side_script=(T(R["side_script"][0]), R["side_script"][1]),
+             exhaust=[T(v) for v in R["exhaust"]], bed=(T(R["bed"][0]), T(R["bed"][1]), R["bed"][2] * Zs),
+             GH_=None)
+    d["GH"] = (d["GH"][0], R["GH"][1] * Zs); d.pop("GH_")
+    for k in ("sill_z", "handle_z", "exhaust_z", "rear_logo_z", "wordmark_z", "intake", "diffuser", "grille_h", "rear_line_z"):
+        if R.get(k) is not None: d[k] = R[k] * Zs
+    d["head"] = (R["head"][0] * Zs,) + tuple(R["head"][1:]); d["tail"] = (R["tail"][0] * Zs, R["tail"][1]); d["grille"] = (R["grille"][0] * Zs, R["grille"][1])
+    d["mirror"] = (d["mirror"][0], d["mirror"][1], R["mirror"][2] * Zs + 0.05); d["side_script"] = (d["side_script"][0], R["side_script"][1] * Zs)
+    d["wheel_r"] = 0.50
+    # blunt truck nose: hood stays high to the front, square corners
+    Lf = d["L"]; zh = 1.18 * Zs
+    d["ZT"] = [p for p in d["ZT"] if p[0] < Lf - 0.6] + [(Lf - 0.45, zh), (Lf - 0.12, zh - 0.02), (Lf, zh - 0.10)]
+    d["ZB"] = [p for p in d["ZB"] if p[0] < Lf - 0.6] + [(Lf - 0.4, 0.37), (Lf - 0.1, 0.40), (Lf, 0.47)]
+    d["HW"] = [p for p in d["HW"] if p[0] < Lf - 0.6] + [(Lf - 0.4, 1.0), (Lf - 0.1, 0.99), (Lf, 0.95)]
+    d.update(head_style="truck", head=(1.10, 0.42, 0.90), grille=(0.98, 0.36), grille_h=0.26, intake=0.47, push_bar=False)
+    return d
+SPECS["medic"] = _ambulance()
 SPECS["lyra"] = derive("solenne", brand="Aurex", model="Lyra", badge="LYRA GT", paint=(0.55, 0.56, 0.58), cls="Grand tourer coupe",
     head_style="slim", tail_style="split", rim_style="mesh", sw_style="sport", dash_style="wide", lip=True,
     GH=(-1.75, 1.0), ZTOP=[(-1.75, 0.99), (-1.45, 1.08), (-1.1, 1.21), (-0.75, 1.30), (-0.4, 1.345), (-0.05, 1.35), (0.25, 1.32), (0.5, 1.22), (0.74, 1.08), (1.0, 0.955)],
