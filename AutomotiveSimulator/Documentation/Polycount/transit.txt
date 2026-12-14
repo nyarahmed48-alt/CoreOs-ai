@@ -1,8 +1,8 @@
-Corvan Transit 9 (game build) triangles: 132,498
+Corvan Transit 9 (game build) triangles: 134,022
    30,500  VEH_Transit 9_Interior
    11,440  VEH_Transit 9_Greenhouse
+   10,628  VEH_Transit 9_ExteriorTrim
    10,446  VEH_Transit 9_Body
-   10,224  VEH_Transit 9_ExteriorTrim
     8,024  VEH_Transit 9_Glass
     8,020  ENG_I4_Block
     6,284  VEH_Transit 9_Wheel_FL
@@ -15,7 +15,7 @@ Corvan Transit 9 (game build) triangles: 132,498
     3,680  VEH_Transit 9_Brake_FR
     3,680  VEH_Transit 9_Brake_RL
     3,680  VEH_Transit 9_Brake_RR
-    1,748  VEH_Transit 9_Lights
+    2,868  VEH_Transit 9_Lights
     1,292  VEH_Transit 9_Seats
       660  VEH_Transit 9_Hood
        96  VEH_Transit 9_Wiper_1

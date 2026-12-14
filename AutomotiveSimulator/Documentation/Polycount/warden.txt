@@ -1,4 +1,4 @@
-Brannock Warden (game build) triangles: 149,466
+Brannock Warden (game build) triangles: 149,642
    30,516  VEH_Warden_Interior
    16,760  VEH_Warden_ExteriorTrim
    13,968  ENG_VX8_ExhaustTurbo
@@ -17,7 +17,7 @@ Brannock Warden (game build) triangles: 149,466
     4,160  VEH_Warden_Brake_RR
     3,932  ENG_Bay_Ancillaries
     3,384  VEH_Warden_Glass
-    2,092  VEH_Warden_Lights
+    2,268  VEH_Warden_Lights
     1,354  VEH_Warden_Hood
     1,292  VEH_Warden_Seats
       520  ENG_VX8_Block

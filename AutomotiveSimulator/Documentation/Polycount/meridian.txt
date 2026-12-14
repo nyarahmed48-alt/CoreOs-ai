@@ -1,6 +1,6 @@
-Corvan Meridian (game build) triangles: 125,226
+Corvan Meridian (game build) triangles: 125,518
    30,516  VEH_Meridian_Interior
-   11,544  VEH_Meridian_ExteriorTrim
+   11,948  VEH_Meridian_ExteriorTrim
    10,310  VEH_Meridian_Body
     8,020  ENG_I4_Block
     6,856  VEH_Meridian_SteeringWheel
@@ -17,7 +17,7 @@ Corvan Meridian (game build) triangles: 125,226
     3,680  VEH_Meridian_Brake_RR
     2,768  VEH_Meridian_Hood
     2,084  VEH_Meridian_Seats
-    1,472  VEH_Meridian_Lights
+    1,360  VEH_Meridian_Lights
        96  VEH_Meridian_Wiper_1
        96  VEH_Meridian_Wiper_2
         2  VEH_Meridian_Screen_Cluster

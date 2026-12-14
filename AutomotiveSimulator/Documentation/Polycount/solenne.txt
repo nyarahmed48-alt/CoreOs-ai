@@ -1,7 +1,7 @@
-Veyra Solenne (game build) triangles: 136,554
+Veyra Solenne (game build) triangles: 138,042
    24,012  VEH_Solenne_Interior
+   14,352  VEH_Solenne_ExteriorTrim
    13,968  ENG_VX8_ExhaustTurbo
-   13,792  VEH_Solenne_ExteriorTrim
    10,328  VEH_Solenne_Body
    10,172  VEH_Solenne_SteeringWheel
     8,800  ENG_VX8_Intake
@@ -13,12 +13,12 @@ Veyra Solenne (game build) triangles: 136,554
     3,932  ENG_Bay_Ancillaries
     3,872  VEH_Solenne_Greenhouse
     3,800  VEH_Solenne_Glass
+    3,348  VEH_Solenne_Lights
     2,948  VEH_Solenne_Brake_FL
     2,948  VEH_Solenne_Brake_FR
     2,948  VEH_Solenne_Brake_RL
     2,948  VEH_Solenne_Brake_RR
     2,626  VEH_Solenne_Hood
-    2,420  VEH_Solenne_Lights
     2,084  VEH_Solenne_Seats
       520  ENG_VX8_Block
        96  VEH_Solenne_Wiper_1

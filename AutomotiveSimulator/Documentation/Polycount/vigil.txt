@@ -1,7 +1,7 @@
-Brannock Vigil (game build) triangles: 137,660
+Brannock Vigil (game build) triangles: 138,124
    26,676  VEH_Vigil_Interior
    13,968  ENG_VX8_ExhaustTurbo
-   11,256  VEH_Vigil_ExteriorTrim
+   11,504  VEH_Vigil_ExteriorTrim
    10,234  VEH_Vigil_Body
     8,800  ENG_VX8_Intake
     6,156  VEH_Vigil_SteeringWheel
@@ -17,7 +17,7 @@ Brannock Vigil (game build) triangles: 137,660
     4,160  VEH_Vigil_Brake_RR
     3,932  ENG_Bay_Ancillaries
     3,408  VEH_Vigil_Glass
-    2,756  VEH_Vigil_Lights
+    2,972  VEH_Vigil_Lights
     2,214  VEH_Vigil_Hood
     2,084  VEH_Vigil_Seats
       520  ENG_VX8_Block

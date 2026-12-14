@@ -169,15 +169,20 @@ class MB:
         return self.mats.index(m)
 
     def _tag(self, n0, m, smooth):
-        self.bm.faces.ensure_lookup_table()
         idx = self._mi(m)
-        for f in self.bm.faces[n0:]:
+        for f in self.new_faces(n0):
             f.material_index = idx
             f.smooth = smooth
 
     def _n(self):
+        """Snapshot of the faces that exist now. BMesh reuses freed slots, so 'faces[n:]' is not 'the new ones'."""
         self.bm.faces.ensure_lookup_table()
-        return len(self.bm.faces)
+        return frozenset(self.bm.faces)
+
+    def new_faces(self, n0):
+        self.bm.faces.ensure_lookup_table()
+        if isinstance(n0, frozenset): return [f for f in self.bm.faces if f not in n0]
+        return list(self.bm.faces[n0:])
 
     def box(self, size, loc=(0, 0, 0), rot=(0, 0, 0), m=None, smooth=False, matrix=None):
         n0 = self._n()
@@ -483,9 +488,11 @@ def hit(origin, direction, bvh=None):
     if n.dot(d) > 0: n = -n
     return p, n
 
-def strip(mb, origins, direction, half_w, off, m, depth=0.01, bvh=None):
+def strip(mb, origins, direction, half_w, off, m, depth=0.01, bvh=None, outward=False):
     """Conforming slab along the surface: lights, trims, shut lines."""
-    hits = [h for h in (hit(o, direction, bvh) for o in origins) if h]
+    hits = [h for o in origins for h in [hit(o, direction, bvh)] if h and (h[0] - Vector(o)).length < 3.2]   # a ray that misses the near face must not land on the far side of the car
+    if outward:   # make the normal face back along the ray (out of the body)
+        dv = Vector(direction); hits = [(p_, -n_ if n_.dot(dv) > 0 else n_) for p_, n_ in hits]
     if len(hits) < 2: return
     n0 = mb._n(); front, back = [], []
     for i, (p, n) in enumerate(hits):
@@ -501,7 +508,7 @@ def strip(mb, origins, direction, half_w, off, m, depth=0.01, bvh=None):
     for (fa, fb), (ba, bb), rev in ((front[0], back[0], False), (front[-1], back[-1], True)):
         q = (fa, fb, bb, ba); mb.bm.faces.new(tuple(reversed(q)) if rev else q)
     mb._tag(n0, m, True)
-    bmesh.ops.recalc_face_normals(mb.bm, faces=mb.bm.faces[n0:])
+    bmesh.ops.recalc_face_normals(mb.bm, faces=mb.new_faces(n0))
 
 # ----------------------------------------------------------------------------- logo
 def logo(mb, mtx, m, depth=0.004, size=0.045):
@@ -539,6 +546,10 @@ def on_surface(origin, direction, bvh=None, off=0.0):
 ext = MB()
 FX = LEN + 1.5
 hl_z, hl_y0, hl_y1 = S["head"]
+V9 = S.get("head_style") in ("wrap", "quad", "split2", "cring", "retro")
+if V9:   # one coherent face: lamp band tucked under the hood edge, grille filling the gap between the lamps
+    hl_z = min(hl_z, zt(LEN - 0.18) - 0.125)
+    hl_y0 = max(hl_y0, 0.30); hl_y1 = max(hl_y1, hl_y0 + 0.36)
 for s in (1, -1):
     for x in S["doors"]:
         strip(ext, [(x, s*3, z) for z in np.linspace(S["sill_z"], zt(x) - 0.03, 24)], (0, -s, 0), 0.0022, 0.0008, M["gloss_black"], depth=0.006)
@@ -559,6 +570,15 @@ if S["trunk_x"] is not None:
 if S["rear_line_z"]:
     strip(ext, [(-FX, y, S["rear_line_z"]) for y in np.linspace(-0.80, 0.80, 24) * hw(-LEN+0.1)/0.9], (1, 0, 0), 0.0022, 0.0008, M["gloss_black"], depth=0.006)
 gz, gw = S["grille"]; gh = S["grille_h"]
+if V9:   # v9 fronts: grille spans between the lamps at lamp height; full-width lower intake
+    HS9 = S["head_style"]
+    gw = hl_y0 - 0.05
+    gz, gh = (hl_z - 0.06, 0.11) if HS9 == "split2" else (hl_z - 0.01, 0.095 if HS9 != "retro" else 0.075)
+    iz = S["intake"]; iw = 0.72 * hw(LEN - 0.15)
+    strip(ext, [(FX, y, iz) for y in np.linspace(-iw, iw, 30)], (-1, 0, 0), 0.06, 0.003, M["grille"], depth=0.025, outward=True)
+    strip(ext, [(FX, y, iz + 0.068) for y in np.linspace(-iw, iw, 30)], (-1, 0, 0), 0.008, 0.005, M["chrome"], depth=0.01, outward=True)
+    for s_ in (1, -1):   # air curtains at the bumper corners
+        strip(ext, [(FX, s_*y, iz + 0.01) for y in np.linspace(iw + 0.03, min(iw + 0.17, 0.97 * hw(LEN - 0.12)), 6)], (-1, 0, 0), 0.045, 0.004, M["gloss_black"], depth=0.02, outward=True)
 strip(ext, [(FX, y, gz) for y in np.linspace(-gw, gw, 20)], (-1, 0, 0), gh + 0.015, 0.004, M["chrome"], depth=0.03)
 strip(ext, [(FX, y, gz) for y in np.linspace(-gw + 0.02, gw - 0.02, 20)], (-1, 0, 0), gh, 0.007, M["grille"], depth=0.03)
 for z in np.linspace(gz - gh*0.8, gz + gh*0.8, max(3, int(gh / 0.017))):
@@ -820,11 +840,13 @@ lt = MB()
 HS = S.get("head_style", "bar"); TS = S.get("tail_style", "bar")
 def lamp_disc(x, y, z, nrm, r, ring=True, drl_ring=False, mat=None):
     h_ = hit((x, y, z), nrm)
-    if not h_: return
+    if not h_ or (h_[0] - Vector((x, y, z))).length > 3.2: return
     p, n = h_
-    mtx = Matrix.Translation(p + n*0.004) @ frame(n).to_4x4()
+    if V9 and n.dot(Vector(nrm)) > 0: n = -n
+    mtx = Matrix.Translation(p + n*(0.0095 if V9 else 0.004)) @ frame(n).to_4x4()
     if ring: lt.cyl(r + 0.008, 0.004, m=M["chrome"], matrix=mtx, segs=24)
-    lt.cyl(r, 0.005, loc=(0, 0, 0.001), m=mat or M["head_lamp"], matrix=mtx, segs=24)
+    _m = mat if mat is not None else (M["drl"] if V9 else M["head_lamp"])
+    lt.cyl(r, 0.005, loc=(0, 0, 0.001), m=_m, matrix=mtx, segs=24)
     if drl_ring: lt.cyl(r * 0.55, 0.006, loc=(0, 0, 0.002), m=M["drl"], matrix=mtx, segs=24)
 for s in (1, -1):
     y0, y1, z = hl_y0, hl_y1, hl_z
@@ -837,6 +859,42 @@ for s in (1, -1):
         strip(lt, [(FX, s*y, z) for y in np.linspace(y0, y1, 16)], (-1, 0, 0), 0.088, 0.006, M["lens"], depth=0.004)
         for k in range(3): lamp_disc(FX, s*(y0 + (k + 0.5) * (y1 - y0) / 3), z - 0.01, (-1, 0, 0), 0.022, ring=False)
         strip(lt, [(FX, s*y, z + 0.032) for y in np.linspace(y0 + 0.02, y1 - 0.02, 16)], (-1, 0, 0), 0.008, 0.0065, M["drl"])
+    elif HS in ("wrap", "quad", "split2", "cring", "retro"):   # v9 fronts: wide, bold clusters
+        M.setdefault("amber_lens", mat("M_Lens_Amber", (0.95, 0.42, 0.02), rough=0.1, coat=1.0))
+        y1w = min(y1 + 0.04, 0.90 * hw(LEN - 0.12)); W_ = y1w - y0
+        band = lambda ya, yb, zz, hh, m_, off_, dp=0.03, n=22: strip(lt, [(FX, s*y, zz) for y in np.linspace(ya, yb, n)], (-1, 0, 0), hh, off_, m_, depth=dp, outward=True)
+        if HS == "wrap":                    # wide wrap-around cluster: chrome bezel, twin projectors, LED brow, amber corner
+            band(y0 - 0.01, y1w, z, 0.092, M["chrome"], 0.002)
+            band(y0, y1w - 0.005, z, 0.082, M["lamp_housing"], 0.004)
+            band(y0, y1w - 0.005, z, 0.084, M["lens"], 0.008, 0.004)
+            for f_ in (0.26, 0.52): lamp_disc(FX, s*(y0 + W_ * f_), z - 0.008, (-1, 0, 0), 0.042, drl_ring=True)
+            band(y0 + 0.01, y1w - 0.02, z + 0.064, 0.011, M["drl"], 0.0075, 0.006)
+            band(y1w - 0.14, y1w - 0.01, z - 0.01, 0.055, M["amber_lens"], 0.0072, 0.004, 8)
+        elif HS == "quad":                  # dark band with four LED blocks and a brow light
+            band(y0 - 0.02, y1w, z, 0.078, M["gloss_black"], 0.004)
+            for k in range(4):
+                ya = y0 + 0.03 + k * (W_ - 0.06) / 4
+                band(ya, ya + (W_ - 0.06) / 4 - 0.025, z - 0.01, 0.038, M["head_lamp"], 0.0075, 0.005, 5)
+            band(y0, y1w - 0.02, z + 0.058, 0.009, M["drl"], 0.0075, 0.006)
+            strip(lt, [(FX, s*(y1w - 0.03), zz) for zz in np.linspace(z + 0.058, z - 0.06, 8)], (-1, 0, 0), 0.009, 0.0075, M["drl"], depth=0.006, outward=True)
+        elif HS == "split2":                # high LED blade + main lamps low in big black pockets
+            band(y0 - 0.06, y1w, z + 0.05, 0.022, M["gloss_black"], 0.004)
+            band(y0 - 0.05, y1w - 0.01, z + 0.05, 0.010, M["drl"], 0.0075, 0.006)
+            zl = z - 0.15
+            band(y0 + 0.06, y1w - 0.02, zl, 0.07, M["gloss_black"], 0.004)
+            for f_ in (0.30, 0.52, 0.74): lamp_disc(FX, s*(y0 + 0.06 + (W_ - 0.08) * f_), zl, (-1, 0, 0), 0.03, ring=True)
+            band(y1w - 0.12, y1w - 0.02, zl - 0.045, 0.012, M["amber_lens"], 0.0072, 0.004, 6)
+        elif HS == "cring":                 # wide cluster ringed by a C-shaped LED signature
+            band(y0 - 0.01, y1w, z, 0.09, M["chrome"], 0.002)
+            band(y0, y1w - 0.005, z, 0.08, M["lamp_housing"], 0.004)
+            for zz in (z + 0.058, z - 0.058): band(y0 + 0.05, y1w - 0.03, zz, 0.008, M["drl"], 0.0075, 0.006)
+            strip(lt, [(FX, s*(y1w - 0.03), zz) for zz in np.linspace(z + 0.062, z - 0.062, 8)], (-1, 0, 0), 0.009, 0.0075, M["drl"], depth=0.006, outward=True)
+            for f_ in (0.22, 0.48): lamp_disc(FX, s*(y0 + W_ * f_), z, (-1, 0, 0), 0.036, ring=False)
+        else:                               # retro: big chrome round lamp + small inboard driving lamp
+            yc = y0 + W_ * 0.62
+            lamp_disc(FX, s*yc, z, (-1, 0, 0), min(0.088, W_ * 0.32), drl_ring=True)
+            lamp_disc(FX, s*(y0 + W_ * 0.18), z - 0.02, (-1, 0, 0), 0.036, drl_ring=False)
+            band(y1w - 0.06, y1w + 0.0, z - 0.11, 0.022, M["amber_lens"], 0.006, 0.004, 5)
     elif HS == "truck":                     # medium-duty truck face: wide rectangular clusters, twin projectors, LED underline, amber corner
         M.setdefault("amber_lens", mat("M_Lens_Amber", (0.95, 0.42, 0.02), rough=0.1, coat=1.0))
         h_ = hit((FX, s*(y0 + y1) / 2, z), (-1, 0, 0))
@@ -882,16 +940,16 @@ if TS in ("bar", "vertical"):
 if HS == "lightbar":                        # full-width light bar across the nose
     strip(lt, [(FX, y, hl_z + 0.02) for y in np.linspace(-hl_y0, hl_y0, 30)], (-1, 0, 0), 0.008, 0.006, M["drl"])
 if HS == "truck":
-    h_ = hit((FX, 0, S["grille"][0]), (-1, 0, 0))
+    h_ = hit((FX, 0, 0.62), (-1, 0, 0))
     if h_:
         bxf = h_[0].x; bw_ = hw(LEN - 0.2) * 2 + 0.06
-        lt.box((0.22, bw_, 0.24), loc=(bxf + 0.08, 0, 0.56), m=M["chrome"])                                 # heavy bumper
-        lt.box((0.24, bw_ - 0.04, 0.05), loc=(bxf + 0.09, 0, 0.43), m=M["satin_black"])
-        lt.box((0.18, 0.9, 0.06), loc=(bxf + 0.11, 0, 0.56), m=M["satin_black"])                              # plate recess
+        lt.box((0.22, bw_, 0.24), loc=(bxf + 0.02, 0, 0.56), m=M["chrome"])                                 # heavy bumper
+        lt.box((0.24, bw_ - 0.04, 0.05), loc=(bxf + 0.03, 0, 0.43), m=M["satin_black"])
+        lt.box((0.18, 0.9, 0.06), loc=(bxf + 0.05, 0, 0.56), m=M["satin_black"])                              # plate recess
         for s_ in (1, -1):
-            mt = Matrix.Translation((bxf + 0.20, s_ * (bw_ / 2 - 0.22), 0.56)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
+            mt = Matrix.Translation((bxf + 0.135, s_ * (bw_ / 2 - 0.22), 0.56)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
             lt.cyl(0.058, 0.02, m=M["satin_black"], matrix=mt, segs=24); lt.cyl(0.045, 0.025, m=M["head_lamp"], matrix=mt, segs=24)   # fog lamps
-            lt.box((0.05, 0.04, 0.10), loc=(bxf + 0.20, s_ * (bw_ / 2 - 0.42), 0.56), m=M["bar_w"])           # white flashers in the bumper
+            lt.box((0.05, 0.04, 0.10), loc=(bxf + 0.13, s_ * (bw_ / 2 - 0.42), 0.56), m=M["bar_w"])           # white flashers in the bumper
         lt.box((0.03, 2 * S["grille"][1] + 0.12, 0.05), loc=(bxf + 0.02, 0, S["grille"][0] + S["grille_h"] + 0.06), m=M["chrome"])   # grille crown
 lights = lt.obj(P + "_Lights", C_LIGHTS)
 

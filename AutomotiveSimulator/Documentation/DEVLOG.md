@@ -484,3 +484,19 @@ Inspired by Nyar's reference screenshots (general style only: fictional names, a
 - `medic` is now the Corvan Rescue, 3.9 t, the Paramedic job's vehicle.
 - Verified in-game front and rear: the lights flash with the siren.
 - Published version 1797188955-4e0f.
+
+## Session 7w — New fronts on every car
+- New `v9` head styles:
+  - `wrap`: chrome bezel, wide wrap-around cluster, twin projectors with DRL rings, LED brow, amber corner.
+  - `quad`: dark band with four LED blocks plus brow and upright.
+  - `split2`: high LED blade, main lamps in low black pockets.
+  - `cring`: wide cluster ringed by a C-shaped LED.
+  - `retro`: big chrome round lamp plus a small driving lamp.
+- Face layout: the lamp band is tucked under the hood edge, the grille fills the gap between the lamps at lamp height, plus a full-width lower intake with chrome lip and corner air curtains. Trucks use the `truck` face.
+- Assignments:
+  - meridian retro · wren cring · mote quad · sable wrap · haul/transit split2 · crest split2 · atlas quad
+  - ridge/warden/sweep truck · sentinel quad · vigil split2 · marshal cring · strix split2 · harrier cring · bastion quad
+  - solenne wrap · tallis wrap · lyra wrap · aurelle cring · vanta split2 · medic truck
+- **Bug fix in the mesh builder** (affected every car): `MB._tag` labelled `faces[n0:]` as "the new faces", but BMesh reuses freed slots, so new faces could land mid-list. Tags went onto the wrong faces: front headlamp discs came out as red tail-lens material (the "red dots" on the old fronts). `_n()` now snapshots the face set and `_tag`/`new_faces` tag exactly the new ones.
+- `strip()`/`lamp_disc()` ignore ray hits more than 3.2 m from their origin, so a ray that misses the near face can't decorate the far side.
+- All 23 cars rebuilt and re-uploaded. Published version 1797266440-d85b.

@@ -1,6 +1,6 @@
-Brannock Marshal (game build) triangles: 132,434
+Brannock Marshal (game build) triangles: 132,406
    30,516  VEH_Marshal_Interior
-   17,576  VEH_Marshal_ExteriorTrim
+   17,356  VEH_Marshal_ExteriorTrim
    10,242  VEH_Marshal_Body
     9,964  ENG_I4_Block
     6,852  VEH_Marshal_SteeringWheel
@@ -15,7 +15,7 @@ Brannock Marshal (game build) triangles: 132,434
     4,160  VEH_Marshal_Brake_RR
     3,932  ENG_Bay_Ancillaries
     3,176  VEH_Marshal_Glass
-    2,420  VEH_Marshal_Lights
+    2,612  VEH_Marshal_Lights
     2,196  VEH_Marshal_Hood
     2,084  VEH_Marshal_Seats
        96  VEH_Marshal_Wiper_1

@@ -1,4 +1,4 @@
-Corvan Sweep (game build) triangles: 148,870
+Corvan Sweep (game build) triangles: 149,046
    30,516  VEH_Sweep_Interior
    16,584  VEH_Sweep_ExteriorTrim
    13,968  ENG_VX8_ExhaustTurbo
@@ -17,7 +17,7 @@ Corvan Sweep (game build) triangles: 148,870
     3,680  VEH_Sweep_Brake_RL
     3,680  VEH_Sweep_Brake_RR
     3,384  VEH_Sweep_Glass
-    2,092  VEH_Sweep_Lights
+    2,268  VEH_Sweep_Lights
     1,354  VEH_Sweep_Hood
     1,292  VEH_Sweep_Seats
       740  VEH_Sweep_Brush_L
