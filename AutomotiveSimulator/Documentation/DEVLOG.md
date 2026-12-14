@@ -500,3 +500,14 @@ Inspired by Nyar's reference screenshots (general style only: fictional names, a
 - **Bug fix in the mesh builder** (affected every car): `MB._tag` labelled `faces[n0:]` as "the new faces", but BMesh reuses freed slots, so new faces could land mid-list. Tags went onto the wrong faces: front headlamp discs came out as red tail-lens material (the "red dots" on the old fronts). `_n()` now snapshots the face set and `_tag`/`new_faces` tag exactly the new ones.
 - `strip()`/`lamp_disc()` ignore ray hits more than 3.2 m from their origin, so a ray that misses the near face can't decorate the far side.
 - All 23 cars rebuilt and re-uploaded. Published version 1797266440-d85b.
+
+## Session 7x — Ambulance fixes from Nyar's tablet screenshots
+- **Windscreen and interior:** the spec scaled `GH[1]` as a height, but it's the windscreen-base x. The greenhouse ended 1.2 m short, so the windscreen came out as solid red body. Inside the cab you saw red or a dark blob, and the interior and camera were anchored wrongly. Now `GH = (T(x0), T(x1))`.
+- **Cab height:** no longer scaled ×1.24 (Zs = 1). Same proven Ridge cab, like a pickup-based Type I ambulance; the box is 2.88 m.
+- **Nose:** everything ahead of the windscreen base compressed ×0.62. The hood drops to 1.15 → 1.01 m, so the driver sees the road. Lamps, grille and intake heights adjusted.
+- **Rear:**
+  - The chevron panel was 9 mm inside the rear wall box, so it was hidden on the tablet. Now 3.5 cm proud, and the door split, windows, stars, handles and lights are moved out too.
+  - New chrome cluster housings with round reverse, indicator, tail and brake lamps (brake lights with the brakes).
+  - Star arms now in front of their discs.
+- **Engine:** 290 → 450 kW, 680 → 1250 Nm, final 3.4 → 3.9. Offline: 0–100 8.2 s → 4.8 s, about 250 km/h after 40 s.
+- Published version 1797276827-ed61.

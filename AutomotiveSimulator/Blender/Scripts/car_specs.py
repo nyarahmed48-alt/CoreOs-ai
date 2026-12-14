@@ -187,32 +187,34 @@ SPECS["bastion"] = derive("haul", brand="Corvan", model="Bastion", badge="BASTIO
 def _ambulance():
     """Box-body rescue ambulance: the Ridge truck cab, chassis stretched behind the cab, bed replaced by a tall patient module."""
     R = SPECS["ridge"]; kr, cut = 1.9, -0.60
-    rear_end = cut + (-R["L"] - cut) * kr; sh = (R["L"] + rear_end) / 2      # recentre so the body runs -L..L
-    T = lambda x: (x if x >= cut else cut + (x - cut) * kr) - sh
-    Zs = 1.24                                                   # medium-duty truck: everything taller
+    cab, kf = 1.25, 0.62                                                     # short truck nose: everything ahead of the windscreen base x0.62
+    F = lambda x: cab + (x - cab) * kf if x > cab else (x if x >= cut else cut + (x - cut) * kr)
+    rear_end = F(-R["L"]); front_end = F(R["L"]); sh = (front_end + rear_end) / 2      # recentre so the body runs -L..L
+    T = lambda x: F(x) - sh
+    Zs = 1.0                                                    # keep the proven cab height (scaling it broke the windscreen cut)
     tl = lambda L: [(T(x), z * Zs) for x, z in L]
-    L2 = (R["L"] - rear_end) / 2
+    L2 = (front_end - rear_end) / 2
     d = derive("ridge", brand="Corvan", model="Rescue", badge="RESCUE", paint=(0.62, 0.015, 0.01), cls="Rescue ambulance",
                lightbar="medic", livery=None, amb_box=True, rim_style="steel", wood=None, rear_seats=False, head_style="square")
     d.update(L=L2, ZB=tl(R["ZB"]), ZT=tl(R["ZT"]), HW=[(T(x), y) for x, y in R["HW"]], ZTOP=tl(R["ZTOP"]),
-             GH=(T(R["GH"][0]), R["GH"][1]), glass=dict(side=(T(R["glass"]["side"][0]), T(R["glass"]["side"][1])), b=tuple(T(v) for v in R["glass"]["b"]), ws=T(R["glass"]["ws"]), rw=T(R["glass"]["rw"])),
+              glass=dict(side=(T(R["glass"]["side"][0]), T(R["glass"]["side"][1])), b=tuple(T(v) for v in R["glass"]["b"]), ws=T(R["glass"]["ws"]), rw=T(R["glass"]["rw"])),
              axles=(T(R["axles"][0]), T(R["axles"][1]) - 0.15), wheel_r=0.44,
              doors=[T(v) for v in R["doors"]], handles=[(T(a), T(b)) for a, b in R["handles"]],
              mirror=(T(R["mirror"][0]), R["mirror"][1] + 0.08, R["mirror"][2] + 0.05), side_script=(T(R["side_script"][0]), R["side_script"][1]),
              exhaust=[T(v) for v in R["exhaust"]], bed=(T(R["bed"][0]), T(R["bed"][1]), R["bed"][2] * Zs),
              GH_=None)
-    d["GH"] = (d["GH"][0], R["GH"][1] * Zs); d.pop("GH_")
+    d["GH"] = (T(R["GH"][0]), T(R["GH"][1])); d.pop("GH_")   # GH is (cab rear x, windscreen base x): both are positions
     for k in ("sill_z", "handle_z", "exhaust_z", "rear_logo_z", "wordmark_z", "intake", "diffuser", "grille_h", "rear_line_z"):
         if R.get(k) is not None: d[k] = R[k] * Zs
     d["head"] = (R["head"][0] * Zs,) + tuple(R["head"][1:]); d["tail"] = (R["tail"][0] * Zs, R["tail"][1]); d["grille"] = (R["grille"][0] * Zs, R["grille"][1])
     d["mirror"] = (d["mirror"][0], d["mirror"][1], R["mirror"][2] * Zs + 0.05); d["side_script"] = (d["side_script"][0], R["side_script"][1] * Zs)
-    d["wheel_r"] = 0.50
+    d["wheel_r"] = 0.44
     # blunt truck nose: hood stays high to the front, square corners
-    Lf = d["L"]; zh = 1.18 * Zs
-    d["ZT"] = [p for p in d["ZT"] if p[0] < Lf - 0.6] + [(Lf - 0.45, zh), (Lf - 0.12, zh - 0.02), (Lf, zh - 0.10)]
-    d["ZB"] = [p for p in d["ZB"] if p[0] < Lf - 0.6] + [(Lf - 0.4, 0.37), (Lf - 0.1, 0.40), (Lf, 0.47)]
-    d["HW"] = [p for p in d["HW"] if p[0] < Lf - 0.6] + [(Lf - 0.4, 1.0), (Lf - 0.1, 0.99), (Lf, 0.95)]
-    d.update(head_style="truck", head=(1.10, 0.42, 0.90), grille=(0.98, 0.36), grille_h=0.26, intake=0.47, push_bar=False)
+    Lf = d["L"]; xc = T(cab)                                   # hood drops below eye height ahead of the cowl
+    d["ZT"] = [p for p in d["ZT"] if p[0] <= xc] + [(xc + 0.16, 1.15), (Lf - 0.12, 1.09), (Lf, 1.01)]
+    d["ZB"] = [p for p in d["ZB"] if p[0] < Lf - 0.45] + [(Lf - 0.35, 0.37), (Lf - 0.1, 0.40), (Lf, 0.47)]
+    d["HW"] = [p for p in d["HW"] if p[0] < Lf - 0.45] + [(Lf - 0.35, 1.0), (Lf - 0.1, 0.99), (Lf, 0.95)]
+    d.update(head_style="truck", head=(0.86, 0.42, 0.90), grille=(0.76, 0.36), grille_h=0.20, intake=0.40, push_bar=False)
     return d
 SPECS["medic"] = _ambulance()
 SPECS["lyra"] = derive("solenne", brand="Aurex", model="Lyra", badge="LYRA GT", paint=(0.55, 0.56, 0.58), cls="Grand tourer coupe",

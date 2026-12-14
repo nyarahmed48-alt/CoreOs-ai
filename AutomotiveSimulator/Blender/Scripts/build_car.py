@@ -679,7 +679,7 @@ if S.get("amb_box"):   # box-body patient module on the stretched truck chassis
     M["amb_roof"] = mat("M_Amb_Roof", (0.85, 0.86, 0.86), rough=0.6)
     bx0, bx1, bz = S["bed"]
     X0, X1 = -LEN + 0.06, bx1 + 0.02                     # rear face .. front face (just behind the cab)
-    HWB, Z0, Z1 = 1.14, bz - 0.06, 3.05
+    HWB, Z0, Z1 = 1.14, bz - 0.06, 2.88
     ax = S["axles"][1]; AR = S["wheel_r"] + 0.10           # rear wheel arch
     zb = max(1.12, bz + 0.38)                             # bottom of the main shell above the arch
     xm = (X0 + X1) / 2; L_ = X1 - X0
@@ -722,7 +722,7 @@ if S.get("amb_box"):   # box-body patient module on the stretched truck chassis
     # blue six-armed medical star (generic, no staff) on both sides near the front and on the rear doors
     def star(mtx, r):
         ext.cyl(r * 1.08, 0.006, loc=(0, 0, 0), rot=(0, 0, 0), m=M["amb_white"], segs=24, matrix=mtx)
-        for k in range(3): ext.box((r * 1.9, r * 0.52, 0.010), loc=(0, 0, 0.004), rot=(0, 0, k * math.pi / 3), m=M["amb_blue"], matrix=mtx)
+        for k in range(3): ext.box((r * 1.9, r * 0.52, 0.010), loc=(0, 0, 0.012), rot=(0, 0, k * math.pi / 3), m=M["amb_blue"], matrix=mtx)
     for s_ in (1, -1): star(Matrix.Translation((X1 - 0.45, s_ * (HWB + 0.006), 1.55)) @ Matrix.Rotation(-s_ * math.pi / 2, 4, 'X'), 0.20)
     # warning lights: round lenses at the box corners, white scene lights mid-side, red/white strip across the top rear
     for s_ in (1, -1):
@@ -731,13 +731,14 @@ if S.get("amb_box"):   # box-body patient module on the stretched truck chassis
             ext.cyl(0.13, 0.03, loc=(x, s_ * (HWB + 0.005), 2.70), rot=(math.pi / 2, 0, 0), m=M["chrome"], segs=20)
         ext.cyl(0.10, 0.04, loc=(X1 + 0.02, s_ * 0.72, 2.72), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)   # front-facing pair over the cab
     ext.box((0.04, 0.5, 0.14), loc=(X1 + 0.02, 0, 2.72), m=M["bar_w"])
-    for k in range(10): ext.box((0.04, 0.17, 0.10), loc=(X0 - 0.015, -0.9 + k * 0.2, 2.82), m=M["bar_r"] if k % 2 == 0 else M["bar_w"])
+    for k in range(10): ext.box((0.04, 0.17, 0.10), loc=(X0 - 0.045, -0.9 + k * 0.2, 2.76), m=M["bar_r"] if k % 2 == 0 else M["bar_w"])
     for s_ in (1, -1):                                   # rear corner reds
-        ext.cyl(0.10, 0.04, loc=(X0 - 0.02, s_ * 0.88, 2.50), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)
-        ext.cyl(0.09, 0.04, loc=(X0 - 0.02, s_ * 0.88, 2.20), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)
-        for k, m_ in enumerate((M["brake_lamp"], M["bar_a"], M["bar_w"])):   # vertical tail cluster
-            ext.box((0.04, 0.16, 0.13), loc=(X0 - 0.02, s_ * 0.95, 1.05 + k * 0.16), m=m_)
-        ext.cyl(0.018, 1.0, loc=(X0 - 0.06, s_ * 0.78, 1.65), m=M["chrome"], segs=10)            # grab rails
+        ext.cyl(0.10, 0.04, loc=(X0 - 0.05, s_ * 0.88, 2.50), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)
+        ext.cyl(0.09, 0.04, loc=(X0 - 0.05, s_ * 0.88, 2.20), rot=(0, math.pi / 2, 0), m=M["bar_r"], segs=20)
+        ext.box((0.05, 0.26, 0.86), loc=(X0 - 0.045, s_ * 0.93, 1.30), m=M["chrome"])                  # cluster housing
+        for k, m_ in enumerate((M["bar_w"], M["bar_a"], M["tail"], M["brake_lamp"])):   # reverse, indicator, tail, brake (bottom -> top)
+            ext.cyl(0.095, 0.03, loc=(X0 - 0.07, s_ * 0.93, 0.98 + k * 0.21), rot=(0, math.pi / 2, 0), m=m_, segs=20)
+        ext.cyl(0.018, 1.0, loc=(X0 - 0.08, s_ * 0.76, 1.70), m=M["chrome"], segs=10)            # grab rails
     # rear doors: chevron panel (texture), split line, windows with stars, handles, step bumper
     def paint_chev(rgb, xx, yy):
         W_, H_ = rgb.shape[1], rgb.shape[0]
@@ -751,16 +752,16 @@ if S.get("amb_box"):   # box-body patient module on the stretched truck chassis
     tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = img; nt.links.new(tx.outputs["Color"], bs.inputs["Base Color"]); bs.inputs["Roughness"].default_value = 0.35
     nt.links.new(tx.outputs["Color"], bs.inputs["Emission Color"]); bs.inputs["Emission Strength"].default_value = 0.25   # reflective chevrons
     cm = bpy.data.meshes.new(f"{P}_RearChevrons"); w2 = HWB - 0.03
-    cm.from_pydata([(X0 - 0.008, w2, Z0 + 0.02), (X0 - 0.008, -w2, Z0 + 0.02), (X0 - 0.008, -w2, 2.70), (X0 - 0.008, w2, 2.70)], [], [(0, 1, 2, 3)])
+    cm.from_pydata([(X0 - 0.035, w2, Z0 + 0.02), (X0 - 0.035, -w2, Z0 + 0.02), (X0 - 0.035, -w2, 2.70), (X0 - 0.035, w2, 2.70)], [], [(0, 1, 2, 3)])
     uvl = cm.uv_layers.new()
     for lp in cm.loops: uvl.data[lp.index].uv = {0: (0, 0), 1: (1, 0), 2: (1, 1), 3: (0, 1)}[lp.vertex_index]
     cm.materials.append(mc); cob = bpy.data.objects.new(f"{P}_RearChevrons", cm); C_EXT.objects.link(cob)
     ext.box((0.03, 2 * HWB + 0.01, Z1 - Z0), loc=(X0 - 0.002, 0, (Z0 + Z1) / 2), m=M["paint"])   # rear wall behind the panel
-    ext.box((0.02, 0.03, 2.62 - Z0), loc=(X0 - 0.016, 0, (Z0 + 2.62) / 2), m=M["gloss_black"])   # door split
+    ext.box((0.02, 0.03, 2.62 - Z0), loc=(X0 - 0.045, 0, (Z0 + 2.62) / 2), m=M["gloss_black"])   # door split
     for s_ in (1, -1):
-        ext.box((0.02, 0.62, 0.62), loc=(X0 - 0.016, s_ * 0.40, 2.05), m=M["glass"])
-        star(Matrix.Translation((X0 - 0.03, s_ * 0.40, 2.05)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z'), 0.15)
-        ext.box((0.04, 0.16, 0.04), loc=(X0 - 0.04, s_ * 0.12, 1.45), m=M["chrome"])
+        ext.box((0.02, 0.62, 0.62), loc=(X0 - 0.045, s_ * 0.40, 2.05), m=M["glass"])
+        star(Matrix.Translation((X0 - 0.06, s_ * 0.40, 2.05)) @ Matrix.Rotation(-math.pi / 2, 4, 'Y'), 0.15)
+        ext.box((0.04, 0.16, 0.04), loc=(X0 - 0.065, s_ * 0.12, 1.45), m=M["chrome"])
     ext.box((0.30, 2 * HWB - 0.2, 0.10), loc=(X0 - 0.12, 0, Z0 - 0.08), m=M["satin_black"])        # step bumper
     ext.box((0.20, 0.9, 0.03), loc=(X0 - 0.14, 0, Z0 - 0.02), m=M["alu"])
 if S.get("livery"):

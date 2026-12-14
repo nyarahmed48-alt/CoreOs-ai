@@ -1,26 +1,26 @@
-Corvan Rescue (game build) triangles: 161,454
+Corvan Rescue (game build) triangles: 159,906
    30,516  VEH_Rescue_Interior
-   30,032  VEH_Rescue_ExteriorTrim
+   29,968  VEH_Rescue_ExteriorTrim
    13,968  ENG_VX8_ExhaustTurbo
-   10,084  VEH_Rescue_Body
+    9,994  VEH_Rescue_Body
     8,800  ENG_VX8_Intake
     6,284  VEH_Rescue_Wheel_FL
     6,284  VEH_Rescue_Wheel_FR
     6,284  VEH_Rescue_Wheel_RL
     6,284  VEH_Rescue_Wheel_RR
     6,160  VEH_Rescue_SteeringWheel
-    4,528  VEH_Rescue_Greenhouse
     4,464  ENG_VX8_Accessories
+    4,192  VEH_Rescue_Greenhouse
     3,932  ENG_Bay_Ancillaries
     3,680  VEH_Rescue_Brake_FL
     3,680  VEH_Rescue_Brake_FR
     3,680  VEH_Rescue_Brake_RL
     3,680  VEH_Rescue_Brake_RR
-    2,872  VEH_Rescue_Glass
+    3,384  VEH_Rescue_Glass
     2,268  VEH_Rescue_Lights
-    1,964  VEH_Rescue_Hood
     1,292  VEH_Rescue_Seats
       520  ENG_VX8_Block
+      394  VEH_Rescue_Hood
        96  VEH_Rescue_Wiper_1
        96  VEH_Rescue_Wiper_2
         2  VEH_Rescue_RearChevrons
