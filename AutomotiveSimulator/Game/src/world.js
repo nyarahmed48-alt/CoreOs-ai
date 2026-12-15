@@ -544,6 +544,7 @@ export class RoadTraffic {
       if (ai.phase === 'road') {
         const toEnd = ai.e.len - ai.s;
         if (ai.junction || ai.blink) target = Math.min(target, Math.max(6, Math.sqrt(2 * 3 * Math.max(0, toEnd)) + 6));
+        if (ai.emStop > 0) { ai.emStop -= dt; target = Math.min(target, toEnd < 4 ? 0 : Math.sqrt(2 * 6.5 * (toEnd - 4))); }   // emergency vehicle crossing ahead
         if (ai.junction && toEnd < 3 && !ai.rogue) {
           const holder = this.res.get(ai.next.node);
           if (holder && holder !== ai && holder.phase === 'turn') target = 0;

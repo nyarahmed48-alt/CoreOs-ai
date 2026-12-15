@@ -93,7 +93,7 @@ export class Vehicle {
     // longitudinal forces per axle
     const split = s.drive === 'FWD' ? 1 : s.drive === 'RWD' ? 0 : 0.4;
     let Fxf = drive * split, Fxr = drive * (1 - split);
-    const bk = this.brake * this.brakeK * m * G * 1.1 * Math.tanh(u * 3);
+    const bk = this.brake * this.brakeK * m * G * 1.5 * Math.tanh(u * 3);   // strong brakes; ABS keeps it at the grip limit
     Fxf -= bk * this.bias; Fxr -= bk * (1 - this.bias);
     if (this.hand > 0) Fxr -= this.hand * m * G * 0.5 * Math.tanh(u * 3);
     // tyre temperature and wear, road surface, front lift at speed
@@ -124,8 +124,8 @@ export class Vehicle {
       if (Fxr > capR * 0.92 * lat) { Fxr = capR * 0.92 * lat; tcA = 1; }
     }
     if (this.aids.abs && this.brake > 0.05 && Math.abs(u) > 2) {
-      if (-Fxf * Math.sign(u) > capF * 0.85) { Fxf = -Math.sign(u) * capF * 0.85; absA = 1; }
-      if (this.hand <= 0 && -Fxr * Math.sign(u) > capR * 0.85) { Fxr = -Math.sign(u) * capR * 0.85; absA = 1; }
+      if (-Fxf * Math.sign(u) > capF * 0.97) { Fxf = -Math.sign(u) * capF * 0.97; absA = 1; }
+      if (this.hand <= 0 && -Fxr * Math.sign(u) > capR * 0.97) { Fxr = -Math.sign(u) * capR * 0.97; absA = 1; }
     }
     this.tcA = Math.max(tcA, this.tcA - dt * 3); this.absA = Math.max(absA, this.absA - dt * 3); this.escA = Math.max(escA, this.escA - dt * 3);
     let spinF = 0, spinR = 0;
@@ -190,7 +190,7 @@ export class Vehicle {
   suspend(dt, road) {
     const s = this.sus || (this.sus = { z: 0, vz: 0, p: 0, vp: 0, r: 0, vr: 0, w: [0, 0, 0, 0], wl: null });
     const g = this.geo, m = this.mass, soft = this.spec.soft || 1;
-    const om = 2 * Math.PI * 1.5 / soft * Math.sqrt(this.stiff || 1), K = m * om * om / 4, C = 2 * (this.spec.damp ?? 0.3) * Math.sqrt(K * m / 4);
+    const om = 2 * Math.PI * 1.65 / soft * Math.sqrt(this.stiff || 1), K = m * om * om / 4, C = 2 * (this.spec.damp ?? 0.42) * Math.sqrt(K * m / 4);   // firmer, better damped: settles in one wave
     const Ip = m * g.a * g.b * 0.9, Ir = m * g.halfW * g.halfW * 0.6, hcg = this.spec.cg * 0.55;
     const fx = Math.cos(this.h), fz = -Math.sin(this.h), rx = -fz, rz = fx, yw = g.halfW * 0.82;
     const cx = [g.a, g.a, -g.b, -g.b], cy = [-yw, yw, -yw, yw];
@@ -210,7 +210,9 @@ export class Vehicle {
       s.vz += F / m * h; s.vp += Mp / Ip * h; s.vr += Mr / Ir * h;
       s.z += s.vz * h; s.p += s.vp * h; s.r += s.vr * h;
     }
-    const tv = this.spec.travel || 1; s.z = Math.max(-0.16 * tv, Math.min(0.16 * tv, s.z)); s.p = Math.max(-0.12 * tv, Math.min(0.12 * tv, s.p)); s.r = Math.max(-0.09 * tv, Math.min(0.09 * tv, s.r));
+    // progressive bump stops: soft cushion near the limits instead of a hard clamp
+    const tv = this.spec.travel || 1, cush = (v, lim) => { const a = Math.abs(v), k = lim * 0.75; return a <= k ? v : Math.sign(v) * (k + (lim - k) * Math.tanh((a - k) / (lim - k))); };
+    s.z = cush(s.z, 0.16 * tv); s.p = cush(s.p, 0.12 * tv); s.r = cush(s.r, 0.09 * tv);
     return s;
   }
 }

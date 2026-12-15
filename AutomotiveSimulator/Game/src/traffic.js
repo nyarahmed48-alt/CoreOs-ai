@@ -142,6 +142,10 @@ export class Traffic {
           else target = Math.min(target, Math.sqrt(Math.max(0, 2 * 4.5 * (stopD - 0.5))));
         }
         if (!ai.committed && light !== 'Green' && stopD < 0.6) target = 0;
+        if (ai.emStop > 0) {   // an emergency vehicle is coming through this junction: hold at the line even on green
+          ai.emStop -= dt; ai.committed = false;
+          target = Math.min(target, stopD < 0.4 ? 0 : Math.sqrt(Math.max(0, 2 * 6.5 * (stopD - 0.4))));
+        }
       }
       target = Math.min(target, Math.max(0, gap * (ai.style > 1 ? 1.05 : 0.9)));
       if (ai.vcap != null) target = Math.min(target, ai.vcap);
@@ -159,7 +163,7 @@ export class Traffic {
       if (ai.phase === 'road') {
         ai.s += ai.speed * dt;
         if (ai.s >= ai.len) {
-          if (ai.committed || this.lightFor(ai) === 'Green') { const J = this.junc; if (J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j) { const key = ai.d[0] + ',' + ai.d[1]; J.passed[key] = (J.passed[key] || 0) + 1; ai.jFrom = key; } else ai.jFrom = null; this.startTurn(ai); } else ai.s = ai.len;
+          if (!(ai.emStop > 0) && (ai.committed || this.lightFor(ai) === 'Green')) { const J = this.junc; if (J && ai.i + ai.d[0] === J.i && ai.j + ai.d[1] === J.j) { const key = ai.d[0] + ',' + ai.d[1]; J.passed[key] = (J.passed[key] || 0) + 1; ai.jFrom = key; } else ai.jFrom = null; this.startTurn(ai); } else ai.s = ai.len;
         }
         if (ai.phase === 'road') {
           const p = ai.S.clone().lerp(ai.E, Math.min(1, ai.s / ai.len));

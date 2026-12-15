@@ -511,3 +511,13 @@ Inspired by Nyar's reference screenshots (general style only: fictional names, a
   - Star arms now in front of their discs.
 - **Engine:** 290 → 450 kW, 680 → 1250 Nm, final 3.4 → 3.9. Offline: 0–100 8.2 s → 4.8 s, about 250 km/h after 40 s.
 - Published version 1797276827-ed61.
+
+## Session 7y — Emergency right of way, phantom crashes, brakes, suspension
+- **Phantom crashes:** rush-hour and night thinning puts traffic cars to sleep (invisible), but `collide()` still tested them, so the player hit invisible cars in clear streets ("Crash!" plus damage). Sleeping/hidden cars are now skipped.
+- **Emergency right of way** (`emergencyRightOfWay()`), with lights or siren on:
+  - Every car approaching the junction ahead (grid: nearest node within 60 m in front; road maps: the node near 25 m ahead) gets `emStop`. Same-direction cars behind you are skipped.
+  - Grid traffic holds at the stop line even on green and won't enter the box; road-map traffic stops 4 m short. Cars already turning clear the box.
+  - Tested: 6 cars on three approaches (two with green) all stopped at the line, then the green ones went once the emergency passed.
+- **Brakes:** force ×1.5 instead of ×1.1; ABS holds 97% of grip instead of 85%. 100–0 km/h: Meridian 36.4 → 31.3 m, Vigil 33.9 → 29.4 m, ambulance 38.3 → 32.6 m.
+- **Suspension:** 1.65 Hz (was 1.5) and damping 0.42 (was 0.3), so it settles in one wave instead of floating. Progressive bump stops (tanh cushion over the last 25% of travel) instead of a hard clamp. The Bastion keeps its own bouncy tune.
+- Published version 1797340244-4d11.

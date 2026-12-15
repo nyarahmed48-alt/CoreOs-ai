@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CARS, CAR_ORDER, TRAFFIC_TYPES, PAINTS, RIMS, LEATHERS, UPGRADES, DASH, SERVICE, BOOT_TRAFFIC, TRAFFIC_FLEET } from './cars.js';
 import { makeSplashes } from './water.js';
 import { Vehicle, roadHeight } from './physics.js';
-import { City, Walkers, P, N, nodePos } from './city.js';
+import { City, Walkers, P, N, N as N_, nodePos } from './city.js';
 import { MAPS, RoadWorld, RoadTraffic, RoadWalkers } from './world.js';
 import { Radio } from './radio.js';
 import { Traffic } from './traffic.js';
@@ -669,6 +669,7 @@ function collide(dt) {
       const d = Math.hypot(dx, dz), m = rr + c.r; if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, cx, cz);
     }
     for (const ai of traffic.cars) {
+      if (ai.asleep || !ai.v.root.visible) continue;   // parked-away (rush-hour) cars are invisible: never collide with them
       if (Math.abs(ai.x - cx) > 8 || Math.abs(ai.z - cz) > 8) continue;
       for (const [ax, az] of circlesOf(ai.x, ai.z, ai.h, ai.v.geo)) {
         const dx = cx - ax, dz = cz - az, d = Math.hypot(dx, dz), m = rr + ai.v.geo.halfW * 0.95;
@@ -2478,6 +2479,34 @@ function updateLaw(dt) {
   if (po && d > 300) { po.lostT += dt; if (po.lostT > 18) { toast('You got away… but they have your plate. Rating down.', 2.6); save.rep = Math.max(1, save.rep - 0.25); unitLeave(u); po = null; } } else if (po) po.lostT = 0;
 }
 
+// ---------------- emergency right of way: with lights on, every car approaching the junction you're heading into stops at its line
+function emergencyRightOfWay() {
+  if (!emerg || foot || drone || pv.speed < 1.5 || city.track) return;
+  const fx = Math.cos(pv.h), fz = -Math.sin(pv.h);
+  let N = null, bd = 1e9;
+  if (city.grid) {
+    for (let i = 0; i <= N_; i++) for (let j = 0; j <= N_; j++) {
+      const x = i * P - pv.x, z = j * P - pv.z, d = Math.hypot(x, z), ah = x * fx + z * fz;
+      if (d < 60 && ah > -9 && d < bd) { bd = d; N = { i, j }; }
+    }
+    if (!N) return;
+    for (const a of traffic.cars) {
+      if (a.asleep || a.phase !== 'road' || a.i + a.d[0] !== N.i || a.j + a.d[1] !== N.j) continue;
+      const same = a.d[0] * fx + a.d[1] * fz > 0.7, ah = (a.x - pv.x) * fx + (a.z - pv.z) * fz;
+      if (same && ah < 0) continue;   // behind me, same way: nothing to stop for
+      a.emStop = 0.5;
+    }
+  } else if (city.g) {
+    const n = city.nearestNode(pv.x + fx * 25, pv.z + fz * 25), nd = city.g.nodes[n];
+    const x = nd.x - pv.x, z = nd.z - pv.z; if (Math.hypot(x, z) > 70 || x * fx + z * fz < -9) return;
+    for (const a of traffic.cars) {
+      if (a.asleep || a.phase !== 'road' || !a.e || traffic.endNode(a.e, a.dir) !== n) continue;
+      const ah = (a.x - pv.x) * fx + (a.z - pv.z) * fz, same = Math.cos(a.h - pv.h) > 0.7;
+      if (same && ah < 0) continue;
+      a.emStop = 0.5;
+    }
+  }
+}
 // ---------------- rush hour: more cars morning and evening, fewer late at night
 let rushT = 0;
 function updateRush(dt) {
@@ -3190,7 +3219,7 @@ function updateFootControls() {
 // ---------------- frame hook for all v6 systems
 function updateV6(dt) {
   updateSurface(dt);
-  if (!paused) { if (drone) updateDrone(dt); if (foot) updateFoot(dt); updateFlow(dt); updateWork(dt); updateLaw(dt); updateRush(dt); updateLife(dt); recordReplay(dt); }
+  if (!paused) { if (drone) updateDrone(dt); if (foot) updateFoot(dt); updateFlow(dt); updateWork(dt); updateLaw(dt); updateRush(dt); updateLife(dt); emergencyRightOfWay(); recordReplay(dt); }
   renderFlow(false); updateGlow(); updatePerf(dt);
   const lim = $('limit'); if (lim) { lim.style.display = limitNow && !city.track ? 'grid' : 'none'; lim.textContent = S.units === 'mph' ? Math.round(limitNow * 0.621 / 5) * 5 : limitNow; lim.classList.toggle('over', pv.speed * 3.6 > limitNow + 5); }
 }
