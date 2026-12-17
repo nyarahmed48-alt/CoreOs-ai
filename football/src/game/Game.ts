@@ -19,6 +19,7 @@ import { GoalkeeperMode } from '../modes/GoalkeeperMode';
 import { FreekickMode } from '../modes/FreekickMode';
 import type { Fixture } from '../modes/Tournament';
 import { Hud } from '../ui/Hud';
+import { TouchControls } from '../ui/TouchControls';
 import { MenuUI, showPauseMenu, type EnvChoice, type MenuHost } from '../ui/Menu';
 import { clear, h } from '../ui/dom';
 import type { StadiumId } from '../world/Stadium';
@@ -52,6 +53,7 @@ export class Game implements GameContext, MenuHost {
     const ui = h('div', { class: 'layer' });
     container.appendChild(ui);
     this.hud = new Hud(ui);
+    new TouchControls(this.hud.root, this.input);
     this.menu = new MenuUI(ui, this);
     this.overlay = h('div', { class: 'overlay hidden' });
     ui.appendChild(this.overlay);

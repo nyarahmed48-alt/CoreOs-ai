@@ -41,6 +41,9 @@ export class InputManager {
   enabled = true;
 
   private keys = new Set<string>();
+  /** on-screen touch controls */
+  private virtualDown = new Set<Action>();
+  readonly virtualMove = new THREE.Vector2();
   private down = new Map<Action, boolean>();
   private prevDown = new Map<Action, boolean>();
   private pressLatch = new Set<Action>();
@@ -132,6 +135,9 @@ export class InputManager {
 
     if (!this.enabled) {
       this.move.set(0, 0);
+    } else if (this.virtualMove.lengthSq() > 0.0001) {
+      this.move.copy(this.virtualMove);
+      if (this.move.lengthSq() > 1) this.move.normalize();
     } else if (padMove && padMove.lengthSq() > 0.0001) {
       this.move.copy(padMove);
     } else {
@@ -139,7 +145,7 @@ export class InputManager {
     }
 
     for (const a of ALL_ACTIONS) {
-      const isDown = this.keyboardActionDown(a) || this.padDown.has(a);
+      const isDown = this.keyboardActionDown(a) || this.padDown.has(a) || this.virtualDown.has(a);
       const was = this.prevDown.get(a) ?? false;
       let pressed = (isDown && !was) || this.pressLatch.has(a);
       let released = (!isDown && was) || (this.releaseLatch.has(a) && !isDown);
@@ -161,6 +167,10 @@ export class InputManager {
 
     // Right-stick flick detection (gamepad skill moves).
     const rs = this.rightStick.length();
+    if (this.touchFlickPending) {
+      this.touchFlickPending = false;
+      return;
+    }
     this.flickReady = false;
     if (rs > 0.85 && !this.flickLatched) {
       this.flickLatched = true;
@@ -169,6 +179,34 @@ export class InputManager {
     } else if (rs < 0.3) {
       this.flickLatched = false;
     }
+  }
+
+  /** Touch button state (edges are latched like keyboard events). */
+  setVirtual(a: Action, down: boolean): void {
+    this.lastDevice = 'gamepad';
+    if (down) {
+      if (!this.virtualDown.has(a)) this.pressLatch.add(a);
+      this.virtualDown.add(a);
+    } else if (this.virtualDown.has(a)) {
+      this.virtualDown.delete(a);
+      this.releaseLatch.add(a);
+    }
+  }
+
+  /** Touch swipe → same path as a right-stick flick (skill moves). */
+  virtualFlick(x: number, y: number): void {
+    this.lastDevice = 'gamepad';
+    this.flickDir.set(x, y).normalize();
+    this.flickReady = true;
+    this.flickLatched = true;
+    this.touchFlickPending = true;
+  }
+  private touchFlickPending = false;
+
+  /** Simulate a raw key (training hotkeys such as B / G) from a touch button. */
+  setVirtualKey(code: string, down: boolean): void {
+    if (down) this.keys.add(code);
+    else this.keys.delete(code);
   }
 
   isDown(a: Action): boolean {
