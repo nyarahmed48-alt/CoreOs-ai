@@ -234,7 +234,10 @@ export class TacticalAI {
       const d = distXZ(m.pos, p.pos);
       if (d < 4 || d > 48) continue;
       if (m.isGK && pressure < 1.2) continue;
+      if (Math.abs(m.pos.z) > PITCH.halfW - 0.8 || Math.abs(m.pos.x) > PITCH.halfL - 0.5) continue;
       const lead = _w.copy(m.pos).addScaledVector(m.vel, clamp(d / 17, 0.2, 1.2));
+      lead.x = clamp(lead.x, -PITCH.halfL + 2, PITCH.halfL - 2);
+      lead.z = clamp(lead.z, -PITCH.halfW + 2.5, PITCH.halfW - 2.5);
       const mateOff = (lead.x * this.dir > offside * this.dir + 0.3) && lead.x * this.dir > 0;
       if (mateOff) continue;
       const speed = 12 + d * 0.25;

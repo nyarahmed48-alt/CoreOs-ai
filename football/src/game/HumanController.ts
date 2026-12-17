@@ -310,6 +310,10 @@ export class HumanController {
       case 'pass': {
         const m = this.passTarget(p, dir, false);
         const target = m ? m.pos.clone().addScaledVector(m.vel, clamp(distXZ(m.pos, p.pos) / 18, 0.15, 1)) : dir.clone().multiplyScalar(8 + power * 22).add(p.pos);
+        if (m) {
+          target.x = clamp(target.x, -PITCH.halfL + 1.5, PITCH.halfL - 1.5);
+          target.z = clamp(target.z, -PITCH.halfW + 1.5, PITCH.halfW - 1.5);
+        }
         p.startKick(this.kicks.groundPass(p, target, m, power, errScale));
         break;
       }
@@ -343,6 +347,20 @@ export class HumanController {
       }
     }
     void w;
+  }
+
+  /** Error-free preview of the shot being charged (for the aim reticle / path), or null. */
+  shotPreview(): { aim: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; power: number; goalX: number } | null {
+    const p = this.player;
+    if (!p || this.charging !== 'shoot' || !this.team) return null;
+    const w = this.world;
+    const near = w.owner === p || (!w.owner && distXZ(p.pos, w.ball.p) < 2.5 && w.ball.p.y < 1.2);
+    if (!near) return null;
+    const power = this.power;
+    const style = this.shotStyle();
+    const aim = this.kicks.aimPoint(p, this.aimLateral(p), power * power * 0.9);
+    const plan = this.kicks.shot(p, { aim, power, style, errorScale: 0 });
+    return { aim, v: plan.v, w: plan.w, power, goalX: this.team.oppGoalX };
   }
 
   /** Set-piece aiming: stick rotates the aim arrow; buttons execute. */

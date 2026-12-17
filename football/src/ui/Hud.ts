@@ -54,6 +54,9 @@ export class Hud {
   private hint = h('div', { class: 'hint hidden' });
   private windEl = h('div', { class: 'wind panel hidden' });
   private fps = h('div', { class: 'fps' });
+  private floatFill = h('i');
+  private floatLabel = h('span');
+  private floatPower = h('div', { class: 'floatpower hidden' }, this.floatLabel, h('div', { class: 'fp-bar' }, h('u'), this.floatFill));
   private legendDevice: 'keyboard' | 'gamepad' | null = null;
   private bigTimer = 0;
 
@@ -63,7 +66,7 @@ export class Hud {
       h('div', { class: 'team' }, this.awayName, this.awayBar), this.clockText, this.periodText,
     );
     this.pinfo.append(this.pname, h('div', { class: 'bar-label' }, 'STAMINA'), h('div', { class: 'bar' }, this.stamina), this.powerLabel, this.powerWrap);
-    this.root.append(this.scoreEl, this.radar, this.pinfo, this.toasts, this.big, this.telemetry, this.info, this.legend, this.replay, this.hint, this.windEl, this.fps);
+    this.root.append(this.scoreEl, this.radar, this.pinfo, this.toasts, this.big, this.telemetry, this.info, this.legend, this.replay, this.hint, this.windEl, this.fps, this.floatPower);
     parent.appendChild(this.root);
   }
 
@@ -158,7 +161,17 @@ export class Hud {
 
   setHint(text: string | null): void {
     this.hint.classList.toggle('hidden', !text);
-    if (text) this.hint.textContent = text;
+    if (!text) return;
+    if (document.body.classList.contains('touch')) {
+      // speak in on-screen button names instead of keyboard keys
+      const names: Record<string, string> = { J: 'PASS', K: 'SHOOT', L: 'THROUGH', I: 'LOB', E: 'FINESSE', F: 'TRIVELA', Q: 'SKILL', R: 'RESET', B: 'BALL', G: 'KEEPER' };
+      text = text.replace(/Shift\+R[^·]*·?/g, '')
+        .replace(/mouse \/ WASD|aim with stick|with stick/g, (m) => (m.startsWith('aim') ? 'aim with joystick' : m === 'with stick' ? 'with joystick' : 'joystick'))
+        .replace(/Spin: 1-4/g, 'Spin: tap a chip')
+        .replace(/\b([JKLIEFQRBG])\b/g, (_m, k: string) => names[k] ?? k)
+        .replace(/hold SHOOT/gi, 'hold SHOOT');
+    }
+    this.hint.textContent = text;
   }
 
   setWind(speed: number, angleScreen: number | null): void {
@@ -193,6 +206,21 @@ export class Hud {
       clear(this.replay);
       this.replay.append('● REPLAY', h('small', {}, `${speed}x · 1/2/3 speed · drag to orbit · wheel zoom · Space skip`));
     }
+  }
+
+  /** Power meter floating above the controlled player (screen coords), with sweet-spot band. */
+  setFloatPower(x: number, y: number, power: number, action: string | null): void {
+    if (!action) {
+      this.floatPower.classList.add('hidden');
+      return;
+    }
+    this.floatPower.classList.remove('hidden');
+    this.floatPower.style.transform = `translate(${x - 60}px, ${y - 34}px)`;
+    this.floatFill.style.width = `${Math.round(power * 100)}%`;
+    const over = action === 'shoot' && power > 0.9;
+    const sweet = action === 'shoot' ? power >= 0.55 && power <= 0.9 : power >= 0.3 && power <= 0.75;
+    this.floatFill.style.background = over ? '#ef4444' : sweet ? '#4ade80' : '#facc15';
+    this.floatLabel.textContent = over ? 'TOO MUCH' : action === 'shoot' ? (sweet ? 'SHOOT · SWEET SPOT' : 'SHOOT') : action.toUpperCase();
   }
 
   setFps(fps: number): void {

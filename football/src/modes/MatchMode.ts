@@ -559,6 +559,7 @@ export class MatchMode extends BaseMode {
     }
     plan.assisted = true;
     plan.windup = Math.max(plan.windup, 0.22);
+    void 0;
     return plan;
   }
 
@@ -580,12 +581,18 @@ export class MatchMode extends BaseMode {
     if (p.actionTime / p.actionDuration < 0.55) return;
     p.kickDone = true;
     this.world.setOwner(null, true);
+    // released from behind the line: start the flight just inside so it isn't instantly "out"
+    const bp = this.world.ball.p;
+    bp.z = clamp(bp.z, -PITCH.halfW + 0.3, PITCH.halfW - 0.3);
+    bp.x = clamp(bp.x, -PITCH.halfL + 0.3, PITCH.halfL - 0.3);
+    this.world.ball.prevP.copy(bp);
     const res = this.kicks.throwTo(p, t.target, false);
     this.world.ball.frozen = false;
     this.world.ball.kick(res.v, res.w, p.id, p.team);
     p.controlCooldown = 0.6;
     p.ignoreBallTime = 0.35;
     this.pendingThrow = null;
+    this.world.lastKick = { player: p, kind: 'throw', time: this.world.time, isShot: false, receiver: null, speed: res.v.length(), spin: 0, origin: this.world.ball.p.clone(), xG: 0 };
     this.world.events.emit('kick', { playerId: p.id, team: p.team, kind: 'throw', speed: res.v.length(), spinRpm: 0, isShot: false, xG: 0 });
   }
 
@@ -600,6 +607,7 @@ export class MatchMode extends BaseMode {
       let bs = -Infinity;
       for (const m of mates) {
         if (m.isGK) continue;
+        if (Math.abs(m.pos.z) > PITCH.halfW - 1.5 || Math.abs(m.pos.x) > PITCH.halfL - 1) continue;
         const d = distXZ(m.pos, ball);
         if (d < minD || d > maxD) continue;
         const s = w.influence.openness(team.side, m.pos.x, m.pos.z) + (m.pos.x * team.attackDir) / 80;
@@ -614,6 +622,8 @@ export class MatchMode extends BaseMode {
       case 'throw': {
         const m = openMate(4, 22);
         const target = m ? m.pos.clone() : ball.clone().add(new THREE.Vector3(team.attackDir * 10, 0, -Math.sign(ball.z) * 6));
+        target.x = clamp(target.x, -PITCH.halfL + 3, PITCH.halfL - 3);
+        target.z = clamp(target.z, -PITCH.halfW + 4, PITCH.halfW - 4);
         this.startThrow(p, target, 0.5);
         return;
       }

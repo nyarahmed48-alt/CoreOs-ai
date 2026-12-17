@@ -30,8 +30,16 @@ export class RenderPipeline {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
+    // Many mobile GPUs cannot render into float targets (no EXT_color_buffer_float) or
+    // multisample them: pick what the device supports, else render straight to screen.
+    const gl = this.renderer.getContext();
+    const ext = this.renderer.extensions;
+    const floatOK = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+    const maxSamples = (gl as WebGL2RenderingContext).getParameter((gl as WebGL2RenderingContext).MAX_SAMPLES) as number;
+    this.direct = !floatOK;
+    if (this.direct) console.warn('[PITCHCRAFT] float render targets unsupported: rendering without post-processing');
     const size = new THREE.Vector2(container.clientWidth, container.clientHeight);
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: floatOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: floatOK ? Math.min(4, maxSamples || 0) : 0 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
@@ -40,6 +48,44 @@ export class RenderPipeline {
     this.composer.addPass(new OutputPass());
 
     window.addEventListener('resize', () => this.resize());
+    // if the GPU drops the context (memory pressure), recover by reloading once restored
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      console.warn('[PITCHCRAFT] WebGL context lost');
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+  }
+
+  /** true = render the scene straight to the canvas (no composer / bloom) */
+  direct = false;
+  private checks = 0;
+  private blackChecks = 0;
+  private frame = 0;
+  private readonly px = new Uint8Array(4);
+
+  /**
+   * Safety net: sample the composited frame a few times after each scene
+   * change; if the post-processing chain yields pure black (unsupported
+   * framebuffer on this GPU) switch to direct rendering.
+   */
+  private verifyOutput(): void {
+    if (this.direct || this.checks <= 0) return;
+    this.frame++;
+    if (this.frame % 10 !== 0) return;
+    this.checks--;
+    const gl = this.renderer.getContext();
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    let max = 0;
+    for (const [fx, fy] of [[0.5, 0.45], [0.3, 0.4], [0.7, 0.4], [0.4, 0.6], [0.6, 0.6], [0.5, 0.3]] as [number, number][]) {
+      gl.readPixels(Math.floor(w * fx), Math.floor(h * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.px);
+      max = Math.max(max, this.px[0]!, this.px[1]!, this.px[2]!);
+    }
+    if (max < 4) this.blackChecks++;
+    else this.blackChecks = 0;
+    if (this.blackChecks >= 4) {
+      this.direct = true;
+      console.warn('[PITCHCRAFT] post-processing produced a black frame: switching to direct rendering');
+    }
   }
 
   get domElement(): HTMLCanvasElement {
@@ -51,6 +97,8 @@ export class RenderPipeline {
     this.camera = camera;
     this.renderPass.scene = scene;
     this.renderPass.camera = camera;
+    this.checks = 12;
+    this.blackChecks = 0;
     this.resize();
   }
 
@@ -74,7 +122,13 @@ export class RenderPipeline {
   }
 
   render(): void {
+    if (this.direct) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
     this.composer.render();
+    this.verifyOutput();
   }
 
   get scene3d(): THREE.Scene {

@@ -81,7 +81,10 @@ export function clearRadius(players: Player[], ball: THREE.Vector3, radius: numb
     const d = distXZ(p.pos, ball);
     if (d < radius) {
       const dx = (p.pos.x - ball.x) / (d || 1), dz = (p.pos.z - ball.z) / (d || 1);
-      p.teleport(ball.x + dx * radius, ball.z + dz * radius, p.yaw);
+      // keep everyone on the pitch (pushing radially from a touchline ball can exit it)
+      const nx = clamp(ball.x + dx * radius, -PITCH.halfL + 1, PITCH.halfL - 1);
+      const nz = clamp(ball.z + dz * radius, -PITCH.halfW + 1.5, PITCH.halfW - 1.5);
+      p.teleport(nx, nz, p.yaw);
       p.aiTarget.copy(p.pos);
     }
   }

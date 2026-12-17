@@ -10,6 +10,7 @@ import { MatchWorld, type TeamSetup, type WorldConfig } from '../game/MatchWorld
 import type { GameContext } from '../game/GameContext';
 import type { Player } from '../entities/Player';
 import type { Telemetry } from '../ui/Hud';
+import { ShotGuide } from '../game/ShotGuide';
 
 const _focus = new THREE.Vector3();
 
@@ -21,6 +22,8 @@ const _focus = new THREE.Vector3();
 export abstract class BaseMode {
   readonly world: MatchWorld;
   readonly kicks: KickFactory;
+  protected readonly guide: ShotGuide;
+  private guideTimer = 0;
   readonly ais: TacticalAI[] = [];
   readonly gks: GoalkeeperAI[] = [];
   human: HumanController | null = null;
@@ -39,6 +42,7 @@ export abstract class BaseMode {
   constructor(protected readonly ctx: GameContext, config: WorldConfig, teams: TeamSetup[]) {
     this.world = new MatchWorld(ctx.pipeline.renderer, config, teams);
     this.kicks = new KickFactory(this.world);
+    this.guide = new ShotGuide(this.world);
     this.gameplayCamera = ctx.settings.camera;
   }
 
@@ -264,6 +268,19 @@ export abstract class BaseMode {
       camera.update(dt, this.cameraContext());
       _focus.copy(this.world.ballMesh.mesh.position);
       this.world.sync(this.paused ? 0 : alpha, this.paused ? 0 : dt, camera.camera, _focus);
+      // shooting aids: reticle + predicted path while charging (refreshed at ~30 Hz)
+      this.guideTimer -= dt;
+      if (this.guideTimer <= 0) {
+        this.guideTimer = 1 / 30;
+        const pv = this.human?.shotPreview() ?? null;
+        this.guide.showAim(pv?.aim ?? null, pv?.v ?? null, pv?.w ?? null, pv?.power ?? 0, pv?.goalX ?? 0);
+      }
+      this.guide.update(this.paused ? 0 : dt, _focus);
+      const hp0 = this.humanPlayer();
+      if (hp0 && this.human?.charging) {
+        const v = hp0.rig.root.position.clone().setY(2.25).project(camera.camera);
+        hud.setFloatPower((v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight, this.human.power, this.human.charging);
+      } else hud.setFloatPower(0, 0, 0, null);
     }
     // crowd excitement from danger
     const b = this.world.ball.p;
@@ -293,6 +310,8 @@ export abstract class BaseMode {
   }
 
   exit(): void {
+    this.ctx.hud.setFloatPower(0, 0, 0, null);
+    this.guide.dispose();
     for (const u of this.unsubs) u();
     for (const g of this.gks) g.dispose();
     this.human?.dispose();

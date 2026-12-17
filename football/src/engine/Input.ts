@@ -62,15 +62,38 @@ export class InputManager {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', () => this.keys.clear());
-    element.addEventListener('mousemove', (e) => {
+    // pointer events cover mouse and touch (drag-to-orbit replays on tablets)
+    const pointers = new Map<number, { x: number; y: number }>();
+    element.addEventListener('pointermove', (e) => {
       const r = element.getBoundingClientRect();
-      this.mouseNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      if (this.mouseDown) this.mouseDelta.x += e.movementX, this.mouseDelta.y += e.movementY;
+      if (e.pointerType === 'mouse') this.mouseNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      const prev = pointers.get(e.pointerId);
+      if (prev && this.mouseDown) {
+        if (pointers.size === 2) {
+          // pinch zoom: compare distance to the other pointer
+          const other = [...pointers.entries()].find(([id]) => id !== e.pointerId)?.[1];
+          if (other) {
+            const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+            this.wheel += (d0 - d1) * 0.03;
+          }
+        } else {
+          this.mouseDelta.x += e.clientX - prev.x;
+          this.mouseDelta.y += e.clientY - prev.y;
+        }
+      }
+      if (prev) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
-    element.addEventListener('mousedown', (e) => {
-      if (e.button === 0) this.mouseDown = true;
+    element.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.mouseDown = true;
     });
-    window.addEventListener('mouseup', () => (this.mouseDown = false));
+    const up = (e: PointerEvent): void => {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) this.mouseDown = false;
+    };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     element.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
     element.addEventListener('contextmenu', (e) => e.preventDefault());
   }

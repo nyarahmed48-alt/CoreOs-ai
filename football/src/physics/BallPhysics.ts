@@ -124,7 +124,7 @@ export function integrateBall(
   }
 
   v.addScaledVector(_f, dt / M);
-  w.multiplyScalar(Math.exp(-PHYS.SPIN_DECAY_AIR * dt));
+  w.multiplyScalar(Math.exp(-(PHYS.SPIN_DECAY_AIR * 0.55 + 0.0032 * speed) * dt));
   p.addScaledVector(v, dt);
 
   // --- Turf ---
@@ -160,6 +160,11 @@ export function integrateBall(
         const dec = Math.min(hs, env.turf.rolling * dt * (1 + 0.02 * hs));
         v.x -= (v.x / hs) * dec;
         v.z -= (v.z / hs) * dec;
+      }
+      // uneven turf: fast rolling balls occasionally bobble (not on a slick wet pitch)
+      if (knuckle && hs > 5 && env.turf.name !== 'wet' && Math.random() < dt * hs * (env.turf.name === 'heavy' ? 0.16 : 0.07)) {
+        v.y = 0.35 + Math.random() * 0.9 * Math.min(1, hs / 18);
+        p.y = R + 0.005;
       }
       // vertical-axis spin dies quickly on grass
       w.y *= Math.exp(-env.turf.spinDamp * dt);

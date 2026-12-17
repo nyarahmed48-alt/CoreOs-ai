@@ -80,6 +80,7 @@ export class MatchWorld implements SkillHooks {
   readonly influence = new InfluenceMap();
   readonly turf: TurfParams;
   readonly wind = new THREE.Vector3();
+  private readonly baseWind = new THREE.Vector3();
   readonly ballEnv: BallEnv;
   readonly difficulty: DifficultyParams;
   readonly rng = new Rng((Math.random() * 1e9) | 0);
@@ -105,6 +106,7 @@ export class MatchWorld implements SkillHooks {
     this.turf = TURF[config.condition];
     const ang = Math.random() * Math.PI * 2;
     this.wind.set(Math.cos(ang) * config.wind, 0, Math.sin(ang) * config.wind);
+    this.baseWind.copy(this.wind);
     this.ballEnv = { turf: this.turf, wind: this.wind };
 
     const info = stadiumInfo(config.stadium);
@@ -600,6 +602,12 @@ export class MatchWorld implements SkillHooks {
 
   step(dt: number): void {
     this.time += dt;
+    // gusty wind: slow swell plus faster flutter around the base direction
+    const bw = this.baseWind, t = this.time;
+    const g = 1 + 0.35 * Math.sin(t * 0.37) + 0.15 * Math.sin(t * 1.13 + 1.7);
+    const veer = 0.18 * Math.sin(t * 0.21 + 0.4);
+    const c = Math.cos(veer), sn = Math.sin(veer);
+    this.wind.set((bw.x * c - bw.z * sn) * g, 0, (bw.x * sn + bw.z * c) * g);
     this.soundCooldown -= dt;
     this.netCooldown -= dt;
 

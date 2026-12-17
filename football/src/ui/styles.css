@@ -180,4 +180,9 @@ body.touch .wind { top: 64%; right: auto; left: 22px; }
   .t-mods { right: 220px; bottom: 120px; }
   .t-thumbs { right: 220px; transform: scale(.85); transform-origin: right bottom; }
 }
-body.touch .hint { display: none !important; }
+body.touch .hint { display: block; top: 64px; bottom: auto; max-width: 52%; white-space: normal; text-align: center; font-size: 14px; color: #fff; background: rgba(8,10,18,.82); }
+body.touch .hint.hidden { display: none !important; }
+.floatpower { position: absolute; left: 0; top: 0; width: 120px; pointer-events: none; text-align: center; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+.fp-bar { position: relative; height: 9px; margin-top: 3px; border-radius: 5px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.5); overflow: hidden; }
+.fp-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+.fp-bar u { position: absolute; left: 55%; width: 35%; top: 0; bottom: 0; background: rgba(74,222,128,.22); border-left: 1px solid rgba(74,222,128,.8); border-right: 1px solid rgba(74,222,128,.8); }

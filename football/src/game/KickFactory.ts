@@ -147,6 +147,11 @@ export class KickFactory {
     const powerStat = s.shotPower / 100;
     const accStat = style === 'finesse' || style === 'trivela' || style === 'curl' ? (s.curve * 0.6 + s.shotPower * 0.2 + s.ballControl * 0.2) / 100 : (s.shotPower * 0.5 + s.ballControl * 0.5) / 100;
     let speed = 14 + req.power * (13 + powerStat * 13);
+    // running momentum carries into the strike
+    const runDir = new THREE.Vector3(req.aim.x - this.world.ball.p.x, 0, req.aim.z - this.world.ball.p.z).normalize();
+    speed += Math.max(0, p.vel.dot(runDir)) * 0.35;
+    // first-time strikes on a moving ball are harder to place than a ball at the feet
+    const incoming = this.world.owner === p ? 0 : Math.min(1, this.world.ball.speed / 18);
     if (style === 'finesse' || style === 'curl') speed *= 0.82;
     if (style === 'trivela') speed *= 0.88;
     if (style === 'knuckle') speed = Math.max(speed, 24 + req.power * 6);
@@ -155,7 +160,7 @@ export class KickFactory {
     // error model
     const pressure = this.pressureOn(p);
     const fatigue = 1 - p.stamina;
-    const sigma = (0.18 + (1 - accStat) * 1.25 + pressure * 0.35 + fatigue * 0.4 + Math.max(0, req.power - 0.85) * 2.4) * req.errorScale;
+    const sigma = (0.18 + (1 - accStat) * 1.25 + pressure * 0.35 + fatigue * 0.4 + incoming * 0.6 + Math.max(0, req.power - 0.85) * 2.4) * req.errorScale;
     const dist = distXZ(from, aim);
     const scale = 0.35 + dist / 25;
     aim.z += this.gauss() * sigma * scale;
