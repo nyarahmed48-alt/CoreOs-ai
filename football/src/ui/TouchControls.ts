@@ -87,6 +87,7 @@ export class TouchControls {
       { cls: 'b-mod', label: 'TRIVELA', action: 'trivela' },
     ];
     const thumbs: ButtonSpec[] = [
+      { cls: 'b-defend', label: 'DEFEND', sub: 'auto-press', action: 'defend' },
       { cls: 'b-sprint', label: 'SPRINT', action: 'sprint' },
       { cls: 'b-jockey', label: 'JOCKEY', sub: 'shield', action: 'jockey' },
     ];

@@ -13,7 +13,7 @@ export interface Telemetry {
 
 const LEGEND_KB: [string, string][] = [
   ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Jockey / Shield', 'Space'],
-  ['Pass / Switch', 'J (hold = power)'], ['Shoot / Tackle', 'K (hold = power)'], ['Through ball / Slide', 'L'],
+  ['Pass / Switch', 'J (hold = power)'], ['DEFEND (auto-press + tackle)', 'X (hold)'], ['Shoot / Tackle', 'K (hold = power)'], ['Through ball / Slide', 'L'],
   ['Lob / Cross', 'I'], ['Finesse shot / Contain', 'E + K'], ['Trivela (outside boot)', 'F + K'], ['Chip shot', 'I + K'],
   ['Skill move', 'Q + direction tap'], ['Double step-over', 'Q + ↑↑'], ['Elastico / Heel flick', 'Q + J / Q + L'],
   ['Rainbow / Fake shot', 'Q + I / Q + K (or K→J)'], ['Camera', 'C'], ['Replay', 'V'], ['Pause', 'Esc / P'],
@@ -23,7 +23,7 @@ const LEGEND_PAD: [string, string][] = [
   ['Move', 'Left stick'], ['Sprint', 'RT'], ['Jockey / Shield', 'LT'], ['Pass / Switch', 'A'], ['Shoot / Tackle', 'B'],
   ['Through ball / Slide', 'Y'], ['Lob / Cross', 'X'], ['Finesse / Contain', 'RB + B'], ['Trivela', 'L3 + B'], ['Chip', 'X + B'],
   ['Skill moves', 'Right-stick flick / LB + dir'], ['Elastico / Heel / Rainbow', 'LB + A / Y / X'], ['Fake shot', 'LB + B'],
-  ['Camera', 'Back'], ['Replay', 'D-pad ↑'], ['Reset', 'D-pad ↓'], ['Pause', 'Start'], ['Legend', 'R3'],
+  ['DEFEND (auto-press + tackle)', 'R3 (hold)'], ['Camera', 'Back'], ['Replay', 'D-pad ↑'], ['Reset', 'D-pad ↓'], ['Pause', 'Start'],
 ];
 
 /** Broadcast-style HUD built from DOM elements over the canvas. */

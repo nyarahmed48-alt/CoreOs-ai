@@ -316,6 +316,7 @@ export class MatchWorld implements SkillHooks {
     const timing = this.difficultyFor(p).tackleTiming;
     let prob = 0.42 + (p.stats.defending - carrier.stats.dribbling) / 110 + ballOff * 0.55 + (timing - 0.6) * 0.35 - (carrier.action === 'skill' ? 0.25 : 0);
     if (carrier.offBalance > 0) prob += 0.2;
+    if (p.human) prob += 0.18;
     prob = clamp(prob, 0.06, 0.92);
     if (this.rng.next() < prob) {
       this.setOwner(null);

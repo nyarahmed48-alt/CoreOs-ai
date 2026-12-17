@@ -113,6 +113,26 @@ export class HumanController {
     if (best) this.setPlayer(best);
   }
 
+  private tackleCooldown = 0;
+
+  /** Switch to the outfield teammate nearest the ball (if clearly closer). */
+  private switchToClosest(): void {
+    if (!this.team || this.lockPlayer) return;
+    const ball = this.world.ball.p;
+    const cur = this.player;
+    let best: Player | null = null;
+    let bd = Infinity;
+    for (const c of this.team.players) {
+      if (c.isGK || !c.active || c.sentOff) continue;
+      const d = distXZ(c.pos, ball);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    if (best && best !== cur && (!cur || distXZ(cur.pos, ball) > bd + 3)) this.setPlayer(best);
+  }
+
   /** Best teammate in a direction for a pass. */
   private passTarget(p: Player, dir: THREE.Vector3, through: boolean): Player | null {
     if (!this.team) return null;
@@ -282,6 +302,33 @@ export class HumanController {
           : (this.passTarget(p, this.stickWorld(_v).lengthSq() > 0.05 ? _v.normalize() : p.forward(_w), false)?.pos.clone() ?? p.forward(_w).multiplyScalar(12).add(p.pos));
         p.startHeader({ ...this.kicks.header(p, target, 0.7, shoot), windup: 0.18 }, clamp(b.y - 1.75, 0.15, 0.7));
         return;
+      }
+    }
+
+    // --- assisted defending (DEFEND button): auto-press, stay goal-side, auto-tackle ---
+    this.tackleCooldown = Math.max(0, this.tackleCooldown - dt);
+    if (!attacking && input.isDown('defend')) {
+      if (input.pressed('defend')) this.switchToClosest();
+      const q = this.player ?? p;
+      const carrier = w.owner && w.owner.team !== q.team ? w.owner : null;
+      let target: THREE.Vector3;
+      if (carrier) {
+        // cut off the route to our goal, slightly ahead of the carrier
+        const ownGoalX = this.team ? this.team.ownGoalX : -52.5;
+        const goalSide = _w.set(ownGoalX - carrier.pos.x, 0, -carrier.pos.z).normalize();
+        target = carrier.pos.clone().addScaledVector(carrier.vel, 0.35).addScaledVector(goalSide, distXZ(q.pos, carrier.pos) > 3 ? 0.6 : 0.2);
+      } else {
+        target = w.interceptFor(q, 2.2)?.point.clone() ?? w.ball.p.clone();
+      }
+      const d = distXZ(q.pos, target);
+      q.moveDir.set(target.x - q.pos.x, 0, target.z - q.pos.z);
+      if (d > 0.05) q.moveDir.normalize().multiplyScalar(Math.min(1, d / 1.2));
+      q.sprint = d > 2.5;
+      q.jockey = false;
+      q.faceTarget = d < 3 ? w.ball.p : null;
+      if (carrier && this.tackleCooldown <= 0 && distXZ(q.pos, w.ball.p) < 1.9 && q.canAct) {
+        w.tryStandingTackle(q);
+        this.tackleCooldown = 0.75;
       }
     }
 

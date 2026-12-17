@@ -25,7 +25,7 @@ export class GoalkeeperMode extends TrainingBase {
   constructor(ctx: GameContext, config: WorldConfig) {
     super(ctx, config, trainingSetups(['FWD'], ['GK']));
     this.initHuman(true);
-    this.initKeeper(6);
+    this.initKeeper(0);
   }
 
   override enter(): void {

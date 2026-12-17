@@ -87,10 +87,10 @@ rate, pressing, pass/shot error, tackle timing, keeper reaction (0.34 → 0.12 s
 
 ## Controls
 
-Keyboard: WASD move · Shift sprint · Space jockey/shield · J pass/switch · K shoot/tackle (hold for power) ·
+Keyboard: WASD move · Shift sprint · Space jockey/shield · X (hold) DEFEND: auto-press + tackle · J pass/switch · K shoot/tackle (hold for power) ·
 L through ball/slide · I lob/cross · E finesse (or teammate contain when defending) · F trivela · I+K chip ·
 Q + direction skill moves (Q+↑↑ double step-over, Q+J elastico, Q+L heel flick, Q+I rainbow, Q+K or K→J fake
 shot) · C camera · V replay (1/2/3 = 0.25/0.5/1×, drag to orbit) · H legend · Esc pause · R reset (training) · M mute.
 
-Gamepad (Standard Mapping): left stick move, RT sprint, LT jockey, A pass, B shoot, Y through, X lob, RB finesse,
+Gamepad (Standard Mapping): left stick move, RT sprint, LT jockey, R3 (hold) DEFEND, A pass, B shoot, Y through, X lob, RB finesse,
 L3 trivela, right-stick flick or LB + direction for skills, Back camera, Start pause, D-pad ↑ replay, ↓ reset.

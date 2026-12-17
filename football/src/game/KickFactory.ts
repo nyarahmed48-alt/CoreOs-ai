@@ -81,8 +81,8 @@ export class KickFactory {
   groundPass(p: Player, target: THREE.Vector3, receiver: Player | null, power: number, errScale: number): KickPlan {
     const from = this.world.ball.p;
     const dist = distXZ(from, target);
-    const arrive = clamp(3 + dist * 0.12 + power * 6, 3, 14);
-    const res = solveGroundPass(from, target, arrive, this.world.ballEnv, 12 + p.stats.passing * 0.2);
+    const arrive = clamp(6 + dist * 0.16 + power * 9, 6, 21);
+    const res = solveGroundPass(from, target, arrive, this.world.ballEnv, 20 + p.stats.passing * 0.2);
     this.jitter(res.v, this.passErrorAngle(p, errScale, dist));
     res.v.multiplyScalar(1 + this.gauss() * 0.03 * errScale);
     return this.plan(p, 'pass', res.v, res.w, { contact: 'inside', windup: 0.12 + power * 0.07, receiver });
@@ -146,7 +146,7 @@ export class KickFactory {
     const style = req.style;
     const powerStat = s.shotPower / 100;
     const accStat = style === 'finesse' || style === 'trivela' || style === 'curl' ? (s.curve * 0.6 + s.shotPower * 0.2 + s.ballControl * 0.2) / 100 : (s.shotPower * 0.5 + s.ballControl * 0.5) / 100;
-    let speed = 14 + req.power * (13 + powerStat * 13);
+    let speed = 18 + req.power * (16 + powerStat * 12);
     // running momentum carries into the strike
     const runDir = new THREE.Vector3(req.aim.x - this.world.ball.p.x, 0, req.aim.z - this.world.ball.p.z).normalize();
     speed += Math.max(0, p.vel.dot(runDir)) * 0.35;

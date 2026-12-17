@@ -331,7 +331,7 @@ export class GoalkeeperAI {
     const lateral = _a.length();
     const bodyTravel = Math.max(0, lateral - GK.ARM_REACH * 0.8);
     const tReach = Math.max(0.18, Math.min(plan.t, 0.6));
-    const speed = clamp(bodyTravel / tReach, 0, 7.8 * this.diffFn().gkReach);
+    const speed = clamp(bodyTravel / tReach, 0, 6.6 * this.diffFn().gkReach);
     if (lateral > 1e-3) _a.divideScalar(lateral);
     gk.actionVel.copy(_a).multiplyScalar(speed);
     // stay facing the shot; dive sideways

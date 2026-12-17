@@ -46,7 +46,7 @@ export class FreekickMode extends TrainingBase {
   constructor(ctx: GameContext, config: WorldConfig, private readonly fk: FreekickConfig) {
     super(ctx, config, trainingSetups(['MID'], ['GK', 'DEF', 'DEF', 'DEF', 'MID', 'MID']));
     this.initHuman(true);
-    this.initKeeper(2);
+    this.initKeeper(0);
     this.gameplayCamera = 'freekick';
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff35c).multiplyScalar(2), toneMapped: false, side: THREE.DoubleSide, depthTest: false, transparent: true }));
     ring.add(new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), ring.material));

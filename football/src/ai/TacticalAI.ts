@@ -33,6 +33,7 @@ export class TacticalAI {
   forcedPresser: Player | null = null;
   private carrierTarget = new Map<number, THREE.Vector3>();
   private runs = new Map<number, { target: THREE.Vector3; until: number }>();
+  private containSince = new Map<number, number>();
 
   constructor(
     private readonly world: MatchWorld,
@@ -434,25 +435,32 @@ export class TacticalAI {
     const d = distXZ(p.pos, carrier.pos);
     const contain = 1.6 + (1 - this.diff.pressIntensity) * 0.8;
     if (d > 3.2) {
+      this.containSince.delete(p.id);
       const t = carrier.pos.clone().addScaledVector(carrier.vel, 0.35).addScaledVector(goalSide, contain);
       this.moveTo(p, t, 0.2, true);
       p.jockey = false;
       p.faceTarget = null;
       return;
     }
-    // jockey / contain: stay goal-side, face the ball
+    // jockey / contain: stay goal-side, face the ball — but only for so long
     p.jockey = true;
     p.faceTarget = w.ball.p;
-    const hold = carrier.pos.clone().addScaledVector(goalSide, contain);
-    this.moveTo(p, hold, 0.15, false);
+    const t0 = this.containSince.get(p.id) ?? w.time;
+    this.containSince.set(p.id, t0);
+    const patience = (2.4 - this.diff.pressIntensity * 1.2) * (carrier.speed < 1.5 ? 0.5 : 1);
+    const commit = w.time - t0 > patience;
+    const hold = commit ? w.ball.p.clone() : carrier.pos.clone().addScaledVector(goalSide, contain);
+    this.moveTo(p, hold, 0.1, commit);
     if (w.time < p.nextDecision) return;
     p.nextDecision = w.time + this.diff.decisionInterval * 0.8;
     const ballOff = distXZ(w.ball.p, carrier.controlPoint(_w));
     const facingAway = carrier.forward(_w).dot(goalSide) > 0.3;
     const timing = this.diff.tackleTiming;
     const exposed = ballOff > 0.55 || carrier.offBalance > 0 || carrier.action === 'kick';
-    if (distXZ(p.pos, w.ball.p) < 1.8 && (exposed || facingAway || w.rng.next() < timing * 0.18)) {
-      if (exposed || w.rng.next() < timing) w.tryStandingTackle(p);
+    const dBall = distXZ(p.pos, w.ball.p);
+    if (dBall < 2.0 && (exposed || facingAway || commit || w.rng.next() < timing * 0.25)) {
+      w.tryStandingTackle(p);
+      this.containSince.set(p.id, w.time + 0.6);
       return;
     }
     // last-ditch slide when beaten and the ball is running loose

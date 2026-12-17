@@ -108,11 +108,11 @@ export const GK = {
   SHUFFLE_SPEED: 4.6,
   RUSH_SPEED: 7.4,
   DIVE_TIME: 0.55,
-  BASE_DIVE_REACH: 1.75,
+  BASE_DIVE_REACH: 1.45,
   ARM_REACH: 0.95,
   STANDING_REACH: 0.75,
   HAND_RADIUS: 0.2,
-  CATCH_SPEED_BASE: 17,
+  CATCH_SPEED_BASE: 14,
   HOLD_TIME: 1.7,
   ONE_V_ONE_RANGE: 15,
   SMOTHER_RANGE: 3.2,
@@ -152,11 +152,11 @@ export interface DifficultyParams {
 }
 
 export const DIFFICULTY: Record<DifficultyId, DifficultyParams> = {
-  amateur: { id: 'amateur', label: 'Amateur', decisionInterval: 0.55, decisionNoise: 0.35, skillRate: 0.02, pressIntensity: 0.35, passError: 2.2, shotError: 2.0, tackleTiming: 0.35, gkReaction: 0.34, gkReach: 0.8, gkReadError: 0.9, cpuStatBoost: -12, awareness: 0.35 },
-  semipro: { id: 'semipro', label: 'Semi-Pro', decisionInterval: 0.42, decisionNoise: 0.22, skillRate: 0.05, pressIntensity: 0.55, passError: 1.5, shotError: 1.45, tackleTiming: 0.5, gkReaction: 0.27, gkReach: 0.9, gkReadError: 0.6, cpuStatBoost: -5, awareness: 0.55 },
-  professional: { id: 'professional', label: 'Professional', decisionInterval: 0.3, decisionNoise: 0.14, skillRate: 0.09, pressIntensity: 0.72, passError: 1.0, shotError: 1.0, tackleTiming: 0.66, gkReaction: 0.21, gkReach: 0.98, gkReadError: 0.38, cpuStatBoost: 0, awareness: 0.72 },
-  worldclass: { id: 'worldclass', label: 'World Class', decisionInterval: 0.2, decisionNoise: 0.08, skillRate: 0.14, pressIntensity: 0.86, passError: 0.7, shotError: 0.75, tackleTiming: 0.8, gkReaction: 0.16, gkReach: 1.04, gkReadError: 0.2, cpuStatBoost: 4, awareness: 0.86 },
-  legendary: { id: 'legendary', label: 'Legendary', decisionInterval: 0.13, decisionNoise: 0.04, skillRate: 0.2, pressIntensity: 1.0, passError: 0.5, shotError: 0.55, tackleTiming: 0.92, gkReaction: 0.12, gkReach: 1.1, gkReadError: 0.08, cpuStatBoost: 8, awareness: 1.0 },
+  amateur: { id: 'amateur', label: 'Amateur', decisionInterval: 0.55, decisionNoise: 0.35, skillRate: 0.02, pressIntensity: 0.35, passError: 2.2, shotError: 2.0, tackleTiming: 0.35, gkReaction: 0.41, gkReach: 0.68, gkReadError: 1.15, cpuStatBoost: -12, awareness: 0.35 },
+  semipro: { id: 'semipro', label: 'Semi-Pro', decisionInterval: 0.42, decisionNoise: 0.22, skillRate: 0.05, pressIntensity: 0.55, passError: 1.5, shotError: 1.45, tackleTiming: 0.5, gkReaction: 0.34, gkReach: 0.78, gkReadError: 0.85, cpuStatBoost: -5, awareness: 0.55 },
+  professional: { id: 'professional', label: 'Professional', decisionInterval: 0.3, decisionNoise: 0.14, skillRate: 0.09, pressIntensity: 0.72, passError: 1.0, shotError: 1.0, tackleTiming: 0.66, gkReaction: 0.28, gkReach: 0.86, gkReadError: 0.63, cpuStatBoost: 0, awareness: 0.72 },
+  worldclass: { id: 'worldclass', label: 'World Class', decisionInterval: 0.2, decisionNoise: 0.08, skillRate: 0.14, pressIntensity: 0.86, passError: 0.7, shotError: 0.75, tackleTiming: 0.8, gkReaction: 0.23, gkReach: 0.92, gkReadError: 0.45, cpuStatBoost: 4, awareness: 0.86 },
+  legendary: { id: 'legendary', label: 'Legendary', decisionInterval: 0.13, decisionNoise: 0.04, skillRate: 0.2, pressIntensity: 1.0, passError: 0.5, shotError: 0.55, tackleTiming: 0.92, gkReaction: 0.19, gkReach: 0.98, gkReadError: 0.33, cpuStatBoost: 8, awareness: 1.0 },
 };
 
 export const DIFFICULTY_ORDER: DifficultyId[] = ['amateur', 'semipro', 'professional', 'worldclass', 'legendary'];
