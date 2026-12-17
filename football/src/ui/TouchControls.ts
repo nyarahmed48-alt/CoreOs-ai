@@ -82,6 +82,7 @@ export class TouchControls {
       { cls: 'b-pass', label: 'PASS', sub: 'switch', action: 'pass' },
     ];
     const mods: ButtonSpec[] = [
+      { cls: 'b-mod b-switch', label: 'SWITCH', sub: 'player', action: 'switch' },
       { cls: 'b-mod', label: 'SKILL', action: 'skill' },
       { cls: 'b-mod', label: 'FINESSE', sub: 'contain', action: 'finesse' },
       { cls: 'b-mod', label: 'TRIVELA', action: 'trivela' },

@@ -79,8 +79,9 @@ src/
 | Knuckle | ω < 4 rad/s and v > 16 m/s → unsteady lateral forces ~1.15 N (not predictable by the GK) |
 | Spin decay | 0.055 /s in air; vertical-axis spin killed on turf |
 | Turf (dry / wet / heavy) | e 0.64 / 0.56 / 0.40, μ 0.55 / 0.24 / 0.72, rolling 0.62 / 0.40 / 1.35 m/s² |
+| Goal | 9.6 m × 3.2 m × 2.5 m deep (oversized arcade goal) |
 | Posts | capsule r 0.06 m, e 0.70, friction 0.22 |
-| Net | k 620 N/m, c 7.5 N·s/m, max stretch 0.95 m |
+| Net | k 380 N/m, c 5.2 N·s/m, max stretch 1.35 m |
 
 Difficulty tiers (Amateur → Legendary) scale decision interval (0.55 → 0.13 s), decision noise, skill-move
 rate, pressing, pass/shot error, tackle timing, keeper reaction (0.34 → 0.12 s), reach and read error.

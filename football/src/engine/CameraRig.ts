@@ -107,10 +107,10 @@ export class CameraRig {
     const dir = ctx.attackDir;
 
     // smoothed look-ahead: frame where the ball is going, not where it was
-    const leadTarget = _lead.copy(ctx.ballVel).setY(0).multiplyScalar(0.55);
-    if (leadTarget.length() > 9) leadTarget.setLength(9);
-    this.lead.x = damp(this.lead.x, leadTarget.x, 2.2, dt);
-    this.lead.z = damp(this.lead.z, leadTarget.z, 2.2, dt);
+    const leadTarget = _lead.copy(ctx.ballVel).setY(0).multiplyScalar(0.28);
+    if (leadTarget.length() > 5) leadTarget.setLength(5);
+    this.lead.x = damp(this.lead.x, leadTarget.x, 1.2, dt);
+    this.lead.z = damp(this.lead.z, leadTarget.z, 1.2, dt);
     const fx = b.x + this.lead.x, fz = b.z + this.lead.z;
     // drama: tighten near either box, widen for long fast balls
     const nearGoal = smoothstep(32, 12, PITCH.halfL - Math.abs(fx));
@@ -119,12 +119,12 @@ export class CameraRig {
 
     switch (this.mode) {
       case 'broadcast': {
-        const towardGoal = Math.sign(fx || 1) * nearGoal * 7;
+        const towardGoal = Math.sign(fx || 1) * nearGoal * 4;
         const x = clamp(fx * 0.86 + towardGoal * 0.6, -44, 44);
-        desiredPos.set(x, 18.5 - nearGoal * 3 + fast * 3 + Math.max(0, -fz) * 0.06, 46 - nearGoal * 6 + fast * 4 + Math.max(0, fz) * 0.18);
+        desiredPos.set(x, 19, 47 - nearGoal * 3 + fast * 2 + Math.max(0, fz) * 0.12);
         desiredLook.set(clamp(fx + towardGoal, -50, 50), 0.4, clamp(fz * 0.6 - 2, -22, 20));
-        desiredFov = 31 - nearGoal * 4 + fast * 5;
-        lambda = 4;
+        desiredFov = 32 - nearGoal * 1.5 + fast * 2;
+        lambda = 2.6;
         break;
       }
       case 'wide': {
@@ -145,7 +145,7 @@ export class CameraRig {
         const zOff = clamp(fz * 0.45, -18, 18);
         desiredPos.set(fx - dir * (17 - nearGoal * 4), 9.5 - nearGoal * 1.5, fz * 0.7 + 12 + zOff * 0.2);
         desiredLook.set(fx + dir * 9, 0.5, fz * 0.85);
-        desiredFov = 50 + fast * 6;
+        desiredFov = 50 + fast * 2;
         lambda = 3;
         break;
       }
@@ -154,7 +154,7 @@ export class CameraRig {
         if (p) {
           const fwd = yawToDir(p.yaw);
           // keep camera behind the attacking direction blended with facing for stability
-          const blend = new THREE.Vector3(dir, 0, 0).multiplyScalar(0.55).add(fwd.multiplyScalar(0.45)).normalize();
+          const blend = new THREE.Vector3(dir, 0, 0).multiplyScalar(0.8).add(fwd.multiplyScalar(0.2)).normalize();
           desiredPos.copy(p.pos).addScaledVector(blend, -6.2).setY(2.9);
           desiredLook.copy(p.pos).addScaledVector(blend, 7).setY(1.0);
         } else {
@@ -162,7 +162,7 @@ export class CameraRig {
           desiredLook.copy(b);
         }
         desiredFov = 62;
-        lambda = 5;
+        lambda = 3;
         break;
       }
       case 'freekick': {

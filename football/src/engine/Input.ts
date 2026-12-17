@@ -3,14 +3,14 @@ import * as THREE from 'three';
 export type Action =
   | 'pass' | 'shoot' | 'through' | 'lob'
   | 'sprint' | 'jockey' | 'skill' | 'finesse' | 'trivela'
-  | 'pause' | 'camera' | 'legend' | 'reset' | 'replay' | 'mute' | 'defend';
+  | 'pause' | 'camera' | 'legend' | 'reset' | 'replay' | 'mute' | 'defend' | 'switch';
 
 const KEYMAP: Record<string, Action> = {
   KeyJ: 'pass', KeyK: 'shoot', KeyL: 'through', KeyI: 'lob',
   ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'jockey',
   KeyQ: 'skill', KeyE: 'finesse', KeyF: 'trivela',
   Escape: 'pause', KeyP: 'pause', KeyC: 'camera', KeyH: 'legend',
-  KeyR: 'reset', KeyV: 'replay', KeyM: 'mute', KeyX: 'defend',
+  KeyR: 'reset', KeyV: 'replay', KeyM: 'mute', KeyX: 'defend', KeyZ: 'switch', Tab: 'switch',
 };
 
 /** Standard Gamepad mapping (https://w3c.github.io/gamepad/#remapping). */
@@ -21,7 +21,7 @@ const PADMAP: Partial<Record<number, Action>> = {
   12: 'replay', 13: 'reset',
 };
 
-const ALL_ACTIONS: Action[] = ['pass', 'shoot', 'through', 'lob', 'sprint', 'jockey', 'skill', 'finesse', 'trivela', 'pause', 'camera', 'legend', 'reset', 'replay', 'mute', 'defend'];
+const ALL_ACTIONS: Action[] = ['pass', 'shoot', 'through', 'lob', 'sprint', 'jockey', 'skill', 'finesse', 'trivela', 'pause', 'camera', 'legend', 'reset', 'replay', 'mute', 'defend', 'switch'];
 
 /**
  * Merges keyboard, mouse and gamepad into one action model. Edges are latched

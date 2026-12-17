@@ -85,7 +85,7 @@ export class ShotGuide {
     this.reticle.rotation.set(0, Math.PI / 2, 0);
     const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.06;
     this.reticle.scale.setScalar(pulse * (0.8 + power * 0.4));
-    const col = power > 0.9 ? new THREE.Color(2.4, 0.5, 0.4) : power > 0.55 ? new THREE.Color(0.6, 2.2, 0.8) : new THREE.Color(2.2, 2.1, 0.6);
+    const col = power > 0.95 ? new THREE.Color(2.4, 0.5, 0.4) : power >= 0.45 ? new THREE.Color(0.6, 2.2, 0.8) : new THREE.Color(2.2, 2.1, 0.6);
     ((this.reticle.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.copy(col);
 
     this.state.p.copy(this.world.ball.p);

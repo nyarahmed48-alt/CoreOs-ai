@@ -214,9 +214,25 @@ export class AudioEngine {
   /** Net ripple: soft swishing filtered noise. */
   net(speed: number): void {
     if (!this.ctx) return;
-    const v = clamp(speed / 25, 0.15, 1);
-    this.noiseBurst(900, 0.7, 0.35, 0.4 * v, 'lowpass');
-    this.noiseBurst(4200, 1.5, 0.25, 0.12 * v);
+    const ctx = this.ctx;
+    const v = clamp(speed / 22, 0.25, 1);
+    // swish: band-passed noise sweeping down as the mesh stretches
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.playbackRate.value = 2.5;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.1;
+    f.frequency.setValueAtTime(5200, ctx.currentTime);
+    f.frequency.exponentialRampToValueAtTime(700, ctx.currentTime + 0.45);
+    const g = ctx.createGain();
+    src.connect(f).connect(g).connect(this.sfx);
+    this.env(g, 0.01, 0.55, 0.75 * v);
+    src.start(ctx.currentTime, Math.random() * 2);
+    src.stop(ctx.currentTime + 0.7);
+    // body thump of the net + rattle of the frame
+    this.noiseBurst(220, 0.8, 0.3, 0.45 * v, 'lowpass');
+    this.noiseBurst(3400, 3, 0.18, 0.12 * v);
   }
 
   whistle(kind: 'short' | 'long' | 'triple'): void {

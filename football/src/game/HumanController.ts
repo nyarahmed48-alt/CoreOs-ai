@@ -85,7 +85,7 @@ export class HumanController {
   }
 
   get power(): number {
-    return this.charging ? clamp(this.chargeTime / (this.charging === 'shoot' ? 1.0 : 0.9), 0, 1) : 0;
+    return this.charging ? clamp(this.chargeTime / (this.charging === 'shoot' ? 0.7 : 0.8), 0, 1) : 0;
   }
 
   private stickWorld(out: THREE.Vector3): THREE.Vector3 {
@@ -175,6 +175,14 @@ export class HumanController {
     return clamp(lat * Math.sign(right.z || 1), -1, 1);
   }
 
+  /** Aim assist when the stick is neutral: the corner away from the keeper. */
+  private autoAim(p: Player): number | null {
+    const opp = this.world.teams[1 - p.team];
+    const gk = opp?.gk;
+    if (!gk) return null;
+    return gk.pos.z > 0 ? -0.45 : 0.45;
+  }
+
   /** Main per-tick update. */
   update(dt: number, phase: 'play' | 'restart' | 'frozen', restart: RestartContext | null): void {
     this.time += dt;
@@ -205,6 +213,11 @@ export class HumanController {
     const attacking = hasBall || (w.possessionTeam === p.team && !w.owner);
 
     // movement
+    // SWITCH: change to the best team-mate any time you don't have the ball
+    if (input.pressed('switch') && !hasBall && !this.lockPlayer) {
+      this.switchPlayer();
+      return;
+    }
     const skillMod = input.isDown('skill') && hasBall;
     this.stickWorld(_v);
     if (skillMod) p.moveDir.set(0, 0, 0);
@@ -388,8 +401,10 @@ export class HumanController {
       }
       case 'shoot': {
         const style = this.shotStyle();
-        const aim = this.kicks.aimPoint(p, this.aimLateral(p), power * power * 0.9);
-        p.startKick(this.kicks.shot(p, { aim, power, style, errorScale: errScale }));
+        // a quick tap is a well-placed finish, not a weak scuff
+        const pw = this.chargeTime < 0.14 ? 0.68 : power;
+        const aim = this.kicks.aimPoint(p, this.aimLateral(p) ?? this.autoAim(p), pw * pw * 0.9);
+        p.startKick(this.kicks.shot(p, { aim, power: pw, style, errorScale: 0.5 }));
         break;
       }
     }
@@ -405,7 +420,7 @@ export class HumanController {
     if (!near) return null;
     const power = this.power;
     const style = this.shotStyle();
-    const aim = this.kicks.aimPoint(p, this.aimLateral(p), power * power * 0.9);
+    const aim = this.kicks.aimPoint(p, this.aimLateral(p) ?? this.autoAim(p), power * power * 0.9);
     const plan = this.kicks.shot(p, { aim, power, style, errorScale: 0 });
     return { aim, v: plan.v, w: plan.w, power, goalX: this.team.oppGoalX };
   }

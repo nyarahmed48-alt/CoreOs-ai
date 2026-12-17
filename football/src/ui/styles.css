@@ -187,4 +187,7 @@ body.touch .hint.hidden { display: none !important; }
 .floatpower { position: absolute; left: 0; top: 0; width: 120px; pointer-events: none; text-align: center; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
 .fp-bar { position: relative; height: 9px; margin-top: 3px; border-radius: 5px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.5); overflow: hidden; }
 .fp-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
-.fp-bar u { position: absolute; left: 55%; width: 35%; top: 0; bottom: 0; background: rgba(74,222,128,.22); border-left: 1px solid rgba(74,222,128,.8); border-right: 1px solid rgba(74,222,128,.8); }
+.fp-bar u { position: absolute; left: 45%; width: 50%; top: 0; bottom: 0; background: rgba(74,222,128,.22); border-left: 1px solid rgba(74,222,128,.8); border-right: 1px solid rgba(74,222,128,.8); }
+
+.t-mods .b-switch { border-color: #c084fc; background: rgba(76,29,149,.55); height: 58px; }
+.t-mods .b-switch.on { background: rgba(192,132,252,.9); }

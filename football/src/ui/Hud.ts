@@ -13,7 +13,7 @@ export interface Telemetry {
 
 const LEGEND_KB: [string, string][] = [
   ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Jockey / Shield', 'Space'],
-  ['Pass / Switch', 'J (hold = power)'], ['DEFEND (auto-press + tackle)', 'X (hold)'], ['Shoot / Tackle', 'K (hold = power)'], ['Through ball / Slide', 'L'],
+  ['Pass / Switch', 'J (hold = power)'], ['Switch player', 'Z / Tab'], ['DEFEND (auto-press + tackle)', 'X (hold)'], ['Shoot / Tackle', 'K (tap = placed, hold = power)'], ['Through ball / Slide', 'L'],
   ['Lob / Cross', 'I'], ['Finesse shot / Contain', 'E + K'], ['Trivela (outside boot)', 'F + K'], ['Chip shot', 'I + K'],
   ['Skill move', 'Q + direction tap'], ['Double step-over', 'Q + ↑↑'], ['Elastico / Heel flick', 'Q + J / Q + L'],
   ['Rainbow / Fake shot', 'Q + I / Q + K (or K→J)'], ['Camera', 'C'], ['Replay', 'V'], ['Pause', 'Esc / P'],
@@ -217,8 +217,8 @@ export class Hud {
     this.floatPower.classList.remove('hidden');
     this.floatPower.style.transform = `translate(${x - 60}px, ${y - 34}px)`;
     this.floatFill.style.width = `${Math.round(power * 100)}%`;
-    const over = action === 'shoot' && power > 0.9;
-    const sweet = action === 'shoot' ? power >= 0.55 && power <= 0.9 : power >= 0.3 && power <= 0.75;
+    const over = action === 'shoot' && power > 0.95;
+    const sweet = action === 'shoot' ? power >= 0.45 && power <= 0.95 : power >= 0.3 && power <= 0.8;
     this.floatFill.style.background = over ? '#ef4444' : sweet ? '#4ade80' : '#facc15';
     this.floatLabel.textContent = over ? 'TOO MUCH' : action === 'shoot' ? (sweet ? 'SHOOT · SWEET SPOT' : 'SHOOT') : action.toUpperCase();
   }

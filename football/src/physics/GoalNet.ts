@@ -104,7 +104,7 @@ export class GoalNet implements BallCollider {
     for (let c = 0; c < this.restLen.length; c++) {
       const a = this.constraints[c * 2]! * 3, b = this.constraints[c * 2 + 1]! * 3;
       const p = this.positions;
-      this.restLen[c] = Math.hypot(p[a]! - p[b]!, p[a + 1]! - p[b + 1]!, p[a + 2]! - p[b + 2]!) * 1.015;
+      this.restLen[c] = Math.hypot(p[a]! - p[b]!, p[a + 1]! - p[b + 1]!, p[a + 2]! - p[b + 2]!) * 1.035;
     }
 
     this.geometry = new THREE.BufferGeometry();
@@ -197,7 +197,7 @@ export class GoalNet implements BallCollider {
 
     const P = this.positions, Q = this.prev, Rst = this.rest;
     const n = this.count;
-    const damping = 0.965;
+    const damping = 0.975;
     const g = -9.81 * 0.35 * dt * dt;
     let maxMove = 0;
     for (let i = 0; i < n; i++) {
@@ -207,7 +207,7 @@ export class GoalNet implements BallCollider {
       const vx = (x - Q[o]!) * damping, vy = (y - Q[o + 1]!) * damping, vz = (z - Q[o + 2]!) * damping;
       Q[o] = x; Q[o + 1] = y; Q[o + 2] = z;
       // weak anchor spring toward rest shape keeps the net taut
-      const ax = (Rst[o]! - x) * 0.012, ay = (Rst[o + 1]! - y) * 0.012, az = (Rst[o + 2]! - z) * 0.012;
+      const ax = (Rst[o]! - x) * 0.006, ay = (Rst[o + 1]! - y) * 0.006, az = (Rst[o + 2]! - z) * 0.006;
       P[o] = x + vx + ax;
       P[o + 1] = y + vy + ay + g;
       P[o + 2] = z + vz + az;
@@ -216,7 +216,7 @@ export class GoalNet implements BallCollider {
 
     // ball pushes cloth particles out of its volume
     if (near) {
-      const rr = r + 0.06;
+      const rr = r + 0.14;
       for (let i = 0; i < n; i++) {
         if (this.pinned[i]) continue;
         const o = i * 3;

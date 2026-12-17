@@ -521,7 +521,7 @@ export class MatchMode extends BaseMode {
   private aimOnGoal(from: THREE.Vector3, aim: THREE.Vector3, goalX: number, height: number): THREE.Vector3 {
     const dx = goalX - from.x;
     const z = Math.abs(aim.x) > 1e-3 && Math.sign(aim.x) === Math.sign(dx) ? from.z + (aim.z / aim.x) * dx : 0;
-    return new THREE.Vector3(goalX, 0.3 + height * 1.9, clamp(z, -3.35, 3.35));
+    return new THREE.Vector3(goalX, 0.3 + height * (PITCH.goalHeight - 0.55), clamp(z, -(PITCH.goalHalfW - 0.3), PITCH.goalHalfW - 0.3));
   }
 
   private buildRestartPlan(p: Player, kind: ChargeAction, aim: THREE.Vector3, power: number, style: ShotStyle) {

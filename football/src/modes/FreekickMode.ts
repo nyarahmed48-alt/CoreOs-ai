@@ -139,16 +139,16 @@ export class FreekickMode extends TrainingBase {
     this.phase = this.state === 'aim' ? 'frozen' : 'play';
     if (this.state === 'aim') {
       // stick / keys move the aim point across the goal mouth
-      this.aim.z = clamp(this.aim.z + input.move.x * dt * 3.2 * (this.ballSpot.x < PITCH.halfL ? 1 : -1), -3.5, 3.5);
-      this.aim.y = clamp(this.aim.y + input.move.y * dt * 2.4, 0.2, 2.35);
+      this.aim.z = clamp(this.aim.z + input.move.x * dt * 3.2 * (this.ballSpot.x < PITCH.halfL ? 1 : -1), -(PITCH.goalHalfW - 0.15), PITCH.goalHalfW - 0.15);
+      this.aim.y = clamp(this.aim.y + input.move.y * dt * 2.4, 0.2, PITCH.goalHeight - 0.1);
       // mouse ray onto the goal plane
       if (Math.abs(input.mouseNdc.x) < 1 && Math.abs(input.mouseNdc.y) < 1 && input.lastDevice === 'keyboard' && input.move.lengthSq() === 0) {
         this.raycaster.setFromCamera(input.mouseNdc, this.ctx.camera.camera);
         const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), PITCH.halfL);
         const hit = new THREE.Vector3();
         if (this.raycaster.ray.intersectPlane(plane, hit)) {
-          this.aim.z = clamp(hit.z, -3.5, 3.5);
-          this.aim.y = clamp(hit.y, 0.2, 2.35);
+          this.aim.z = clamp(hit.z, -(PITCH.goalHalfW - 0.15), PITCH.goalHalfW - 0.15);
+          this.aim.y = clamp(hit.y, 0.2, PITCH.goalHeight - 0.1);
         }
       }
       if (input.pressed('shoot')) {

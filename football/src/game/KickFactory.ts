@@ -160,11 +160,11 @@ export class KickFactory {
     // error model
     const pressure = this.pressureOn(p);
     const fatigue = 1 - p.stamina;
-    const sigma = (0.18 + (1 - accStat) * 1.25 + pressure * 0.35 + fatigue * 0.4 + incoming * 0.6 + Math.max(0, req.power - 0.85) * 2.4) * req.errorScale;
+    const sigma = (0.18 + (1 - accStat) * 1.25 + pressure * 0.35 + fatigue * 0.4 + incoming * 0.6 + Math.max(0, req.power - 0.93) * 2.0) * req.errorScale;
     const dist = distXZ(from, aim);
     const scale = 0.35 + dist / 25;
     aim.z += this.gauss() * sigma * scale;
-    aim.y += this.gauss() * sigma * 0.55 * scale + Math.max(0, req.power - 0.9) * 9 * (1.2 - powerStat);
+    aim.y += this.gauss() * sigma * 0.55 * scale + Math.max(0, req.power - 0.95) * 8 * (1.2 - powerStat);
     aim.y = Math.max(0.12, aim.y);
     const xG = this.xgFor(p);
 
@@ -187,8 +187,8 @@ export class KickFactory {
   aimPoint(p: Player, lateral: number | null, height: number): THREE.Vector3 {
     const team = this.world.teams[p.team];
     const gx = team ? team.oppGoalX : PITCH.halfL;
-    const z = lateral === null ? -Math.sign(this.world.ball.p.z || 1) * 2.7 : clamp(lateral, -1, 1) * 3.15;
-    const y = 0.25 + clamp(height, 0, 1) * 1.95;
+    const z = lateral === null ? -Math.sign(this.world.ball.p.z || 1) * (PITCH.goalHalfW - 0.95) : clamp(lateral, -1, 1) * (PITCH.goalHalfW - 0.5);
+    const y = 0.25 + clamp(height, 0, 1) * (PITCH.goalHeight - 0.55);
     return new THREE.Vector3(gx, y, z);
   }
 

@@ -43,7 +43,8 @@ export class FreeShootingMode extends TrainingBase {
 
   private buildTargets(): void {
     const gx = PITCH.halfL;
-    const spots: [number, number, number][] = [[-2.85, 1.95, 3], [2.85, 1.95, 3], [-2.85, 0.45, 2], [2.85, 0.45, 2], [0, 2.05, 1]];
+    const W = PITCH.goalHalfW - 0.8, T = PITCH.goalHeight - 0.5;
+    const spots: [number, number, number][] = [[-W, T, 3], [W, T, 3], [-W, 0.45, 2], [W, 0.45, 2], [0, T + 0.1, 1]];
     for (const [z, y, pts] of spots) {
       const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(pts === 3 ? 0xffd400 : pts === 2 ? 0x22d3ee : 0xa3e635).multiplyScalar(2.2), toneMapped: false, transparent: true, opacity: 0.9 });
       const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 10, 40), mat);

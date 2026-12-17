@@ -419,7 +419,7 @@ export class GoalkeeperAI {
       let out: THREE.Vector3;
       if (extreme) {
         out = new THREE.Vector3(this.inward, 0.15, (w.rng.next() - 0.5) * 0.5);
-      } else if (ball.p.y > 1.95 && Math.abs(ball.p.z) < PITCH.goalHalfW + 0.5) {
+      } else if (ball.p.y > PITCH.goalHeight - 0.5 && Math.abs(ball.p.z) < PITCH.goalHalfW + 0.5) {
         // finger-tip over the bar
         out = new THREE.Vector3(-this.inward * 0.4, 1.6, lateralSign * 0.35);
       } else if (Math.abs(ball.p.z) > PITCH.goalHalfW - 1.4 && diving) {

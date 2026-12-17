@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PHYS } from '../config/constants';
+import { PHYS, PITCH } from '../config/constants';
 import { clamp } from '../core/math';
 import { integrateBall, makeSpin, type BallEnv, type BallState } from './BallPhysics';
 
@@ -171,8 +171,8 @@ export function solveChip(from: THREE.Vector3, aim: THREE.Vector3, env: BallEnv)
 export function expectedGoals(shotX: number, shotZ: number, goalX: number, pressure: number, header: boolean, gkOut: number): number {
   const dx = Math.abs(goalX - shotX);
   const d = Math.hypot(dx, shotZ);
-  const a1 = Math.atan2(3.66 - shotZ, dx);
-  const a2 = Math.atan2(-3.66 - shotZ, dx);
+  const a1 = Math.atan2(PITCH.goalHalfW - shotZ, dx);
+  const a2 = Math.atan2(-PITCH.goalHalfW - shotZ, dx);
   const angle = Math.abs(a1 - a2);
   let logit = -1.6 + 3.2 * angle - 0.08 * d - 0.45 * pressure + 0.6 * gkOut;
   if (header) logit -= 0.8;
