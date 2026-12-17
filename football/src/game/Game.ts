@@ -30,6 +30,34 @@ import type { WorldConfig } from './MatchWorld';
  * Application root: owns renderer, loop, input, audio, camera, HUD, replay
  * and menus; switches between modes.
  */
+const SETTINGS_KEY = 'pitchcraft.settings.v1';
+
+function loadSettings(): Settings {
+  const base: Settings = {
+    difficulty: 'semipro', ball: 'classic', camera: 'broadcast', quality: 'high', legend: false,
+    assists: { dribble: 'assisted', cpuTackles: 'gentle', shot: true },
+  };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<Settings>;
+      return { ...base, ...saved, assists: { ...base.assists, ...(saved.assists ?? {}) } };
+    }
+  } catch {
+    /* storage unavailable: use defaults */
+  }
+  return base;
+}
+
+/** Remember the player's choices between visits (best effort). */
+export function saveSettings(s: Settings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export class Game implements GameContext, MenuHost {
   readonly pipeline: RenderPipeline;
   readonly input: InputManager;
@@ -38,7 +66,7 @@ export class Game implements GameContext, MenuHost {
   readonly hud: Hud;
   readonly replay = new ReplaySystem(10, 60);
   readonly overlay: HTMLElement;
-  readonly settings: Settings = { difficulty: 'professional', ball: 'classic', camera: 'broadcast', quality: 'high', legend: false };
+  readonly settings: Settings = loadSettings();
   private readonly loop: GameLoop;
   private readonly menu: MenuUI;
   private mode: BaseMode | null = null;

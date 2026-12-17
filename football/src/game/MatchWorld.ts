@@ -98,6 +98,8 @@ export class MatchWorld implements SkillHooks {
   private soundCooldown = 0;
   private netCooldown = 0;
   excitement = 0.25;
+  /** player-assist settings (copied from Settings by the active mode) */
+  readonly assists: { dribble: 0 | 1 | 2; gentle: boolean; shot: boolean } = { dribble: 1, gentle: true, shot: true };
   /** allow the goalkeeper to use hands (set by modes) */
   readonly gkHandlers = new Map<number, (dt: number) => void>();
 
@@ -317,6 +319,7 @@ export class MatchWorld implements SkillHooks {
     let prob = 0.42 + (p.stats.defending - carrier.stats.dribbling) / 110 + ballOff * 0.55 + (timing - 0.6) * 0.35 - (carrier.action === 'skill' ? 0.25 : 0);
     if (carrier.offBalance > 0) prob += 0.2;
     if (p.human) prob += 0.18;
+    if (carrier.human && this.assists.gentle) prob -= 0.25;
     prob = clamp(prob, 0.06, 0.92);
     if (this.rng.next() < prob) {
       this.setOwner(null);
@@ -480,7 +483,7 @@ export class MatchWorld implements SkillHooks {
     const lofted = ball.p.y > 0.45;
     let quality = ctrl * (0.75 + 0.25 * p.stamina) - Math.max(0, rel - settle) * 0.06 - (lofted ? 0.12 : 0) - (p.offBalance > 0 ? 0.3 : 0);
     if (p.human) quality += 0.12;
-    const heavy = rel > settle * 0.6 && this.rng.next() > quality + 0.35;
+    const heavy = !(p.human && this.assists.dribble > 0) && rel > settle * 0.6 && this.rng.next() > quality + 0.35;
     if (heavy) {
       // heavy first touch: ball bobbles off
       const ang = this.rng.range(-0.8, 0.8);
@@ -511,6 +514,8 @@ export class MatchWorld implements SkillHooks {
       if (!p.active || p.sentOff) continue;
       if (p === this.owner) continue;
       if (p.ignoreBallTime > 0) continue;
+      // assist: a human dribbler's ball isn't knocked loose by merely brushing a defender
+      if (this.owner && this.owner.human && this.assists.gentle && p.team !== this.owner.team) continue;
       if (p.nutmegImmune > 0 && ball.p.y < 0.6) continue;
       if (this.gkHandlers.has(p.id) && (p.action === 'dive' || p.action === 'smother' || p.action === 'gkHold')) continue;
       const s = p.rig.scale;
@@ -572,7 +577,7 @@ export class MatchWorld implements SkillHooks {
           const carrier = this.owner === a ? a : this.owner === b ? b : null;
           if (carrier) {
             const other = carrier === a ? b : a;
-            if (this.rng.next() < 0.012 * (other.stats.physical - carrier.stats.physical * 0.85) / 10) {
+            if (!(carrier.human && this.assists.gentle) && this.rng.next() < 0.012 * (other.stats.physical - carrier.stats.physical * 0.85) / 10) {
               carrier.controlCooldown = 0.35;
               this.setOwner(null);
               this.events.emit('toast', { text: 'Shrugged off the ball!', tone: 'info' });

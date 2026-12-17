@@ -72,6 +72,8 @@ export class Player {
   jockey = false;
   faceTarget: THREE.Vector3 | null = null;
   human = false;
+  /** 0 off, 1 assisted, 2 locked (only used while human-controlled) */
+  dribbleAssist: 0 | 1 | 2 = 0;
   /** AI is allowed to drive this player */
   aiEnabled = true;
 

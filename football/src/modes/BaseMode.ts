@@ -187,6 +187,11 @@ export abstract class BaseMode {
     }
     if (input.pressed('reset')) this.onReset();
 
+    const a = this.ctx.settings.assists;
+    const wa = this.world.assists;
+    wa.dribble = a.dribble === 'locked' ? 2 : a.dribble === 'assisted' ? 1 : 0;
+    wa.gentle = a.cpuTackles === 'gentle';
+    wa.shot = a.shot;
     this.preStep(dt);
     this.human?.update(dt, this.phase, this.restartCtx);
     const humanP = this.humanPlayer();

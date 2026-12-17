@@ -28,17 +28,25 @@ export function dribbleBall(player: Player, ball: BallBody, dt: number, rand: ()
   player.forward(_f);
 
   const kicking = player.action === 'kick';
-  const ahead = kicking ? 0.42 : 0.36 + 0.22 * sf + (player.sprint ? sf * sf * (1.55 - drib) * 1.3 : 0);
+  // human dribble assist: 1 = close control even at full sprint, 2 = ball glued to the feet
+  const assist = player.human ? player.dribbleAssist : 0;
+  const ahead = kicking ? 0.42 : assist ? 0.4 + 0.3 * sf : 0.36 + 0.22 * sf + (player.sprint ? sf * sf * (1.55 - drib) * 1.3 : 0);
   _t.copy(_f).multiplyScalar(ahead).add(player.pos).addScaledVector(player.vel, 0.06);
   _err.set(_t.x - ball.p.x, 0, _t.z - ball.p.z);
   player.touchTimer -= dt;
 
-  const closeControl = kicking || !player.sprint || sp < sprintV * 0.62;
+  const closeControl = assist > 0 || kicking || !player.sprint || sp < sprintV * 0.62;
   if (closeControl) {
-    const k = 8 + 12 * drib;
+    const k = 8 + 12 * drib + assist * 10;
     const dvx = player.vel.x + _err.x * k;
     const dvz = player.vel.z + _err.z * k;
-    const a = Math.min(1, dt * (9 + 14 * ctrl));
+    const a = Math.min(1, dt * (9 + 14 * ctrl + assist * 12));
+    if (assist === 2) {
+      // locked: pull the ball onto the control point so sharp turns can't lose it
+      const pull = Math.min(1, dt * 22);
+      ball.p.x += _err.x * pull;
+      ball.p.z += _err.z * pull;
+    }
     ball.v.x += (dvx - ball.v.x) * a;
     ball.v.z += (dvz - ball.v.z) * a;
     if (ball.p.y < 0.2) ball.v.y = Math.min(ball.v.y, 0);

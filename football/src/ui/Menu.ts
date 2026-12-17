@@ -5,7 +5,8 @@ import { TEAMS } from '../entities/TeamsData';
 import { STADIUMS, type StadiumId } from '../world/Stadium';
 import { TIMES, WEATHERS, type TimeOfDay, type WeatherId } from '../world/Environment';
 import { CAMERA_LABEL, GAMEPLAY_CAMERAS, type CameraMode } from '../engine/CameraRig';
-import type { PauseHandle, Settings } from '../game/GameContext';
+import type { DribbleAssist, PauseHandle, Settings } from '../game/GameContext';
+import { saveSettings } from '../game/Game';
 import { DRILLS, type DrillId } from '../modes/PracticeMode';
 import { chips, clear, field, h, select, slider } from './dom';
 
@@ -94,10 +95,11 @@ export class MenuUI {
     };
     renderBalls();
     return h('div', { class: 'settings panel' },
-      field('Difficulty', chips(DIFFICULTY_ORDER.map((id) => ({ value: id, label: DIFFICULTY[id].label })), s.difficulty, (v: DifficultyId) => { s.difficulty = v; })),
+      field('Difficulty', chips(DIFFICULTY_ORDER.map((id) => ({ value: id, label: DIFFICULTY[id].label })), s.difficulty, (v: DifficultyId) => { s.difficulty = v; saveSettings(s); })),
       h('div', { class: 'field', style: 'grid-column: span 2' }, h('label', {}, 'Match ball'), balls),
       field('Default camera', select(GAMEPLAY_CAMERAS.map((c) => ({ value: c, label: CAMERA_LABEL[c] })), s.camera, (v: CameraMode) => { s.camera = v; })),
-      field('Graphics', chips([{ value: 'high', label: 'High (4K shadows)' }, { value: 'medium', label: 'Performance' }], s.quality, (v: 'high' | 'medium') => { s.quality = v; })),
+      ...assistFields(s),
+      field('Graphics', chips([{ value: 'high', label: 'High (4K shadows)' }, { value: 'medium', label: 'Performance' }], s.quality, (v: 'high' | 'medium') => { s.quality = v; saveSettings(s); })),
     );
   }
 
@@ -200,6 +202,17 @@ export class MenuUI {
   }
 }
 
+/** Assist controls shared by the main menu and the pause menu. */
+export function assistFields(s: Settings): HTMLElement[] {
+  const a = s.assists;
+  const save = (): void => saveSettings(s);
+  return [
+    field('Dribble assist', chips([{ value: 'off', label: 'Off' }, { value: 'assisted', label: 'Assisted' }, { value: 'locked', label: 'Locked to feet' }], a.dribble, (v: DribbleAssist) => { a.dribble = v; save(); })),
+    field('CPU tackles on you', chips([{ value: 'gentle', label: 'Gentle' }, { value: 'normal', label: 'Normal' }], a.cpuTackles, (v: 'gentle' | 'normal') => { a.cpuTackles = v; save(); })),
+    field('Shot assist', chips([{ value: 'on', label: 'On (auto-aim)' }, { value: 'off', label: 'Off' }], a.shot ? 'on' : 'off', (v) => { a.shot = v === 'on'; save(); })),
+  ];
+}
+
 /** Pause overlay with resume / tactics / camera / replay / restart / quit. */
 export function showPauseMenu(overlay: HTMLElement, handle: PauseHandle, tactics: Tactics | null, settings: Settings, onCamera: (c: CameraMode) => void): void {
   clear(overlay);
@@ -211,7 +224,8 @@ export function showPauseMenu(overlay: HTMLElement, handle: PauseHandle, tactics
     h('button', { class: 'btn ghost', onclick: handle.quit }, '⏏ Quit to Menu'),
   );
   const right = h('div', { class: 'col' },
-    field('Camera', select(GAMEPLAY_CAMERAS.map((c) => ({ value: c, label: CAMERA_LABEL[c] })), settings.camera, (v: CameraMode) => { settings.camera = v; onCamera(v); })),
+    field('Camera', select(GAMEPLAY_CAMERAS.map((c) => ({ value: c, label: CAMERA_LABEL[c] })), settings.camera, (v: CameraMode) => { settings.camera = v; onCamera(v); saveSettings(settings); })),
+    ...assistFields(settings),
   );
   if (tactics) {
     right.append(

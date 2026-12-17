@@ -8,7 +8,19 @@ import type { BallDesignId } from '../entities/BallDesigns';
 import type { Tactics } from '../ai/Formations';
 import type { Hud } from '../ui/Hud';
 
+export type DribbleAssist = 'off' | 'assisted' | 'locked';
+
+export interface Assists {
+  /** keep the ball close when sprinting (locked = glued to the feet) */
+  dribble: DribbleAssist;
+  /** CPU defenders tackle the human carrier less aggressively */
+  cpuTackles: 'gentle' | 'normal';
+  /** auto-aim + tighter shot accuracy */
+  shot: boolean;
+}
+
 export interface Settings {
+  assists: Assists;
   difficulty: DifficultyId;
   ball: BallDesignId;
   camera: CameraMode;

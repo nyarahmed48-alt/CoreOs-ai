@@ -447,7 +447,8 @@ export class TacticalAI {
     p.faceTarget = w.ball.p;
     const t0 = this.containSince.get(p.id) ?? w.time;
     this.containSince.set(p.id, t0);
-    const patience = (2.4 - this.diff.pressIntensity * 1.2) * (carrier.speed < 1.5 ? 0.5 : 1);
+    const gentle = carrier.human && w.assists.gentle;
+    const patience = (2.4 - this.diff.pressIntensity * 1.2) * (carrier.speed < 1.5 ? 0.5 : 1) * (gentle ? 1.9 : 1);
     const commit = w.time - t0 > patience;
     const hold = commit ? w.ball.p.clone() : carrier.pos.clone().addScaledVector(goalSide, contain);
     this.moveTo(p, hold, 0.1, commit);
@@ -458,14 +459,14 @@ export class TacticalAI {
     const timing = this.diff.tackleTiming;
     const exposed = ballOff > 0.55 || carrier.offBalance > 0 || carrier.action === 'kick';
     const dBall = distXZ(p.pos, w.ball.p);
-    if (dBall < 2.0 && (exposed || facingAway || commit || w.rng.next() < timing * 0.25)) {
+    if (dBall < 2.0 && (exposed || facingAway || commit || w.rng.next() < timing * (gentle ? 0.08 : 0.25))) {
       w.tryStandingTackle(p);
       this.containSince.set(p.id, w.time + 0.6);
       return;
     }
     // last-ditch slide when beaten and the ball is running loose
     const beaten = (carrier.pos.x - p.pos.x) * this.dir < -0.5;
-    if (beaten && ballOff > 0.7 && distXZ(p.pos, w.ball.p) < 3.2 && w.rng.next() < 0.12 + timing * 0.15) {
+    if (!gentle && beaten && ballOff > 0.7 && distXZ(p.pos, w.ball.p) < 3.2 && w.rng.next() < 0.12 + timing * 0.15) {
       const dir = _v.subVectors(w.ball.p, p.pos).setY(0).normalize();
       w.trySlide(p, dir.clone());
     }

@@ -180,6 +180,7 @@ export class HumanController {
     const opp = this.world.teams[1 - p.team];
     const gk = opp?.gk;
     if (!gk) return null;
+    if (!this.world.assists.shot) return null;
     return gk.pos.z > 0 ? -0.45 : 0.45;
   }
 
@@ -189,6 +190,7 @@ export class HumanController {
     const p = this.player;
     this.aimArrow.visible = false;
     if (!p) return;
+    p.dribbleAssist = this.world.assists.dribble;
     if (phase === 'frozen') {
       p.moveDir.set(0, 0, 0);
       return;
@@ -404,7 +406,7 @@ export class HumanController {
         // a quick tap is a well-placed finish, not a weak scuff
         const pw = this.chargeTime < 0.14 ? 0.68 : power;
         const aim = this.kicks.aimPoint(p, this.aimLateral(p) ?? this.autoAim(p), pw * pw * 0.9);
-        p.startKick(this.kicks.shot(p, { aim, power: pw, style, errorScale: 0.5 }));
+        p.startKick(this.kicks.shot(p, { aim, power: pw, style, errorScale: this.world.assists.shot ? 0.45 : 0.8 }));
         break;
       }
     }
