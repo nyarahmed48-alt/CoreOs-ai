@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Settings, QUALITY, QualityProfile, defaultSettings, Quality } from './settings';
+import { Settings, QUALITY, QualityProfile, defaultSettings, Quality, store, relaunch } from './settings';
 import { Events } from './events';
 import { City } from '../world/city';
 import { BIOMES, CityId } from '../world/biomes';
@@ -42,7 +42,7 @@ export class Game {
 
   constructor(private container: HTMLElement, cityId: CityId, seed: number) {
     this.cityId = cityId; this.seed = seed;
-    const stored = localStorage.getItem(SETTINGS_KEY); this.settings = { ...defaultSettings(), ...(stored ? JSON.parse(stored) : {}) };
+    this.settings = { ...defaultSettings(), ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) };
     const qp = new URLSearchParams(location.search).get('q') as Quality | null; if (qp && QUALITY[qp]) this.settings.quality = qp;
     this.profile = QUALITY[this.settings.quality];
     this.renderer = new THREE.WebGLRenderer({ antialias: this.settings.quality !== 'LOW', powerPreference: 'high-performance', logarithmicDepthBuffer: true });
@@ -77,7 +77,6 @@ export class Game {
     await progress(0.9, 'Compiling shaders');
     this.wireEvents(); this.ui.build();
     this.renderer.compile(this.scene, this.camera);
-    if (new URLSearchParams(location.search).get('load') === '1') this.load(true);
     await progress(1, 'Ready');
   }
 
@@ -127,7 +126,7 @@ export class Game {
   threatName(k: ThreatKind) { return THREATS[k].name; }
   togglePause() { this.paused = !this.paused; this.ui.refreshTime(); }
   setScale(s: number) { this.timeScale = s; this.paused = false; this.ui.refreshTime(); }
-  saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); }
+  saveSettings() { store.set(SETTINGS_KEY, this.settings); }
 
   onTap(x: number, y: number) {
     const ndc = new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
@@ -149,15 +148,19 @@ export class Game {
   }
 
   // ------------------------------------------------------------ SAVE / LOAD
-  save() {
-    const data = { v: 1, city: this.cityId, seed: this.seed, time: this.time, hour: this.sky.hour, weather: this.sky.weather, wave: this.waves.wave, buildings: this.city.serialize(), infra: this.infra.serialize(),
+  save() { store.set(SAVE_KEY, this.saveData()); this.ui.toast('💾 City state saved', 'good'); }
+  saveData() {
+    return { v: 1, city: this.cityId, seed: this.seed, time: this.time, hour: this.sky.hour, weather: this.sky.weather, wave: this.waves.wave, buildings: this.city.serialize(), infra: this.infra.serialize(),
       closures: [...this.emergency.closures.keys()], blocked: this.roads.edges.filter(e => e.blocked > 0).map(e => e.id), defense: [...this.defense.radars, ...this.defense.batteries].map(a => [Math.round(a.hp), 'ammo' in a ? Math.round((a as any).ammo) : 0]) };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data)); this.ui.toast('💾 City state saved', 'good');
   }
   load(fromBoot = false) {
-    const raw = localStorage.getItem(SAVE_KEY); if (!raw) { this.ui.toast('No saved city state', 'warn'); return; }
-    const d = JSON.parse(raw);
-    if (!fromBoot && (d.city !== this.cityId || d.seed !== this.seed)) { location.search = `?city=${d.city}&seed=${d.seed}&load=1`; return; }
+    const d = store.get<any>(SAVE_KEY, null); if (!d) { this.ui.toast('No saved city state', 'warn'); return; }
+    if (!fromBoot && (d.city !== this.cityId || d.seed !== this.seed)) { relaunch(d.city, { seed: d.seed, load: true }); return; }
+    this.applySave(d);
+  }
+  /** Restore a saved/snapshotted state onto the current (same city & seed) world. */
+  applySave(d: any) {
+    if (!d || d.city !== this.cityId || d.seed !== this.seed) return;
     this.city.restore(d.buildings); this.infra.restore(d.infra); this.sky.setTime(d.hour); this.sky.setWeather(d.weather); this.waves.wave = d.wave;
     for (const id of d.blocked) this.roads.edges[id].blocked = 1;
     for (const id of d.closures) this.emergency.requestClose(this.roads.edges[id], true);

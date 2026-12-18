@@ -29,3 +29,17 @@ function detectQuality(): Quality {
   if (mobile) return mem >= 8 ? 'HIGH' : 'LOW';
   return 'HIGH';
 }
+
+/** Storage that never throws (sandboxed frames may block or lack it). */
+export const store = {
+  get<T>(k: string, fallback: T): T { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : fallback; } catch { return fallback; } },
+  set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+  del(k: string) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+export const BOOT_KEY = 'skyshield.boot.v1';
+/** Rebuild the world for another city/seed/quality: plain #name routing + an in-page reload (query strings don't survive the host frame). */
+export function relaunch(city: string, o: { seed?: number; load?: boolean } = {}) {
+  store.set(BOOT_KEY, { city, seed: o.seed, load: !!o.load, autostart: true });
+  if (location.hash !== '#' + city) location.hash = city;
+  location.reload();
+}

@@ -8,6 +8,7 @@ import { CAM_LABELS, CamMode } from '../core/cameras';
 import { BIOMES, CityId } from '../world/biomes';
 import type { NpcMode, Quality, Weather } from '../core/settings';
 import { RadarScope } from './radar';
+import { relaunch } from '../core/settings';
 import { PILOTABLE } from '../combat/pilot';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -144,15 +145,15 @@ export class UI {
     if (d.selthreat) { g.selected = g.threats.active.find(x => x.id === Number(d.selthreat)); this.refreshSelection(); return; }
     if (d.hour) { g.sky.setTime(parseFloat(d.hour)); g.settings.timeOfDay = g.sky.hour; g.saveSettings(); this.renderTab(); return; }
     if (d.weather) { g.sky.setWeather(d.weather as Weather); g.settings.weather = d.weather as Weather; g.saveSettings(); this.renderTab(); return; }
-    if (d.quality) { g.settings.quality = d.quality as Quality; g.saveSettings(); location.search = `?city=${g.cityId}&seed=${g.seed}&q=${d.quality}`; return; }
-    if (d.city) { location.search = `?city=${d.city}`; return; }
+    if (d.quality) { g.settings.quality = d.quality as Quality; g.saveSettings(); relaunch(g.cityId, { seed: g.seed }); return; }
+    if (d.city) { relaunch(d.city); return; }
     if (d.pilot) { this.root.classList.add('collapsed'); g.pilot.launch(d.pilot as ThreatKind); return; }
     if (d.closeedge) { const ed = g.roads.edges[Number(d.closeedge)]; g.emergency.requestReopen(ed); this.refreshDot(); return; }
     if (d.camfac !== undefined) { g.cams.set('facility', Number(d.camfac)); return; }
     switch (d.act) {
       case 'start': g.waves.start(); this.renderTab(); break;
       case 'end': g.waves.end(); break;
-      case 'restart': location.search = `?city=${g.cityId}&seed=${g.seed}`; break;
+      case 'restart': relaunch(g.cityId, { seed: g.seed }); break;
       case 'autodir': g.settings.autoDirector = !g.settings.autoDirector; g.saveSettings(); this.renderTab(); break;
       case 'best': { const m = g.director.best(); if (m) g.director.focus(m); else this.toast('No dramatic moments yet', 'warn'); break; }
       case 'tooltarget': g.tool = g.tool === 'target' ? 'none' : 'target'; this.renderTab(); this.toast(g.tool === 'target' ? 'Tap a building, facility or ground point' : 'Target tool off', 'info'); break;
