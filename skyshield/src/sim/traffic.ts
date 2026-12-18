@@ -127,7 +127,7 @@ export class Traffic {
 
   blast(pos: THREE.Vector3, r: number) {
     for (const car of this.cars) { if (car.state === 'dead') continue; const d = Math.hypot(car.x - pos.x, car.z - pos.z);
-      if (d < r * 0.7 && pos.y < 30) { car.state = 'dead'; car.v = 0; this.bodies[car.type].setColorAt(car.slot, this.c.setRGB(0.05, 0.045, 0.04)); this.stats.destroyed++; if (Math.random() < 0.35) this.game.fx.addFire(new THREE.Vector3(car.x, 1, car.z), 0.5, 4); }
+      if (d < r * 0.7 && pos.y < 30) { car.state = 'dead'; car.v = 0; this.bodies[car.type].setColorAt(car.slot, this.c.setRGB(0.05, 0.045, 0.04)); this.stats.destroyed++; const p = new THREE.Vector3(car.x, 0, car.z); if (Math.random() < 0.55) this.game.after(rand(0.6, 4.5), () => { this.game.fx.carExplosion(p); this.game.fx.addFire(p.clone().setY(1), 0.6, 4); }); else if (Math.random() < 0.5) this.game.fx.addFire(p.clone().setY(1), 0.5, 4); }
       else if (d < r * 2) { car.hazard = true; car.v = 0; } }
   }
   /** DOT tow crews clear wrecks during recovery. */

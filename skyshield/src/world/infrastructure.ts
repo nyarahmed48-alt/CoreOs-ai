@@ -179,6 +179,10 @@ export class Infrastructure {
       // repairs
       if (f.repairing && f.hp < f.maxHp) { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.02 * dt); if (f.hp / f.maxHp > 0.8) for (const t of f.tanks) if (!t.alive) { t.alive = true; t.hp = 60; } } // crews recommission isolated tanks/lines
     }
+    // damaged electrical plant keeps arcing and popping transformers
+    for (const f of this.list) { if ((f.kind !== 'substation' && f.kind !== 'powerplant') || f.hp / f.maxHp > 0.5) continue;
+      if (Math.random() < dt * 0.6) { const p = f.pos.clone().add(new THREE.Vector3(rand(-f.w, f.w) * 0.35, rand(2, 10), rand(-f.d, f.d) * 0.35)); g.fx.arc(p, p.clone().add(new THREE.Vector3(rand(-8, 8), rand(-6, 2), rand(-8, 8))), rand(0.15, 0.5)); g.fx.sparks(p, 20, 18, true); }
+      if (Math.random() < dt * 0.08) { const p = f.pos.clone().add(new THREE.Vector3(rand(-f.w, f.w) * 0.3, 4, rand(-f.d, f.d) * 0.3)); g.fx.explosion(p, rand(6, 11), 'electric', false, true); } }
     // emissions: steam from cooling towers, smoke from stacks, gas flare
     this.steamT += dt;
     if (this.steamT > 0.12) { this.steamT = 0;

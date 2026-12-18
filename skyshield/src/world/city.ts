@@ -380,14 +380,17 @@ export class City {
       else if (ratio < 0.45 && b.state < 2) { b.state = 2; this.game.events.emit('buildingCritical', b); }
       else if (ratio < 0.85 && b.state < 1) b.state = 1;
       if (b.state >= 1 && b.state < 3 && b.fire === undefined && f > 0.25 && Math.random() < 0.75) {
-        b.fire = this.game.fx.addFire(this.tmpV.set(fx, clamp(pos.y, 2, b.def.h * 0.9), fz).clone(), clamp(f * 1.2, 0.35, 1), Math.min(b.def.w, 18), b.def.id);
+        const nrm = new THREE.Vector3(fx === b.def.x + b.def.w / 2 ? 1 : fx === b.def.x - b.def.w / 2 ? -1 : 0, 0, fz === b.def.z + b.def.d / 2 ? 1 : fz === b.def.z - b.def.d / 2 ? -1 : 0);
+        b.fire = this.game.fx.addFire(this.tmpV.set(fx, clamp(pos.y, 2, b.def.h * 0.9), fz).clone(), clamp(f * 1.2, 0.35, 1), Math.min(b.def.w, 18), b.def.id, false, undefined, nrm);
       }
     }
     return hit;
   }
 
+  /** Soot streak from a window fire: blackens the facade above the burning spot. */
+  soot(b: Building, p: THREE.Vector3) { this.scorch(b, p.clone().setY(p.y + 2.5), 5, 0.2); }
   /** Darken vertex colours and push facade vertices inward near the impact (blown-out facade). */
-  private scorch(b: Building, p: THREE.Vector3, r: number, f: number) {
+  scorch(b: Building, p: THREE.Vector3, r: number, f: number) {
     for (const seg of [...b.hi, ...b.lo]) {
       const pos = seg.geo.attributes.position as THREE.BufferAttribute, col = seg.geo.attributes.color as THREE.BufferAttribute, nrm = seg.geo.attributes.normal as THREE.BufferAttribute;
       let touched = false;

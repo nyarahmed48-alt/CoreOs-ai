@@ -14,7 +14,7 @@ const FX = {
     void main(){
       vec2 uv = vUv;
       // heat haze shimmer near fires / exhaust
-      uv += uHeat * 0.004 * vec2(sin(uv.y*90.0 + uTime*9.0), cos(uv.x*80.0 + uTime*7.0));
+      uv += uHeat * uHeat * 0.0011 * vec2(sin(uv.y*70.0 + uTime*8.0), cos(uv.x*60.0 + uTime*6.5)) * smoothstep(0.15, 0.9, 1.0 - uv.y);
       // raindrops on the lens
       if (uRain > 0.0) { vec2 g = uv * vec2(uRes.x/uRes.y, 1.0) * 9.0; vec2 id = floor(g); vec2 f = fract(g) - 0.5; float r = h(id);
         vec2 c = vec2(h(id+3.1)-0.5, fract(h(id+7.3) - uTime*0.05*r) - 0.5) * 0.6; float d = length(f - c); float drop = smoothstep(0.09*r+0.02, 0.0, d) * step(0.6, r);

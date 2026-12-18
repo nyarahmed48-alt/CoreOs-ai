@@ -8,9 +8,9 @@ export interface QualityProfile {
 }
 
 export const QUALITY: Record<Quality, QualityProfile> = {
-  LOW:   { pixelRatioMax: 1.0, shadows: false, shadowMap: 1024, particles: 4000,  debris: 250,  bloom: false, post: false, pedestrians: 220, cars: 160, drawDistance: 9000,  lodDistance: 550,  pip: false },
-  HIGH:  { pixelRatioMax: 1.5, shadows: true,  shadowMap: 2048, particles: 9000,  debris: 600,  bloom: true,  post: true,  pedestrians: 450, cars: 300, drawDistance: 16000, lodDistance: 900,  pip: true },
-  ULTRA: { pixelRatioMax: 2.0, shadows: true,  shadowMap: 4096, particles: 16000, debris: 1100, bloom: true,  post: true,  pedestrians: 750, cars: 450, drawDistance: 24000, lodDistance: 1400, pip: true },
+  LOW:   { pixelRatioMax: 1.0, shadows: false, shadowMap: 1024, particles: 5000,  debris: 250,  bloom: false, post: false, pedestrians: 220, cars: 160, drawDistance: 9000,  lodDistance: 550,  pip: false },
+  HIGH:  { pixelRatioMax: 1.5, shadows: true,  shadowMap: 2048, particles: 12000, debris: 600,  bloom: true,  post: true,  pedestrians: 450, cars: 300, drawDistance: 16000, lodDistance: 900,  pip: true },
+  ULTRA: { pixelRatioMax: 2.0, shadows: true,  shadowMap: 4096, particles: 22000, debris: 1100, bloom: true,  post: true,  pedestrians: 750, cars: 450, drawDistance: 24000, lodDistance: 1400, pip: true },
 };
 
 export interface Settings {

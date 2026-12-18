@@ -226,3 +226,28 @@ export function pavingTexture() {
   for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${rng.range(0.03, 0.09)})`; g.beginPath(); g.arc(rng.range(0, 256), rng.range(0, 256), rng.range(4, 26), 0, 7); g.fill(); }
   return tex(c, true);
 }
+
+/** Turbulent flame / fireball sprite: hot core, ragged noisy edges (white alpha; colour comes from the particle). */
+export function flameTexture() {
+  const rng = new RNG(31); const N = 128; const c = canvas(N, N); const g = c.getContext('2d')!;
+  const img = g.createImageData(N, N); const d = img.data;
+  const val = (x: number, y: number, f: number, seed: number) => { let s = 0, a = 1, n = 0; for (let o = 0; o < 4; o++) { s += a * (Math.sin(x * f * (o + 1) * 1.7 + seed * 3.1 + o) * Math.cos(y * f * (o + 1) * 1.3 - seed * 1.7 + o * 2.3)); n += a; a *= 0.5; } return s / n; };
+  const seed = rng.range(0, 10);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = (x / N - 0.5) * 2, v = (y / N - 0.5) * 2; const r = Math.hypot(u, v * 0.92 + 0.05);
+    const turb = val(u, v, 4.2, seed) * 0.32 + val(u * 2.1, v * 2.1, 6.0, seed + 5) * 0.14;
+    const a = Math.max(0, Math.min(1, (1 - (r + turb)) * 1.6)); const core = Math.max(0, 1 - r * 1.8);
+    const i = (y * N + x) * 4; const b = Math.min(255, 255 * (0.75 + core * 0.25));
+    d[i] = b; d[i + 1] = b; d[i + 2] = b; d[i + 3] = Math.round(255 * Math.pow(a, 1.3));
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Soot ring that surrounds a crater (dark, ragged, transparent centre). */
+export function scorchTexture() {
+  const rng = new RNG(77); const c = canvas(256, 256); const g = c.getContext('2d')!;
+  for (let i = 0; i < 220; i++) { const a = rng.range(0, 6.28), r = rng.range(20, 118), s = rng.range(6, 30);
+    const gr = g.createRadialGradient(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 0, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, s);
+    gr.addColorStop(0, `rgba(12,10,8,${rng.range(0.15, 0.4) * (1 - r / 140)})`); gr.addColorStop(1, 'rgba(12,10,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}

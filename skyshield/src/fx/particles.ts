@@ -5,6 +5,7 @@ export interface EmitOpts {
   life: number; size0: number; size1: number;
   r: number; g: number; b: number; a?: number; r1?: number; g1?: number; b1?: number; a1?: number;
   drag?: number; buoy?: number; grav?: number; spin?: number; wind?: number; fadeIn?: number;
+  /** vertical stretch (flame tongues); stretched particles stay upright */ stretch?: number;
 }
 
 /**
@@ -15,7 +16,7 @@ export class Particles {
   mesh: THREE.Mesh; cap: number; private cur = 0;
   private P: Float32Array; private V: Float32Array; private L: Float32Array; // life, max
   private S: Float32Array; private C0: Float32Array; private C1: Float32Array; private PH: Float32Array; // drag,buoy,grav,wind,spin,fadeIn
-  private iPos: THREE.InstancedBufferAttribute; private iCol: THREE.InstancedBufferAttribute; private iSize: THREE.InstancedBufferAttribute; private iRot: THREE.InstancedBufferAttribute;
+  private iPos: THREE.InstancedBufferAttribute; private iCol: THREE.InstancedBufferAttribute; private iSize: THREE.InstancedBufferAttribute; private iRot: THREE.InstancedBufferAttribute; private iStr: THREE.InstancedBufferAttribute;
   uniforms: { map: { value: THREE.Texture }; uLight: { value: THREE.Color }; uFogColor: { value: THREE.Color }; uFogDensity: { value: number } };
   alive = 0; private high = 0;
 
@@ -24,8 +25,8 @@ export class Particles {
     const g = new THREE.InstancedBufferGeometry(); const base = new THREE.PlaneGeometry(1, 1);
     g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
     const mk = (n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
-    this.iPos = mk(3); this.iCol = mk(4); this.iSize = mk(1); this.iRot = mk(1);
-    g.setAttribute('iPos', this.iPos); g.setAttribute('iCol', this.iCol); g.setAttribute('iSize', this.iSize); g.setAttribute('iRot', this.iRot);
+    this.iPos = mk(3); this.iCol = mk(4); this.iSize = mk(1); this.iRot = mk(1); this.iStr = mk(1); (this.iStr.array as Float32Array).fill(1);
+    g.setAttribute('iPos', this.iPos); g.setAttribute('iCol', this.iCol); g.setAttribute('iSize', this.iSize); g.setAttribute('iRot', this.iRot); g.setAttribute('iStr', this.iStr);
     g.instanceCount = cap;
     this.P = new Float32Array(cap * 3); this.V = new Float32Array(cap * 3); this.L = new Float32Array(cap * 2); this.S = new Float32Array(cap * 2);
     this.C0 = new Float32Array(cap * 4); this.C1 = new Float32Array(cap * 4); this.PH = new Float32Array(cap * 6);
@@ -36,17 +37,18 @@ export class Particles {
       vertexShader: `
         #include <common>
         #include <logdepthbuf_pars_vertex>
-        attribute vec3 iPos; attribute vec4 iCol; attribute float iSize; attribute float iRot;
+        attribute vec3 iPos; attribute vec4 iCol; attribute float iSize; attribute float iRot; attribute float iStr;
         varying vec2 vUv; varying vec4 vCol; varying float vFog;
         uniform float uFogDensity;
         void main(){
           vUv = uv; vCol = iCol;
           vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
           float c = cos(iRot), s = sin(iRot);
-          vec2 p = vec2(c*position.x - s*position.y, s*position.x + c*position.y) * iSize;
+          vec2 q = position.xy * vec2(1.0, iStr) + vec2(0.0, (iStr - 1.0) * 0.35);
+          vec2 p = vec2(c*q.x - s*q.y, s*q.x + c*q.y) * iSize;
           mv.xy += p;
           float d = -mv.z;
-          vCol.a *= smoothstep(0.7, 3.0, d / max(iSize, 0.5)) / (1.0 + iSize / 160.0);
+          vCol.a *= smoothstep(0.7, 3.0, d / max(iSize, 0.5)) / (1.0 + iSize / 70.0);
           vFog = 1.0 - exp(-uFogDensity*uFogDensity*d*d);
           gl_Position = projectionMatrix * mv;
           if (iSize <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -58,7 +60,7 @@ export class Particles {
         uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; varying float vFog;
         void main(){ 
           #include <logdepthbuf_fragment>
-          vec4 t = texture2D(map, vUv); float a = t.a * vCol.a * (1.0 - vFog); gl_FragColor = vec4(vCol.rgb * a, a); }`
+          vec4 t = texture2D(map, vUv); float a = t.a * vCol.a * (1.0 - vFog) * 0.62; gl_FragColor = vec4(vCol.rgb * t.rgb * a, a); }`
         : `
         #include <common>
         #include <logdepthbuf_pars_fragment>
@@ -80,7 +82,8 @@ export class Particles {
     this.C0[i4] = o.r; this.C0[i4 + 1] = o.g; this.C0[i4 + 2] = o.b; this.C0[i4 + 3] = o.a ?? 1;
     this.C1[i4] = o.r1 ?? o.r; this.C1[i4 + 1] = o.g1 ?? o.g; this.C1[i4 + 2] = o.b1 ?? o.b; this.C1[i4 + 3] = o.a1 ?? 0;
     this.PH[i6] = o.drag ?? 0; this.PH[i6 + 1] = o.buoy ?? 0; this.PH[i6 + 2] = o.grav ?? 0; this.PH[i6 + 3] = o.wind ?? 1; this.PH[i6 + 4] = o.spin ?? (Math.random() - 0.5); this.PH[i6 + 5] = o.fadeIn ?? 0.08;
-    this.iRot.array[i] = Math.random() * 6.28;
+    const st = o.stretch ?? 1; (this.iStr.array as Float32Array)[i] = st;
+    if (st > 1.05) { this.iRot.array[i] = (Math.random() - 0.5) * 0.25; this.PH[i6 + 4] = (Math.random() - 0.5) * 0.3; } else this.iRot.array[i] = Math.random() * 6.28;
   }
 
   update(dt: number, wx: number, wz: number) {
@@ -107,7 +110,7 @@ export class Particles {
       rot[i] += PH[i6 + 4] * dt * 0.6;
     }
     this.alive = alive;
-    this.iPos.needsUpdate = this.iCol.needsUpdate = this.iSize.needsUpdate = this.iRot.needsUpdate = true;
+    this.iPos.needsUpdate = this.iCol.needsUpdate = this.iSize.needsUpdate = this.iRot.needsUpdate = this.iStr.needsUpdate = true;
     (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = this.high;
   }
 }
