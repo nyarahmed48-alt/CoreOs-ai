@@ -98,3 +98,21 @@ body.piloting #panel, body.piloting #cams .row, body.piloting #feed { display: n
 #pbtns { position: fixed; right: calc(110px * var(--ui) + 28px); bottom: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: calc(250px * var(--ui)); }
 #pbtns button { min-height: calc(58px * var(--ui)); font-weight: 800; background: rgba(6,12,16,.6); } #pbtns #pfire { grid-column: span 2; min-height: calc(76px * var(--ui)); background: rgba(255,60,40,.25); }
 body.piloting #tele { display: none; }
+
+/* panel: pull tab, resize, dock left/right, hideable radar column */
+#panel { width: var(--pw, 340px); }
+#phandle { position: absolute; top: 50%; right: -30px; width: 28px; height: 84px; margin-top: -42px; border-radius: 0 12px 12px 0; background: var(--bg); border: 1px solid var(--line); border-left: 0; display: grid; place-items: center; cursor: ew-resize; touch-action: none; color: var(--acc); font-size: 16px; }
+.phead { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0; } .phead b { flex: 1; font: 700 11px ui-monospace, monospace; letter-spacing: .16em; color: var(--acc); } .phead button { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+#hud.collapsed #panel { transform: translateX(calc(-100% - 10px)); }
+#hud.dock-right #panel { left: auto; right: calc(8px + env(safe-area-inset-right)); }
+#hud.dock-right #phandle { right: auto; left: -30px; border-radius: 12px 0 0 12px; border-left: 1px solid var(--line); border-right: 0; }
+#hud.dock-right.collapsed #panel { transform: translateX(calc(100% + 10px)); }
+#hud.dock-right #right { right: auto; left: 8px; } #hud.dock-right #radar { align-self: flex-start; }
+#hud.dock-right #rhandle { right: auto; left: 8px; }
+#rhandle { position: fixed; top: calc(64px + env(safe-area-inset-top)); right: 8px; z-index: 2; min-height: 36px; padding: 4px 9px; background: var(--bg); }
+#right { top: calc(106px + env(safe-area-inset-top)); }
+#hud.hide-right #right { display: none; }
+button.fly { background: linear-gradient(180deg, rgba(255,176,32,.35), rgba(255,176,32,.12)); border-color: var(--warn); font-weight: 800; letter-spacing: .06em; min-height: 36px; padding: 4px 14px; flex: none; }
+.hangar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.hangar button { text-align: left; display: flex; flex-direction: column; gap: 4px; min-height: 110px; } .hangar i { width: 10px; height: 10px; border-radius: 50%; } .hangar span { color: var(--dim); font-size: 12px; } .hangar em { font: 700 12px ui-monospace, monospace; font-style: normal; color: var(--warn); margin-top: auto; }
+body.piloting #rhandle, body.piloting #flybtn { display: none; }

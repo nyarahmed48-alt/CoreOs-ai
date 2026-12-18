@@ -30,10 +30,12 @@ export interface Threat {
   id: number; kind: ThreatKind; def: ThreatDef; model: Model; pos: THREE.Vector3; vel: THREE.Vector3; prev: THREE.Vector3;
   hp: number; alive: boolean; target: Target; t: number; phase: number; seed: number; detected: boolean; detectT: number;
   engaged: number; trailAcc: number; bombs: number; orbitA: number; spawn: THREE.Vector3; formation: THREE.Vector3; g?: number;
-  manualOwned: boolean; lastBomb: number; boosterDropped: boolean; label: string; piloted?: boolean; lostTo?: string;
+  beacon?: THREE.Sprite; manualOwned: boolean; lastBomb: number; boosterDropped: boolean; label: string; piloted?: boolean; lostTo?: string;
 }
 
 let NEXT_ID = 1;
+let beaconTex: THREE.Texture | undefined;
+const BEACON = () => { if (beaconTex) return beaconTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,0.9)'); g.addColorStop(0.4, 'rgba(255,255,255,0.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineWidth = 3; x.beginPath(); x.arc(32, 32, 22, 0, 7); x.stroke(); return (beaconTex = new THREE.CanvasTexture(c)); };
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class ThreatSystem {
@@ -46,20 +48,22 @@ export class ThreatSystem {
   /** Spawn a threat from a bearing (radians), aimed at a target. */
   spawn(kind: ThreatKind, target: Target, bearing: number, formation = new THREE.Vector3(), delay = 0): Threat {
     const def = THREATS[kind]; const model = def.model(); const T = target.pos;
-    const dist = { micro: 5000, loiter: 9000, heavy: 14000, jetdrone: 16000, stealth: 22000, rocket: 9000, cruise: 17000, supersonic: 26000, ballistic: 75000, hypersonic: 90000, bomb: 0 }[kind];
+    const dist = { micro: 2200, loiter: 3600, heavy: 5200, jetdrone: 6500, stealth: 7500, rocket: 6000, cruise: 7000, supersonic: 12000, ballistic: 38000, hypersonic: 42000, bomb: 0 }[kind] + this.game.city.half;
     const spawn = new THREE.Vector3(T.x + Math.sin(bearing) * dist, 0, T.z - Math.cos(bearing) * dist).add(formation);
     const th: Threat = { id: NEXT_ID++, kind, def, model, pos: spawn.clone(), vel: new THREE.Vector3(), prev: spawn.clone(), hp: def.hp, alive: true, target, t: -delay, phase: 0, seed: Math.random() * 1000,
       detected: false, detectT: 0, engaged: 0, trailAcc: 0, bombs: kind === 'heavy' ? 4 : kind === 'stealth' ? 2 : 0, orbitA: 0, spawn, formation, manualOwned: false, lastBomb: 0, boosterDropped: false, label: `${def.short}-${String(NEXT_ID - 1).padStart(3, '0')}` };
     const dir = this.tmp.copy(T).sub(spawn).setY(0).normalize();
     switch (kind) {
       case 'rocket': { th.g = 25; const R = spawn.distanceTo(T.clone().setY(0)); const ang = rand(0.55, 0.75); const v0 = Math.sqrt(R * th.g / Math.sin(2 * ang)); th.pos.y = 2; th.vel.copy(dir).multiplyScalar(Math.cos(ang) * v0).setY(Math.sin(ang) * v0); break; }
-      case 'ballistic': { const Tf = 58; th.g = 8 * 30000 / (Tf * Tf); const R = spawn.distanceTo(T.clone().setY(0)); th.pos.y = 5; th.vel.copy(dir).multiplyScalar(R / Tf).setY(th.g * Tf / 2); break; }
-      case 'hypersonic': th.pos.y = 26000; th.vel.copy(dir).multiplyScalar(def.speed); break;
+      case 'ballistic': { const Tf = 40; th.g = 8 * 22000 / (Tf * Tf); const R = spawn.distanceTo(T.clone().setY(0)); th.pos.y = 5; th.vel.copy(dir).multiplyScalar(R / Tf).setY(th.g * Tf / 2); break; }
+      case 'hypersonic': th.pos.y = 18000; th.vel.copy(dir).multiplyScalar(def.speed); break;
       default: th.pos.y = kind === 'cruise' ? 45 : def.alt + formation.y; th.vel.copy(dir).multiplyScalar(def.speed);
     }
     if (kind === 'bomb') { th.pos.copy(formation); th.vel.copy(dir).multiplyScalar(def.speed); }
     th.prev.copy(th.pos);
     model.root.visible = delay <= 0; this.game.scene.add(model.root); this.orient(th);
+    // beacon: a glow that keeps a constant on-screen size so threats stay visible from the command view
+    if (kind !== 'bomb') { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: BEACON(), color: new THREE.Color(def.color), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); b.renderOrder = 20; b.visible = false; this.game.scene.add(b); th.beacon = b; }
     this.list.push(th); this.stats.launched++;
     this.game.events.emit('threatSpawn', th);
     return th;
@@ -77,7 +81,7 @@ export class ThreatSystem {
     const g = this.game; const city = g.city;
     for (const th of this.list) {
       if (!th.alive) continue;
-      th.t += dt; if (th.t < 0) continue; th.model.root.visible = true;
+      th.t += dt; if (th.t < 0) continue; th.model.root.visible = !(th.piloted && g.pilot.fpv);
       th.prev.copy(th.pos);
       const T = th.target.pos; const toT = this.tmp.copy(T).sub(th.pos); const horiz = Math.hypot(toT.x, toT.z);
       const def = th.def;
@@ -132,7 +136,7 @@ export class ThreatSystem {
         }
         case 'hypersonic': {
           let want: THREE.Vector3;
-          if (horiz > 22000) { want = this.tmp2.copy(toT).setY(0).normalize(); want.y = clamp((14000 - th.pos.y) * 0.0003, -0.25, 0.1); }
+          if (horiz > 22000) { want = this.tmp2.copy(toT).setY(0).normalize(); want.y = clamp((12000 - th.pos.y) * 0.0003, -0.25, 0.1); }
           else if (horiz > 9000) { want = this.tmp2.copy(toT).setY(0).normalize(); want.applyAxisAngle(UP, Math.sin(th.t * 1.1 + th.seed) * 0.45); want.y = th.phase === 0 ? 0.12 : -0.15; if (th.pos.y > 16000) th.phase = 1; } // pull-up + weave
           else { want = this.tmp2.copy(toT).normalize(); want.x += Math.sin(th.t * 2.4) * 0.12 * horiz / 9000; want.z += Math.cos(th.t * 2) * 0.12 * horiz / 9000; }
           this.steer(th, want.normalize(), def.speed * (horiz < 9000 ? 1.15 : 1), 1.1, dt);
@@ -152,6 +156,8 @@ export class ThreatSystem {
         else this.detonate(th);
       }
     }
+    // beacons follow threats at a constant screen size (hidden when the camera is close enough to see the model)
+    for (const th of this.list) { const b = th.beacon; if (!b) continue; if (!th.alive || th.t < 0 || th.piloted) { b.visible = false; continue; } const d = th.pos.distanceTo(g.camera.position); b.visible = d > 160; b.position.copy(th.pos); b.scale.setScalar(d * 0.022); (b.material as THREE.SpriteMaterial).opacity = 0.55 + 0.45 * Math.abs(Math.sin(g.time * 5 + th.id)); }
     // cleanup
     for (let i = this.list.length - 1; i >= 0; i--) if (!this.list[i].alive) this.list.splice(i, 1);
   }
@@ -177,8 +183,9 @@ export class ThreatSystem {
   }
 
   /** Explode on impact: damages city, infrastructure, defences, vehicles, people. */
+  private dropBeacon(th: Threat) { if (th.beacon) { this.game.scene.remove(th.beacon); th.beacon.material.dispose(); th.beacon = undefined; } }
   detonate(th: Threat, r = th.def.blastR, power = th.def.power) {
-    if (!th.alive) return; th.alive = false; th.lostTo = th.lostTo ?? 'impact'; this.game.scene.remove(th.model.root);
+    if (!th.alive) return; this.dropBeacon(th); th.alive = false; th.lostTo = th.lostTo ?? 'impact'; this.game.scene.remove(th.model.root);
     const g = this.game; const p = th.pos.clone(); p.y = Math.max(0.5, p.y);
     const hitB = g.city.blast(p, r * 1.6, power); const hitF = g.infra.blast(p, r * 1.4, power);
     g.defense.blast(p, r * 1.2, power); g.traffic.blast(p, r * 1.5); g.peds.blast(p, r * 2.2);
@@ -191,7 +198,7 @@ export class ThreatSystem {
   }
   /** Destroyed by the defence. */
   kill(th: Threat, by: string) {
-    if (!th.alive) return; th.alive = false; th.lostTo = `shot down by ${by}`; this.game.scene.remove(th.model.root); this.stats.intercepted++;
+    if (!th.alive) return; this.dropBeacon(th); th.alive = false; th.lostTo = `shot down by ${by}`; this.game.scene.remove(th.model.root); this.stats.intercepted++;
     const g = this.game; const big = th.def.value >= 8;
     g.fx.airburst(th.pos, big ? 22 : th.def.cls === 'drone' ? 6 : 10);
     if (th.def.cls === 'missile' && th.pos.y < 1500 && th.def.power > 300) { // falling debris still hits the ground
@@ -200,8 +207,8 @@ export class ThreatSystem {
     g.events.emit('intercept', th, by);
     g.director.event(th.pos, big ? 60 : 12, big ? `${th.def.short} INTERCEPTED` : 'INTERCEPT');
   }
-  remove(th: Threat, _impact: boolean) { th.alive = false; this.game.scene.remove(th.model.root); }
-  clear() { for (const t of this.list) this.game.scene.remove(t.model.root); this.list = []; }
+  remove(th: Threat, _impact: boolean) { this.dropBeacon(th); th.alive = false; this.game.scene.remove(th.model.root); }
+  clear() { for (const t of this.list) { this.game.scene.remove(t.model.root); this.dropBeacon(t); } this.list = []; }
 
   timeToImpact(th: Threat) { const d = th.pos.distanceTo(th.target.pos); return d / Math.max(10, th.vel.length()); }
 }

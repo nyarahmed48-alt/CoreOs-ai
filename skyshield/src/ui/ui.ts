@@ -33,9 +33,11 @@ export class UI {
         <div class="chip" id="sirenchip">SIRENS: STANDBY</div>
         <div class="seg" id="timeseg">${['⏸', '0.25', '0.5', '1', '2'].map(s => `<button data-ts="${s}">${s === '⏸' ? s : s + '×'}</button>`).join('')}</div>
         <div class="chip dim" id="fps">-- FPS</div>
+        <button id="flybtn" class="fly">🎮 FLY</button>
         <button class="icon" id="toggleP" title="Command panel">☰</button>
       </header>
-      <aside id="panel"><nav>${TABS.map(t => `<button data-tab="${t}">${t}</button>`).join('')}</nav><section id="tabbody"></section></aside>
+      <aside id="panel"><div id="phandle" title="Tap to open/close · drag to resize"><span>❮</span></div><div class="phead"><b>COMMAND</b><button id="dockbtn" title="Move panel to the other side">⇄ Dock</button><button id="pclose" title="Close panel">✕</button></div><nav>${TABS.map(t => `<button data-tab="${t}">${t}</button>`).join('')}</nav><section id="tabbody"></section></aside>
+      <button id="rhandle" title="Show / hide radar and telemetry">📡</button>
       <aside id="right"><canvas id="radar" width="260" height="260"></canvas><div id="tele"></div><div id="feed"></div></aside>
       <footer id="cams"><div id="camlabel"></div><div class="row">${(Object.keys(CAM_LABELS) as CamMode[]).filter(m => m !== 'event').map((m, i) => `<button data-cam="${m}">${i + 1} ${CAM_LABELS[m]}</button>`).join('')}<button data-cam="next">▶ Next</button><button id="pipbtn">PiP</button></div></footer>
       <div id="highlight"></div>
@@ -54,8 +56,8 @@ export class UI {
     this.root.addEventListener('input', e => this.input(e));
     this.root.addEventListener('change', e => this.input(e));
     this.root.style.setProperty('--ui', String(g.settings.uiScale));
-    if (innerWidth < 900) this.root.classList.add('collapsed');
-    this.renderTab(); this.resize(); this.refreshTime(); this.onCamera('orbit'); this.bindPilot();
+    this.applyLayout();
+    this.renderTab(); this.resize(); this.refreshTime(); this.onCamera('orbit'); this.bindPilot(); this.bindPanel();
   }
   resize() { const c = $('#overlay') as HTMLCanvasElement | null; if (c) { c.width = innerWidth; c.height = innerHeight; } }
 
@@ -130,10 +132,15 @@ export class UI {
   private click(e: Event) {
     const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!t) return; const g = this.game; const d = t.dataset;
     g.audio.ui('click');
-    if (t.id === 'toggleP') { this.root.classList.toggle('collapsed'); return; }
+    if (t.id === 'toggleP' || t.id === 'pclose') { this.setPanel(!g.settings.panelOpen); return; }
+    if (t.id === 'dockbtn') { g.settings.panelRight = !g.settings.panelRight; g.saveSettings(); this.applyLayout(); return; }
+    if (t.id === 'rhandle') { g.settings.radarOpen = !g.settings.radarOpen; g.saveSettings(); this.applyLayout(); return; }
+    if (t.id === 'flybtn') { this.hangar(); return; }
+    if (d.hangar) { $('#modal').classList.add('hidden'); this.setPanel(false); g.pilot.launch(d.hangar as ThreatKind); return; }
     if (t.id === 'pipbtn') { g.settings.pip = !g.settings.pip; g.saveSettings(); this.renderTab(); return; }
     if (d.tab) { this.tab = d.tab as typeof TABS[number]; this.renderTab(); return; }
     if (d.ts) { if (d.ts === '⏸') g.togglePause(); else g.setScale(parseFloat(d.ts)); return; }
+    if (d.cam === 'pilot' && !g.pilot.active) { this.hangar(); return; }
     if (d.cam) { if (d.cam === 'next') g.cams.cycle(); else g.cams.set(d.cam as CamMode, g.cams.mode === d.cam ? -1 : 0); return; }
     if (d.preset) { g.waves.preset = d.preset as Preset; this.renderTab(); return; }
     if (d.siren) { g.sirens.set(d.siren as never); this.renderTab(); return; }
@@ -147,7 +154,7 @@ export class UI {
     if (d.weather) { g.sky.setWeather(d.weather as Weather); g.settings.weather = d.weather as Weather; g.saveSettings(); this.renderTab(); return; }
     if (d.quality) { g.settings.quality = d.quality as Quality; g.saveSettings(); relaunch(g.cityId, { seed: g.seed }); return; }
     if (d.city) { relaunch(d.city); return; }
-    if (d.pilot) { this.root.classList.add('collapsed'); g.pilot.launch(d.pilot as ThreatKind); return; }
+    if (d.pilot) { this.setPanel(false); g.pilot.launch(d.pilot as ThreatKind); return; }
     if (d.closeedge) { const ed = g.roads.edges[Number(d.closeedge)]; g.emergency.requestReopen(ed); this.refreshDot(); return; }
     if (d.camfac !== undefined) { g.cams.set('facility', Number(d.camfac)); return; }
     switch (d.act) {
@@ -175,8 +182,8 @@ export class UI {
       case 'save': g.save(); break;
       case 'load': g.load(); break;
       case 'report': if (g.lastReport) this.showReport(g.lastReport); else this.toast('No wave completed yet', 'warn'); break;
-      case 'takesel': { const th = g.selected; if (!th || !th.alive || th.def.cls !== 'drone') { this.toast('Select a flying drone first (tap it)', 'warn'); break; } this.root.classList.add('collapsed'); g.pilot.take(th); break; }
-      case 'hostile': g.pilot.hostile = !g.pilot.hostile; this.renderTab(); break;
+      case 'takesel': { const th = g.selected; if (!th || !th.alive || th.def.cls !== 'drone') { this.toast('Select a flying drone first (tap it)', 'warn'); break; } this.setPanel(false); g.pilot.take(th); break; }
+      case 'hostile': g.pilot.hostile = !g.pilot.hostile; this.renderTab(); if (!$('#modal').classList.contains('hidden') && $('#modal .hangar')) this.hangar(); break;
       case 'closemodal': $('#modal').classList.add('hidden'); break;
     }
   }
@@ -212,6 +219,30 @@ export class UI {
   showReport(r: Record<string, string | number>) {
     const m = $('#modal'); m.classList.remove('hidden');
     m.innerHTML = `<div class="card"><h2>Battle Damage & Resilience Report</h2><div class="rep">${Object.entries(r).map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div><p class="hint">Recovery phase active: DOT crews clear debris and utility crews restore the grid.</p><button class="big" data-act="closemodal">Continue</button></div>`;
+  }
+
+  // ---------------------------------------------------------------- LAYOUT (panel open/close, dock side, width, radar column)
+  setPanel(open: boolean) { this.game.settings.panelOpen = open; this.game.saveSettings(); this.applyLayout(); }
+  applyLayout() {
+    const s = this.game.settings; const r = this.root;
+    r.classList.toggle('collapsed', !s.panelOpen); r.classList.toggle('dock-right', s.panelRight); r.classList.toggle('hide-right', !s.radarOpen);
+    r.style.setProperty('--pw', `${Math.round(Math.min(Math.max(s.panelW, 260), innerWidth * 0.7))}px`);
+    const arrow = $('#phandle span'); if (arrow) arrow.textContent = (s.panelOpen !== s.panelRight) ? '❮' : '❯';
+  }
+  private bindPanel() {
+    const h = $('#phandle'); let sx = 0, sw = 0, moved = false;
+    h.addEventListener('pointerdown', e => { h.setPointerCapture(e.pointerId); sx = e.clientX; sw = this.game.settings.panelW; moved = false; });
+    h.addEventListener('pointermove', e => { if (!h.hasPointerCapture(e.pointerId)) return; const dx = (e.clientX - sx) * (this.game.settings.panelRight ? -1 : 1); if (Math.abs(dx) > 6) moved = true;
+      if (moved && this.game.settings.panelOpen) { this.game.settings.panelW = Math.min(Math.max(sw + dx, 260), innerWidth * 0.7); this.applyLayout(); } });
+    h.addEventListener('pointerup', () => { if (!moved) this.setPanel(!this.game.settings.panelOpen); else this.game.saveSettings(); });
+  }
+  /** Drone hangar: pick an airframe to fly yourself. */
+  hangar() {
+    const g = this.game; const m = $('#modal'); m.classList.remove('hidden');
+    const role: Record<string, string> = { micro: 'Agile quadcopter · hovers · small warhead · hard to detect', loiter: 'Delta-wing kamikaze · swarm munition · strikes what you aim at', jetdrone: 'Fast turbojet attacker · boost · big warhead', heavy: 'Large armed UAV · slow & stable · 4 guided glide bombs', stealth: 'Stealth flying wing · near-invisible to radar · 2 heavy bombs' };
+    m.innerHTML = `<div class="card"><h2>🎮 Drone Hangar — choose what to fly</h2><div class="hangar">${PILOTABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${role[k]}</span><em>${Math.round(THREATS[k].speed * 3.6)} km/h</em></button>`).join('')}</div>
+      <div class="grid2"><button data-act="hostile" class="${g.pilot.hostile ? 'on' : ''}">Defences shoot at me: ${g.pilot.hostile ? 'ON (harder)' : 'OFF (free flight)'}</button><button data-act="closemodal">Cancel</button></div>
+      <p class="hint"><b>Touch:</b> left stick = climb / dive and turn · right slider = speed · FIRE = strike or drop bomb on the crosshair · BOOST · CAM = behind / cockpit view · EXIT.<br><b>Keyboard:</b> W/S climb-dive · A/D turn · R/F speed · Shift boost · Space fire · C camera · Esc exit.<br>Tip: you can also tap any enemy drone in the sky, then ATTACK → “Take control of selected drone”.</p></div>`;
   }
 
   // ---------------------------------------------------------------- PILOT HUD
@@ -275,14 +306,23 @@ export class UI {
   private drawOverlay() {
     const g = this.game; const c = this.overlay; c.clearRect(0, 0, innerWidth, innerHeight); const v = this.v;
     c.font = '11px ui-monospace, monospace'; c.lineWidth = 1.5;
+    const edge: { x: number; y: number; n: number; label: string; col: string; ang: number }[] = [];
     for (const t of g.threats.active) {
-      if (t.t < 0 || (!t.detected && g.selected !== t)) continue; v.copy(t.pos).project(g.camera); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
+      if (t.t < 0 || t.piloted) continue; v.copy(t.pos).project(g.camera);
+      const col = t.detected ? t.def.color : '#9aa4a8';
+      if (v.z > 1 || Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.92) { // off-screen: arrow on the screen edge pointing at it
+        let ax = v.x, ay = v.y; if (v.z > 1) { ax = -ax; ay = -ay; } const k = 0.9 / Math.max(Math.abs(ax), Math.abs(ay) / 0.85, 0.0001); ax *= k; ay *= k;
+        const x = (ax + 1) / 2 * innerWidth, y = (1 - ay) / 2 * innerHeight; const ang = Math.atan2(-ay, ax);
+        const near = edge.find(e => Math.hypot(e.x - x, e.y - y) < 70); const label = `${t.def.short} ${(t.pos.distanceTo(g.camera.position) / 1000).toFixed(1)}km`;
+        if (near) near.n++; else edge.push({ x, y, n: 1, label, col, ang }); continue; }
       const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; const sel = g.selected === t; const s = sel ? 16 : 10;
-      c.strokeStyle = sel ? '#ffffff' : t.def.color; c.globalAlpha = sel ? 1 : 0.85;
+      c.strokeStyle = sel ? '#ffffff' : col; c.globalAlpha = sel ? 1 : 0.85;
       c.beginPath(); for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(x + dx * s, y + dy * s * 0.4); c.lineTo(x + dx * s, y + dy * s); c.lineTo(x + dx * s * 0.4, y + dy * s); } c.stroke();
-      c.fillStyle = c.strokeStyle; c.fillText(t.label + (sel ? `  ${Math.round(t.pos.y)}m  TTI ${Math.round(g.threats.timeToImpact(t))}s` : ''), x + s + 4, y - 4);
+      c.fillStyle = c.strokeStyle; c.fillText((t.detected ? t.label : `${t.def.short}? (no radar track)`) + (sel ? `  ${Math.round(t.pos.y)}m  TTI ${Math.round(g.threats.timeToImpact(t))}s` : ''), x + s + 4, y - 4);
       if (t.engaged) c.fillText('⇢ ENGAGED', x + s + 4, y + 9);
     }
+    for (const e of edge) { c.save(); c.translate(e.x, e.y); c.rotate(e.ang); c.fillStyle = e.col; c.globalAlpha = 0.95; c.beginPath(); c.moveTo(14, 0); c.lineTo(-7, -9); c.lineTo(-7, 9); c.fill(); c.restore();
+      c.fillStyle = e.col; c.globalAlpha = 1; c.fillText(e.n > 1 ? `${e.label} +${e.n - 1}` : e.label, Math.min(innerWidth - 130, Math.max(6, e.x - 40)), Math.min(innerHeight - 8, Math.max(14, e.y + 24))); }
     c.globalAlpha = 1;
     if (g.pilot.active && g.pilot.aim) { v.copy(g.pilot.aim).project(g.camera); if (v.z < 1) { const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; c.strokeStyle = '#ff5a3a'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.moveTo(x - 15, y); c.lineTo(x - 5, y); c.moveTo(x + 5, y); c.lineTo(x + 15, y); c.stroke(); } }
     if (g.tool !== 'none') { c.fillStyle = 'rgba(255,190,40,0.9)'; c.font = 'bold 14px ui-monospace, monospace'; c.fillText(g.tool === 'road' ? '🚧 DOT MODE — tap a road segment to close / reopen' : '🎯 TARGET MODE — tap the map', innerWidth / 2 - 190, 92); }

@@ -3,10 +3,11 @@ import type { Game } from '../core/game';
 import { RNG, clamp } from '../core/rng';
 import { Biome } from './biomes';
 import { BuildingDef, genBuilding, Streams, facadeMaterial, roofMaterial, RoofKey, Shape } from './buildings';
-import { FacadeStyle, groundTexture, roadTexture } from './textures';
+import { FacadeStyle, groundTexture, roadTexture, pavingTexture } from './textures';
 import { RoadGraph, REdge } from '../sim/roads';
 import { MAT } from '../models/kit';
 import { terrainMaterial, waterPatch } from './shaders';
+import { Collapse } from './collapse';
 import { streetlightGeometry, treeGeometry, palmGeometry, trafficLightGeometry } from '../models/models';
 
 export type FacilityKind = 'powerplant' | 'substation' | 'gasfield' | 'tankfarm' | 'water' | 'comms' | 'hospital' | 'fire' | 'police' | 'dot' | 'school' | 'park';
@@ -15,7 +16,7 @@ export interface FacilitySite { kind: FacilityKind; x: number; z: number; w: num
 interface Segment { geo: THREE.BufferGeometry; start: number; count: number; orig?: Float32Array }
 export interface Building {
   def: BuildingDef; hp: number; maxHp: number; state: 0 | 1 | 2 | 3 | 4; // intact, damaged, critical, collapsing, rubble
-  hi: Segment[]; lo: Segment[]; sheltered: number; fire?: number; collapseT?: number; collapseGroup?: THREE.Group; tilt?: THREE.Vector3;
+  hi: Segment[]; lo: Segment[]; sheltered: number; fire?: number; collapse?: Collapse; hitY?: number;
 }
 interface Chunk { cx: number; cz: number; hi: THREE.Group; lo: THREE.Group; center: THREE.Vector3 }
 
@@ -221,12 +222,13 @@ export class City {
     const slab: THREE.BufferGeometry[] = [], grass: THREE.BufferGeometry[] = [], dock: THREE.BufferGeometry[] = [];
     for (const k of blocks) {
       if (k.kind === 'water') continue;
-      const g = new THREE.BoxGeometry(k.x1 - k.x0 + 4, 0.3, k.z1 - k.z0 + 4); g.translate((k.x0 + k.x1) / 2, 0.15, (k.z0 + k.z1) / 2);
+      const g = new THREE.BoxGeometry(k.x1 - k.x0 + 4, 0.3, k.z1 - k.z0 + 4); { const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (k.x1 - k.x0) / 6, uv.getY(i) * (k.z1 - k.z0) / 6); } g.translate((k.x0 + k.x1) / 2, 0.15, (k.z0 + k.z1) / 2);
       (k.kind === 'park' ? grass : k.kind === 'dock' ? dock : slab).push(g);
       if (k.kind === 'park') { const p = new THREE.Vector3((k.x0 + k.x1) / 2, 0, (k.z0 + k.z1) / 2); this.parkCenters.push(p); }
     }
     const merge = (gs: THREE.BufferGeometry[], m: THREE.Material) => { if (!gs.length) return; const g = mergeAll(gs); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; this.group.add(mesh); };
-    merge(slab, new THREE.MeshStandardMaterial({ color: b.sidewalk, roughness: 0.9 }));
+    const pave = pavingTexture(); pave.repeat.set(1, 1);
+    merge(slab, new THREE.MeshStandardMaterial({ color: b.sidewalk, map: pave, roughness: 0.92 }));
     const gtex = groundTexture('#4f6a35', 1, 3); gtex.repeat.set(6, 6);
     merge(grass, new THREE.MeshStandardMaterial({ map: gtex, roughness: 0.95 }));
     merge(dock, MAT.darkConcrete);
@@ -368,7 +370,7 @@ export class City {
       if (b.state >= 3) continue;
       const d = this.distToBuilding(b, pos.x, pos.z); const vd = Math.max(0, pos.y - b.def.h);
       const f = Math.pow(clamp(1 - Math.hypot(d, vd) / radius, 0, 1), 1.4); if (f <= 0) continue;
-      const dmg = power * f; b.hp -= dmg;
+      const dmg = power * f; b.hp -= dmg; b.hitY = clamp(pos.y, 1, b.def.h - 1);
       this.scorch(b, pos, radius * 0.55, f);
       // glass shards from the face nearest the blast
       const fx = clamp(pos.x, b.def.x - b.def.w / 2, b.def.x + b.def.w / 2), fz = clamp(pos.z, b.def.z - b.def.d / 2, b.def.z + b.def.d / 2);
@@ -408,19 +410,9 @@ export class City {
 
   startCollapse(b: Building) {
     if (b.state >= 3) return;
-    b.state = 3; b.collapseT = 0;
+    b.state = 3;
     this.hideSegments(b);
-    const streams: Streams = new Map(); genBuilding(b.def, streams, true);
-    const grp = new THREE.Group();
-    for (const [k, s] of streams) {
-      for (let i = 0; i < s.col.length; i++) s.col[i] *= 0.45 + Math.random() * 0.2;
-      const mat = k.startsWith('f:') ? facadeMaterial(k.slice(2) as FacadeStyle) : roofMaterial(k.slice(2) as RoofKey);
-      const mesh = new THREE.Mesh(s.toGeometry(), mat); mesh.castShadow = true; grp.add(mesh);
-    }
-    // pivot at base centre
-    for (const c of grp.children) c.position.set(-b.def.x, 0, -b.def.z);
-    grp.position.set(b.def.x, 0, b.def.z); this.group.add(grp); b.collapseGroup = grp;
-    const a = Math.random() * Math.PI * 2; b.tilt = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    b.collapse = new Collapse(this.game, b, b.hitY ?? b.def.h * 0.5);
     if (b.fire !== undefined) { this.game.fx.removeFire(b.fire); b.fire = undefined; }
     this.game.events.emit('collapseStart', b);
     this.game.audio.collapse(new THREE.Vector3(b.def.x, b.def.h * 0.3, b.def.z), b.def.h);
@@ -437,24 +429,14 @@ export class City {
     // LOD switch per chunk
     const lodD = this.game.profile.lodDistance;
     for (const c of this.chunks) { const d = cam.position.distanceTo(c.center); const far = d > lodD; c.hi.visible = !far; c.lo.visible = far; }
-    // collapses
+    // collapses: fracture simulation (see collapse.ts)
     for (const b of this.buildings) {
-      if (b.state !== 3 || !b.collapseGroup) continue;
-      const dur = 3.5 + b.def.h / 45; b.collapseT! += dt; const t = Math.min(1, b.collapseT! / dur);
-      const fall = t * t; const g = b.collapseGroup;
-      g.position.y = -b.def.h * 1.02 * fall;
-      g.rotation.set(b.tilt!.z * 0.12 * t, 0, -b.tilt!.x * 0.12 * t);
-      g.position.x = b.def.x + (Math.random() - 0.5) * 0.6 * (1 - t); g.position.z = b.def.z + (Math.random() - 0.5) * 0.6 * (1 - t);
-      const top = b.def.h * (1 - fall);
-      this.stampHeight(b.def.x, b.def.z, b.def.w / 2, b.def.d / 2, Math.max(top, 3), 'set');
-      // debris and dust from the collapsing front
-      if (Math.random() < dt * 30) this.game.fx.debrisBurst(this.tmpV.set(b.def.x + (Math.random() - 0.5) * b.def.w, Math.max(2, top), b.def.z + (Math.random() - 0.5) * b.def.d), 2, 8, 'concrete');
-      if (Math.random() < dt * 14) this.game.fx.dustCloud(this.tmpV.set(b.def.x + (Math.random() - 0.5) * b.def.w * 1.4, 2, b.def.z + (Math.random() - 0.5) * b.def.d * 1.4), Math.max(b.def.w, b.def.d) * 0.9, 3);
-      if (t >= 1) {
-        this.group.remove(g); g.traverse(o => { const mm = o as THREE.Mesh; if (mm.geometry) mm.geometry.dispose(); }); b.collapseGroup = undefined;
-        b.state = 4; this.addRubble(b);
+      if (b.state !== 3 || !b.collapse) continue;
+      if (b.collapse.update(dt)) {
+        b.collapse = undefined; b.state = 4;
         this.game.fx.dustCloud(this.tmpV.set(b.def.x, 4, b.def.z), Math.max(b.def.w, b.def.d) * 2.2, 26);
-        b.fire = this.game.fx.addFire(new THREE.Vector3(b.def.x, 4, b.def.z), 0.6, Math.max(b.def.w, b.def.d) * 0.6, b.def.id);
+        this.game.fx.scatterRubble(b.def.x, b.def.z, b.def.w, b.def.d, Math.min(30, 6 + b.def.h * 0.2));
+        b.fire = this.game.fx.addFire(new THREE.Vector3(b.def.x, this.heightAt(b.def.x, b.def.z) + 1, b.def.z), 0.6, Math.max(b.def.w, b.def.d) * 0.6, b.def.id);
         this.game.events.emit('collapsed', b);
       }
     }

@@ -215,3 +215,14 @@ export function textTexture(text: string, fg: string, bg: string, w = 256, h = 6
   g.fillText(text, w / 2, h / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+
+/** Concrete paving slabs with joints and weathering (tiles every 6 m of sidewalk). */
+export function pavingTexture() {
+  const rng = new RNG(5); const c = canvas(256, 256); const g = c.getContext('2d')!;
+  g.fillStyle = '#b8b5ae'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = shade('#b8b5ae', rng.range(-14, 8)); g.fillRect(x * 64 + 1, y * 64 + 1, 62, 62); }
+  g.strokeStyle = 'rgba(40,38,34,0.55)'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.moveTo(0, i * 64); g.lineTo(256, i * 64); g.stroke(); }
+  noise(g, 256, 256, 18, rng, false);
+  for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${rng.range(0.03, 0.09)})`; g.beginPath(); g.arc(rng.range(0, 256), rng.range(0, 256), rng.range(4, 26), 0, 7); g.fill(); }
+  return tex(c, true);
+}

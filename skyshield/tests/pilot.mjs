@@ -50,7 +50,7 @@ try {
   ok(await ev(() => window.game.pilot.th.alive && !window.game.pilot.th.detected), 'defences ignore you when "target me" is off');
   await page.tap('#pexit'); ok(await ev(() => !window.game.pilot.active && window.game.cams.mode === 'orbit'), 'EXIT returns control to command view');
   // take over a drone already flying
-  await ev(() => { const g = window.game; g.waves.spawnManual('jetdrone', 1); g.stepSim(2, 0.05); g.selected = g.threats.active.find(t => t.kind === 'jetdrone'); });
+  await ev(() => { const g = window.game; g.settings.npc = 'DISABLED'; g.defense.ciwsAuto = false; g.waves.spawnManual('jetdrone', 1); g.stepSim(2, 0.05); g.selected = g.threats.active.find(t => t.kind === 'jetdrone'); });
   await page.tap('button[data-tab="ATTACK"]').catch(() => {}); await ev(() => document.querySelector('#hud').classList.remove('collapsed')); await page.tap('button[data-tab="ATTACK"]'); await page.tap('button[data-act="takesel"]');
   console.log('debug', await ev(() => { const g = window.game; return JSON.stringify({ sel: g.selected?.label, alive: g.selected?.alive, th: g.pilot.th?.label, feed: [...document.querySelectorAll('#feed .toast')].slice(0, 3).map(t => t.textContent) }); }));
   ok(await ev(() => window.game.pilot.th?.kind === 'jetdrone'), 'take control of selected in-flight drone');

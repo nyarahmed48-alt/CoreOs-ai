@@ -42,7 +42,7 @@ export function facadeMaterial(style: FacadeStyle): THREE.MeshStandardMaterial {
 export function roofMaterial(key: RoofKey): THREE.MeshStandardMaterial {
   if (matCache.has(key)) return matCache.get(key)!;
   const o: Record<RoofKey, THREE.MeshStandardMaterialParameters> = {
-    roofDark: { color: 0x55565a, roughness: 0.92 }, roofLight: { color: 0xb9b6ad, roughness: 0.88 },
+    roofDark: { color: 0x4a4b4f, roughness: 0.92 }, roofLight: { color: 0x8f8c85, roughness: 0.9 },
     roofTile: { color: 0x9a4a32, roughness: 0.75 }, domeCopper: { color: 0x5f9c88, metalness: 0.55, roughness: 0.4 },
     domeWhite: { color: 0xece6d8, roughness: 0.5 }, domeGold: { color: 0xc9a54a, metalness: 1, roughness: 0.28 },
   };

@@ -51,6 +51,7 @@ export class WaveDirector {
     this.preset = p; this.wave++; this.state = 'ACTIVE'; this.t = 0; this.quietT = 0; this.plan = this.build(p);
     this.game.events.emit('waveStart', this.wave, p);
     this.game.sirens.set('INCOMING');
+    if (p !== 'SANDBOX') this.game.ui.toast('Threats inbound — follow the arrows, or tap “2 Wave Chase” to ride along', 'info');
   }
   end(report = true) {
     if (this.state !== 'ACTIVE') return;

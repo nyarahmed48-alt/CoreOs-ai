@@ -41,7 +41,8 @@ export class Post {
     this.composer?.dispose(); this.composer = undefined; this.enabled = post;
     if (!post) return;
     // multisampled HDR target so post-processing keeps MSAA edges
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    const gl = this.renderer.getContext(); const canMS = this.renderer.capabilities.isWebGL2 && !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: canMS ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: canMS ? 4 : 0 });
     const c = new EffectComposer(this.renderer, rt); c.addPass(new RenderPass(this.scene, this.camera));
     if (bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.38, 0.4, 2.0); c.addPass(this.bloom); } else this.bloom = undefined;
     this.fx = new ShaderPass(FX); c.addPass(this.fx); c.addPass(new OutputPass());
