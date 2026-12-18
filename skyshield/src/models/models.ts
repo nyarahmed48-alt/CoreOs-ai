@@ -228,7 +228,7 @@ export function carGlassGeometry(kind: 'sedan' | 'suv' | 'bus' | 'truck'): THREE
   return k.buildGeometry();
 }
 
-export type ServiceKind = 'fire' | 'ladder' | 'police' | 'ems' | 'dot' | 'utility';
+export type ServiceKind = 'fire' | 'ladder' | 'police' | 'ems' | 'dot' | 'utility' | 'engineer';
 export function serviceVehicle(kind: ServiceKind): Model { return cached('svc' + kind, () => {
   const k = new Kit(); const lights: THREE.Mesh[] = [];
   let L = 5, W = 2.2, cabH = 2.4;
@@ -252,6 +252,11 @@ export function serviceVehicle(kind: ServiceKind): Model { return cached('svc' +
       k.box(W, 0.9, L - 2.6, MAT.amberPaint, 0, 1.2, -1.3); k.box(2.2, 1.3, 0.15, MAT.gunmetal, 0, 2.6, -L / 2 + 0.4);
       for (let i = 0; i < 5; i++) { const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.14, 8), EMIT.amber); lamp.position.set(-0.8 + i * 0.4, 2.6, -L / 2 + 0.31); lamp.rotation.y = Math.PI; nm(lamp, 'arrow'); lights.push(lamp); }
       bar(L / 2 - 1.2, 2.7, 2, EMIT.amber, EMIT.amber); break;
+    case 'engineer': L = 9.5; W = 2.5; // heavy engineering rig: cab, crane boom, tool lockers, cable drum
+      k.box(W, 2.2, 2.6, MAT.amberPaint, 0, 1.75, L / 2 - 1.3); k.box(W - 0.1, 0.9, 0.3, MAT.glass, 0, 2.3, L / 2 - 0.05);
+      k.box(W, 1.4, L - 2.8, MAT.white, 0, 1.4, -1.4); for (let i = 0; i < 3; i++) k.box(0.05, 1.1, 1.6, MAT.amberPaint, W / 2 + 0.01, 1.4, -3.4 + i * 1.9);
+      k.cyl(0.9, 0.9, 1.6, MAT.gunmetal, 0, 2.9, -3.2, 0, 0, Math.PI / 2, 14); k.box(0.5, 0.5, 6.5, MAT.amberPaint, 0, 3.4, 0.2, -0.35); k.box(0.4, 1.4, 0.4, MAT.gunmetal, 0, 2.4, -1.4);
+      bar(L / 2 - 1.2, 2.95, 2.1, EMIT.amber, EMIT.white); break;
     case 'utility': L = 7; W = 2.3; k.box(W, 2, 2.4, MAT.white, 0, 1.6, L / 2 - 1.2); k.box(W, 1.8, L - 2.6, MAT.white, 0, 1.6, -1.3);
       k.cyl(0.25, 0.25, 4, MAT.amberPaint, 0, 3, -1.5, 0.9); bar(L / 2 - 1.2, 2.7, 1.8, EMIT.amber, EMIT.amber); break;
   }
@@ -296,3 +301,66 @@ export function trafficCone(): THREE.Group { return cachedGroup('cone', () => { 
 export function roadClosedSign(): THREE.Group { return cachedGroup('sign', () => { const k = new Kit(); k.box(0.08, 1.6, 0.08, MAT.darkSteel, -1.1, 0.8, 0); k.box(0.08, 1.6, 0.08, MAT.darkSteel, 1.1, 0.8, 0); k.box(2.6, 0.9, 0.08, EMIT.amber, 0, 1.6, 0); return k.build(false); }); }
 const gcache = new Map<string, THREE.Group>();
 function cachedGroup(key: string, make: () => THREE.Group) { if (!gcache.has(key)) gcache.set(key, make()); return instance(gcache.get(key)!); }
+
+// ---------------- ADDITIONAL AIRFRAMES ----------------
+/** FPV racing kamikaze quad: X-frame, camera pod, strapped warhead. */
+export function fpvDrone(): Model { return cached('fpv', () => {
+  const k = new Kit();
+  k.box(0.22, 0.06, 0.3, MAT.gunmetal); k.box(0.12, 0.1, 0.14, MAT.glass, 0, 0.04, 0.16, -0.4); k.cyl(0.07, 0.07, 0.32, MAT.olive, 0, -0.09, -0.02, Math.PI / 2, 0, 0, 8);
+  for (const a of [0.785, -0.785, 2.356, -2.356]) k.box(0.035, 0.025, 0.42, MAT.gunmetal, Math.sin(a) * 0.15, 0, Math.cos(a) * 0.15, 0, a, 0);
+  const root = k.build(); const spin: THREE.Object3D[] = [];
+  for (const a of [0.785, -0.785, 2.356, -2.356]) { const p = propeller(0.13); p.position.set(Math.sin(a) * 0.29, 0.05, Math.cos(a) * 0.29); nm(p, 'prop'); root.add(p); spin.push(p); }
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), EMIT.green); l.position.set(0, 0.05, -0.16); root.add(l);
+  root.scale.setScalar(3);
+  return { root, spin };
+}); }
+
+/** VTOL quadplane: fixed wing, four lift rotors on booms, pusher prop, belly bombs. */
+export function vtolDrone(): Model { return cached('vtol', () => {
+  const k = new Kit();
+  k.lathe([[0, -1.4], [0.22, -1.2], [0.3, 0], [0.25, 1.1], [0, 1.5]], MAT.droneGrey); k.parts[0].g.rotateX(Math.PI / 2);
+  k.wing(0.55, 0.35, 2.4, 0.15, 0.05, MAT.droneGrey, 0.2, 0.15, 0.3);
+  for (const x of [-0.9, 0.9]) k.box(0.08, 0.08, 2.4, MAT.gunmetal, x, 0.15, 0);
+  k.wing(0.35, 0.25, 0.5, 0.1, 0.04, MAT.droneGrey, 0.9, 0.35, -1.1, false, 1.3); k.wing(0.35, 0.25, 0.5, 0.1, 0.04, MAT.droneGrey, -0.9, 0.35, -1.1, false, 1.3);
+  k.cyl(0.07, 0.07, 0.5, MAT.olive, 0, -0.3, 0.2, Math.PI / 2, 0, 0, 8);
+  const root = k.build(); const spin: THREE.Object3D[] = [];
+  for (const [x, z] of [[-0.9, 1.1], [0.9, 1.1], [-0.9, -1.1], [0.9, -1.1]]) { const p = propeller(0.42); p.position.set(x, 0.24, z); nm(p, 'prop'); root.add(p); spin.push(p); }
+  const pp = propeller(0.32); pp.rotation.x = Math.PI / 2; pp.position.set(0, 0, -1.5); nm(pp, 'prop'); root.add(pp); spin.push(pp);
+  root.scale.setScalar(1.8);
+  return { root, spin };
+}); }
+
+/** Incendiary loitering munition: red-striped delta with thermite canisters under the wings. */
+export function fireDrone(): Model { return cached('firedrone', () => {
+  const k = new Kit(); const red = MAT.fireRed;
+  k.cyl(0.2, 0.24, 2.6, MAT.olive, 0, 0, 0, Math.PI / 2); k.cone(0.2, 0.5, red, 0, 0, 1.55, Math.PI / 2);
+  k.wing(2.1, 0.25, 1.3, 1.5, 0.05, MAT.olive, 0.15, 0, 0.9);
+  for (const x of [-0.75, 0.75]) { k.cyl(0.11, 0.11, 0.9, red, x, -0.14, 0.1, Math.PI / 2, 0, 0, 10); k.cone(0.11, 0.22, red, x, -0.14, 0.66, Math.PI / 2, 0, 0, 10); }
+  for (const z of [0.6, -0.2]) k.cyl(0.215, 0.215, 0.14, MAT.amberPaint, 0, 0, z, Math.PI / 2);
+  k.cyl(0.13, 0.15, 0.3, MAT.gunmetal, 0, 0, -1.4, Math.PI / 2);
+  const root = k.build();
+  const p = propeller(0.42); p.rotation.x = Math.PI / 2; p.position.set(0, 0, -1.6); nm(p, 'prop'); root.add(p);
+  root.scale.setScalar(1.6);
+  return { root, spin: [p] };
+}); }
+
+/** Cluster-munition rocket: segmented dispenser casing. */
+export function clusterRocket(): Model { return cached('cluster', () => {
+  const k = missileBody(5.2, 0.15, MAT.olive, MAT.darkSteel, 0.14);
+  for (let i = 0; i < 5; i++) k.cyl(0.158, 0.158, 0.06, MAT.amberPaint, 0, 0, 1.6 - i * 0.45, Math.PI / 2, 0, 0, 12);
+  return withFlame(k, 5.2, 0.13, 0.8);
+}); }
+/** Anti-radiation missile: slim body, mid-body delta wings, seeker band. */
+export function antiRadMissile(): Model { return cached('arm', () => {
+  const k = missileBody(4.2, 0.13, MAT.white, MAT.white, 0.2, true, false);
+  k.wing(0.9, 0.2, 0.35, 0.55, 0.03, MAT.white, 0.13, 0, 0.6); k.wing(0.9, 0.2, 0.35, 0.55, 0.03, MAT.white, 0.0, 0.13, 0.6, false, Math.PI / 2);
+  k.cyl(0.135, 0.135, 0.12, MAT.amberPaint, 0, 0, 1.2, Math.PI / 2, 0, 0, 12);
+  return withFlame(k, 4.2, 0.12, 0.9);
+}); }
+/** Incendiary missile: bulbous thermite payload with red bands. */
+export function fireMissile(): Model { return cached('firemissile', () => {
+  const k = missileBody(5.6, 0.22, MAT.olive, MAT.darkSteel, 0.12);
+  k.sphere(0.32, MAT.fireRed, 0, 0, 1.9, 1, 1, 1.6, 14);
+  for (const z of [1.2, 0.8]) k.cyl(0.225, 0.225, 0.1, MAT.fireRed, 0, 0, z, Math.PI / 2, 0, 0, 12);
+  return withFlame(k, 5.6, 0.2, 0.9);
+}); }

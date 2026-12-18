@@ -4,10 +4,13 @@ import type { Threat, ThreatKind } from './threats';
 import { THREATS } from './threats';
 import { clamp, damp } from '../core/rng';
 
-export const PILOTABLE: ThreatKind[] = ['micro', 'loiter', 'jetdrone', 'heavy', 'stealth'];
+export const PILOTABLE: ThreatKind[] = ['micro', 'fpv', 'loiter', 'firedrone', 'vtol', 'jetdrone', 'heavy', 'stealth'];
 interface Handling { turn: number; pitchRate: number; maxPitch: number; minSpeed: number; boost: number; size: number }
 const HANDLING: Record<string, Handling> = {
   micro:    { turn: 1.8, pitchRate: 1.6, maxPitch: 1.3, minSpeed: 0, boost: 1.7, size: 3 },
+  fpv:      { turn: 2.4, pitchRate: 2.2, maxPitch: 1.4, minSpeed: 0, boost: 1.8, size: 3 },
+  firedrone:{ turn: 0.95, pitchRate: 1.0, maxPitch: 1.1, minSpeed: 22, boost: 1.6, size: 6 },
+  vtol:     { turn: 0.9, pitchRate: 0.8, maxPitch: 0.8, minSpeed: 0, boost: 1.5, size: 9 },
   loiter:   { turn: 0.95, pitchRate: 1.0, maxPitch: 1.1, minSpeed: 22, boost: 1.6, size: 6 },
   jetdrone: { turn: 0.8, pitchRate: 0.9, maxPitch: 1.1, minSpeed: 90, boost: 1.5, size: 8 },
   heavy:    { turn: 0.35, pitchRate: 0.4, maxPitch: 0.5, minSpeed: 35, boost: 1.3, size: 18 },
@@ -51,14 +54,14 @@ export class Pilot {
   /** Primary weapon: glide bomb for bombers, terminal strike for kamikaze drones. */
   fire() {
     const th = this.th; if (!th || !th.alive) return; const g = this.game; const aim = this.aimPoint();
-    if (th.kind === 'heavy' || th.kind === 'stealth') {
+    if (th.kind === 'heavy' || th.kind === 'stealth' || th.kind === 'vtol') {
       if (th.bombs <= 0) { g.ui.toast('No bombs left — crash it or exit', 'warn'); return; }
       th.bombs--; const target = g.targetAt(aim ?? th.pos.clone().setY(0));
       const b = g.threats.spawn('bomb', target, 0, th.pos.clone().add(new THREE.Vector3(0, -3, 0))); b.vel.copy(th.vel).multiplyScalar(0.6); b.detected = th.detected;
       g.ui.toast(`💣 Bomb away → ${target.label} (${th.bombs} left)`, 'alert'); g.audio.ui('click');
     } else this.detonate();
   }
-  detonate() { const th = this.th; if (!th || !th.alive) return; th.lostTo = 'impact'; if (th.kind === 'heavy' || th.kind === 'stealth') this.game.threats.detonate(th, 18, 200); else this.game.threats.detonate(th); }
+  detonate() { const th = this.th; if (!th || !th.alive) return; th.lostTo = 'impact'; if (th.kind === 'heavy' || th.kind === 'stealth' || th.kind === 'vtol') this.game.threats.detonate(th, 18, 200); else this.game.threats.detonate(th); }
 
   /** Where the centre crosshair hits the city (height-field ray march). */
   aimPoint(): THREE.Vector3 | undefined {
@@ -81,13 +84,13 @@ export class Pilot {
     const boost = this.boosting || k.has('shift');
     this.yaw -= sx * h.turn * dt;
     this.pitch = clamp(this.pitch + sy * h.pitchRate * dt, -h.maxPitch, h.maxPitch);
-    if (Math.abs(sy) < 0.05) this.pitch = damp(this.pitch, 0, th.kind === 'micro' ? 2 : 0.3, dt); // auto-level
+    if (Math.abs(sy) < 0.05) this.pitch = damp(this.pitch, 0, th.kind === 'micro' || th.kind === 'fpv' ? 2 : 0.3, dt); // auto-level
     this.roll = damp(this.roll, -sx * (th.kind === 'micro' ? 0.35 : 0.7), 4, dt);
     const vmax = th.def.speed * (boost ? h.boost : 1); const want = h.minSpeed + (vmax - h.minSpeed) * this.throttle;
     this.speed = damp(this.speed, want, 1.2, dt);
     const cp = Math.cos(this.pitch);
     th.vel.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).multiplyScalar(this.speed);
-    if (th.kind === 'micro' && this.speed < 2) th.vel.y = sy * 6; // hover & climb in place
+    if ((th.kind === 'micro' || th.kind === 'fpv' || th.kind === 'vtol') && this.speed < 2) th.vel.y = sy * 6; // hover & climb in place
     th.pos.addScaledVector(th.vel, dt); th.pos.y = Math.min(th.pos.y, 6000);
     const r = th.model.root; r.position.copy(th.pos); r.rotation.set(-this.pitch, this.yaw, this.roll, 'YXZ'); r.visible = !this.fpv;
     if (th.kind === 'jetdrone' && boost && Math.random() < dt * 30) g.fx.trail(th.pos, 0.7, 'contrail');

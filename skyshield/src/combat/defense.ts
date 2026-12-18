@@ -17,8 +17,8 @@ export const BATTERY_SPEC: Record<BatteryKind, { name: string; range: number; mi
   abm:    { name: 'Upper-Tier ABM', range: 95000, minAlt: 3500, maxAlt: 90000, speed: 2700, ammo: 6, fireInterval: 3, life: 55, killR: 24, hp: 400 },
 };
 const PK: Record<Exclude<BatteryKind, 'ciws'>, Partial<Record<ThreatKind, number>>> = {
-  shorad: { micro: 0.85, loiter: 0.88, heavy: 0.82, jetdrone: 0.62, stealth: 0.4, rocket: 0.55, cruise: 0.78, supersonic: 0.35, bomb: 0.75 },
-  mrsam: { micro: 0.6, loiter: 0.72, heavy: 0.92, jetdrone: 0.86, stealth: 0.65, rocket: 0.45, cruise: 0.86, supersonic: 0.76, ballistic: 0.35, hypersonic: 0.2, bomb: 0.7 },
+  shorad: { fpv: 0.6, firedrone: 0.85, vtol: 0.85, cluster: 0.45, firemissile: 0.5, arm: 0.3, micro: 0.85, loiter: 0.88, heavy: 0.82, jetdrone: 0.62, stealth: 0.4, rocket: 0.55, cruise: 0.78, supersonic: 0.35, bomb: 0.75 },
+  mrsam: { fpv: 0.35, firedrone: 0.75, vtol: 0.9, cluster: 0.5, firemissile: 0.55, arm: 0.62, micro: 0.6, loiter: 0.72, heavy: 0.92, jetdrone: 0.86, stealth: 0.65, rocket: 0.45, cruise: 0.86, supersonic: 0.76, ballistic: 0.35, hypersonic: 0.2, bomb: 0.7 },
   abm: { ballistic: 0.86, hypersonic: 0.6, supersonic: 0.35 },
 };
 const COST: Record<BatteryKind, number> = { ciws: 0, shorad: 1, mrsam: 3, abm: 10 };

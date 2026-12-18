@@ -17,12 +17,14 @@ export interface Settings {
   quality: Quality; npc: NpcMode; timeOfDay: number; weather: Weather; uiScale: number;
   dynamicRes: boolean; rerouting: boolean; autoDirector: boolean; volume: number; pip: boolean;
   panelW: number; panelRight: boolean; panelOpen: boolean; radarOpen: boolean;
+  /** emergency vehicles per station */ fleet: Record<'fire' | 'ladder' | 'police' | 'ems' | 'dot' | 'utility' | 'engineer', number>; svcHighlight: boolean; autoRebuild: boolean; autoSirens: boolean;
 }
 
 export const defaultSettings = (): Settings => ({
   quality: detectQuality(), npc: 'ENABLED', timeOfDay: -1, weather: 'CLEAR', uiScale: 1,
   dynamicRes: true, rerouting: true, autoDirector: false, volume: 0.8, pip: false,
   panelW: 340, panelRight: false, panelOpen: innerWidth >= 900, radarOpen: true,
+  fleet: { fire: 2, ladder: 1, police: 3, ems: 4, dot: 6, utility: 3, engineer: 2 }, svcHighlight: true, autoRebuild: true, autoSirens: true,
 });
 
 function detectQuality(): Quality {

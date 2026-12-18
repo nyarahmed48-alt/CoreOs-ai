@@ -4,18 +4,22 @@ import { serviceVehicle, ServiceKind, Model, jerseyBarrier, trafficCone, roadClo
 import type { Facility } from '../world/infrastructure';
 import type { REdge } from './roads';
 import { rand } from '../core/rng';
+const REPAIRABLE = ['powerplant', 'substation', 'gasfield', 'tankfarm', 'water', 'comms'];
 import { Kit, MAT } from '../models/kit';
 
-type IncType = 'fire' | 'collapse' | 'casualty' | 'road' | 'reopen' | 'repair';
+let bTex: THREE.Texture | undefined;
+function beaconTex() { if (bTex) return bTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(255,255,255,0.85)'); g.addColorStop(0.5, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(255,255,255,0.95)'; x.fillRect(26, 14, 12, 36); x.fillRect(14, 26, 36, 12); return (bTex = new THREE.CanvasTexture(c)); }
+
+type IncType = 'fire' | 'collapse' | 'casualty' | 'road' | 'reopen' | 'repair' | 'manual' | 'engineer';
 interface Incident { id: number; type: IncType; pos: THREE.Vector3; fireId?: number; edge?: REdge; casualties: number; created: number; units: Unit[]; done: boolean; facility?: Facility; label: string }
 interface Unit {
-  id: number; kind: ServiceKind; model: Model; home: Facility; state: 'idle' | 'enroute' | 'onscene' | 'transport' | 'returning';
+  id: number; kind: ServiceKind; model: Model; home: Facility; base: Facility; beacon: THREE.Sprite; retire: boolean; leader?: Unit; slot?: number; state: 'idle' | 'enroute' | 'onscene' | 'transport' | 'returning' | 'escort';
   path: THREE.Vector3[]; pi: number; pos: THREE.Vector3; yaw: number; inc?: Incident; workT: number; carrying: number; dispatchedAt: number; crew?: THREE.Group; speed: number;
 }
 
 /** Fire / Police / EMS / DOT / Utility dispatch and on-scene behaviour. */
 export class Emergency {
-  units: Unit[] = []; incidents: Incident[] = []; private nextId = 1; private thinkT = 0; private flashT = 0;
+  units: Unit[] = []; incidents: Incident[] = []; private nextId = 1; private nextUnit = 1; private thinkT = 0; private flashT = 0;
   closures = new Map<number, THREE.Group>(); pendingClose = new Set<number>(); manualClosed = new Set<number>();
   stats = { responses: 0, responseSum: 0, transported: 0, firesOut: 0 };
   private v = new THREE.Vector3(); private water: THREE.Vector3[] = [];
@@ -28,17 +32,27 @@ export class Emergency {
     game.events.on('roadBlocked', (e: REdge) => this.requestClose(e, false));
   }
 
-  build() {
-    const g = this.game;
-    const spawn = (kind: ServiceKind, home: Facility, k: number) => {
-      const model = serviceVehicle(kind); const pos = home.pos.clone().setY(0).add(new THREE.Vector3(-home.w * 0.25 + k * 7, 0, home.d * 0.38)); model.root.position.copy(pos); g.scene.add(model.root);
-      this.units.push({ id: this.units.length, kind, model, home, state: 'idle', path: [], pi: 0, pos, yaw: 0, workT: 0, carrying: 0, dispatchedAt: 0, speed: kind === 'fire' || kind === 'ladder' ? 20 : 25 });
-    };
-    for (const f of g.infra.byKind('fire')) { spawn('fire', f, 0); spawn('fire', f, 1); spawn('ladder', f, 2); }
-    for (const f of g.infra.byKind('police')) for (let k = 0; k < 3; k++) spawn('police', f, k);
-    for (const f of g.infra.byKind('hospital')) for (let k = 0; k < 4; k++) spawn('ems', f, k);
-    for (const f of g.infra.byKind('dot')) { for (let k = 0; k < 6; k++) spawn('dot', f, k); spawn('utility', f, 6); spawn('utility', f, 7); spawn('utility', f, 8); }
+  private homes(kind: ServiceKind): Facility[] { const g = this.game.infra; return kind === 'fire' || kind === 'ladder' ? g.byKind('fire') : kind === 'police' ? g.byKind('police') : kind === 'ems' ? g.byKind('hospital') : g.byKind('dot'); }
+  static LABEL: Record<ServiceKind, string> = { fire: '🚒 Fire engines', ladder: '🚒 Ladder trucks', police: '🚓 Police cars', ems: '🚑 Ambulances', dot: '🚧 DOT trucks', utility: '🔧 Utility crews', engineer: '🛠 Engineering rigs' };
+  private spawn(kind: ServiceKind, home: Facility) {
+    const g = this.game; const k = this.units.filter(u => u.base === home).length;
+    const model = serviceVehicle(kind); model.root.scale.setScalar(1.15);
+    const pos = home.pos.clone().setY(0).add(new THREE.Vector3(-home.w * 0.32 + (k % 7) * 7.5, 0, home.d * 0.38 - Math.floor(k / 7) * 10)); model.root.position.copy(pos); g.scene.add(model.root);
+    const col = { fire: 0xff2a1a, ladder: 0xff2a1a, police: 0x3a6bff, ems: 0xffffff, dot: 0xffa020, utility: 0xffe040, engineer: 0xffc020 }[kind];
+    const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: beaconTex(), color: col, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); beacon.renderOrder = 19; beacon.visible = false; g.scene.add(beacon);
+    this.units.push({ id: this.nextUnit++, kind, model, home, base: home, state: 'idle', path: [], pi: 0, pos, yaw: 0, workT: 0, carrying: 0, dispatchedAt: 0, speed: kind === 'fire' || kind === 'ladder' || kind === 'engineer' ? 20 : 25, beacon, retire: false });
   }
+  build() { const f = this.game.settings.fleet; for (const k of Object.keys(f) as ServiceKind[]) this.setFleet(k, f[k], false); }
+  /** Change how many vehicles of a kind each station has. Extra idle vehicles leave at once; busy ones retire when back at base. */
+  setFleet(kind: ServiceKind, n: number, announce = true) {
+    for (const home of this.homes(kind)) {
+      const mine = this.units.filter(u => u.kind === kind && u.base === home && !u.retire);
+      for (let i = mine.length; i < n; i++) this.spawn(kind, home);
+      const extra = mine.length - n; if (extra > 0) for (const u of mine.sort((a, b) => (a.state === 'idle' ? 0 : 1) - (b.state === 'idle' ? 0 : 1)).slice(0, extra)) { if (u.state === 'idle') this.dispose(u); else u.retire = true; }
+    }
+    if (announce) this.game.ui.toast(`${Emergency.LABEL[kind]}: ${n} per station`, 'info');
+  }
+  private dispose(u: Unit) { this.game.scene.remove(u.model.root, u.beacon); if (u.crew) this.game.scene.remove(u.crew); if (u.inc) u.inc.units = u.inc.units.filter(x => x !== u); this.units = this.units.filter(x => x !== u); }
 
   add(type: IncType, pos: THREE.Vector3, o: Partial<Incident> = {}): Incident {
     const inc: Incident = { id: this.nextId++, type, pos: pos.clone(), casualties: 0, created: this.game.time, units: [], done: false, label: type, ...o };
@@ -71,6 +85,49 @@ export class Emergency {
     this.game.events.emit('roadClosed', e);
   }
   private removeBarriers(e: REdge) { const g = this.closures.get(e.id); if (g) this.game.scene.remove(g); this.closures.delete(e.id); e.closedDOT = false; e.dotAssigned = false; this.game.events.emit('roadOpened', e); }
+
+  // ---------------- player dispatch
+  /** Send the nearest available unit of a kind to any map point. It works on whatever it finds there, then holds position. */
+  dispatchTo(kind: ServiceKind | 'convoy', p: THREE.Vector3): string {
+    if (kind === 'convoy') { const f = this.game.infra.list.filter(x => REPAIRABLE.includes(x.kind)).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0]; return f ? this.sendEngineers(f) : 'No facility to repair'; }
+    const u = this.nearestIdle([kind], p) ?? this.nearestAny(kind, p); if (!u) return `No ${Emergency.LABEL[kind].slice(3).toLowerCase()} available — raise the fleet size`;
+    if (u.inc) u.inc.units = u.inc.units.filter(x => x !== u); if (u.state === 'transport') return 'Unit busy transporting patients';
+    const inc = this.add('manual', p.clone().setY(0), { label: `Manual dispatch: ${Emergency.LABEL[kind].slice(3)}` }); this.dispatch(u, inc);
+    return `${Emergency.LABEL[kind].split(' ')[0]} dispatched — ${Math.round(u.pos.distanceTo(p))} m away`;
+  }
+  /** Engineering rig with police, fire and ambulance escort to repair a power / gas / water / comms facility. */
+  sendEngineers(f: Facility): string {
+    const lead = this.nearestIdle(['engineer'], f.pos); if (!lead) return 'No engineering rig available — raise the fleet size';
+    const inc = this.add('engineer', f.pos.clone().setY(0), { facility: f, label: `Engineers → ${f.name}` }); this.dispatch(lead, inc);
+    let slot = 0; for (const k of ['police', 'fire', 'ems'] as ServiceKind[]) { const e = this.nearestIdle([k], lead.pos); if (!e) continue; if (e.inc) e.inc.units = e.inc.units.filter(x => x !== e); e.inc = undefined; e.state = 'escort'; e.leader = lead; e.slot = ++slot; e.workT = 0; e.path = []; e.pi = 0; }
+    return `🛠 Engineering convoy (${slot} escorts) heading to ${f.name}`;
+  }
+  /** Recall every unit you dispatched manually (and escorts). */
+  recall() { let n = 0; for (const u of this.units) if ((u.inc && (u.inc.type === 'manual' || u.inc.type === 'engineer')) || u.state === 'escort') { if (u.inc) u.inc.done = true; u.leader = undefined; this.goHome(u); n++; } return n; }
+  private nearestAny(kind: ServiceKind, p: THREE.Vector3) { return this.units.filter(u => u.kind === kind && u.state !== 'escort' && u.state !== 'transport').sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0]; }
+
+  /** Escorts drive in convoy behind their leader, then form a perimeter on scene. */
+  private follow(u: Unit, dt: number) {
+    const l = u.leader; const g = this.game;
+    if (!l || !this.units.includes(l) || l.state === 'returning' || l.state === 'idle') { u.leader = undefined; this.goHome(u); return; }
+    const fwd = new THREE.Vector3(Math.sin(l.yaw), 0, Math.cos(l.yaw)); let tgt: THREE.Vector3;
+    if (l.state === 'onscene') { const a = (u.slot ?? 1) * 2.1; tgt = l.pos.clone().add(new THREE.Vector3(Math.cos(a) * 22, 0, Math.sin(a) * 22)); }
+    else tgt = l.pos.clone().addScaledVector(fwd, -(11 + (u.slot ?? 1) * 11));
+    // far from the convoy: drive the road network to rendezvous
+    if (tgt.distanceTo(u.pos) > 90) { const end = u.path[u.path.length - 1]; if (!end || u.pi >= u.path.length || end.distanceTo(l.pos) > 120) { u.path = this.route(u.pos, l.pos); u.pi = u.path.length > 2 && u.path[1].distanceTo(u.pos) < u.path[0].distanceTo(u.path[1]) ? 1 : 0; }
+      const saved = u.speed; u.speed = saved * 1.3; const st = u.state; u.state = 'enroute'; this.drive(u, dt); u.state = st; u.speed = saved; return; }
+    const d = tgt.sub(u.pos); d.y = 0; const dist = d.length();
+    if (dist > 1.5) { const sp = Math.min(u.speed * 1.25, dist * 1.8) * dt; const wy = Math.atan2(d.x, d.z); let dy = wy - u.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.yaw += dy * Math.min(1, dt * 5); u.pos.x += Math.sin(u.yaw) * sp; u.pos.z += Math.cos(u.yaw) * sp; u.model.root.position.set(u.pos.x, 0.1, u.pos.z); u.model.root.rotation.y = u.yaw; }
+    if (l.state === 'onscene' && (u.kind === 'fire' || u.kind === 'ladder')) { const f = g.fx.fires.filter(x => x.pos.distanceTo(u.pos) < 160).sort((a, b) => a.pos.distanceTo(u.pos) - b.pos.distanceTo(u.pos))[0]; if (f) this.spray(u, f); }
+  }
+  private spray(u: Unit, f: { pos: THREE.Vector3; radius: number; suppress: number }) {
+    const g = this.game; f.suppress += u.kind === 'ladder' ? 1.4 : 1;
+    const nozzle = this.v.copy(u.pos).setY(u.kind === 'ladder' ? 14 : 3);
+    const pres = g.infra.water; const dir = f.pos.clone().sub(nozzle); const dist = dir.length(); dir.normalize();
+    const flight = Math.max(0.6, dist / (28 * (0.4 + 0.6 * pres)));
+    for (let k = 0; k < 3; k++) g.fx.smoke.emit({ x: nozzle.x, y: nozzle.y, z: nozzle.z, vx: dir.x * dist / flight + rand(-1, 1), vy: dir.y * dist / flight + 9.81 * flight * 0.5 * 0.4 + rand(-1, 1), vz: dir.z * dist / flight + rand(-1, 1), life: flight * 1.2, size0: 0.6, size1: 2.4 * pres + 0.4, r: 0.85, g: 0.92, b: 1, a: 0.55 * (0.3 + pres), a1: 0, grav: 0.4, drag: 0.1, wind: 0.05, fadeIn: 0.02 });
+    if (Math.random() < 0.05) g.fx.trail(f.pos, f.radius * 0.4, 'steam');
+  }
 
   // ---------------- dispatch
   private dispatch(u: Unit, inc: Incident) {
@@ -108,16 +165,22 @@ export class Emergency {
     }
     // movement & on-scene work
     const flash = Math.floor(this.flashT * 5) % 2 === 0;
-    for (const u of this.units) {
-      const lit = u.state === 'enroute' || u.state === 'onscene' || u.state === 'transport';
+    const cam = g.camera.position; const show = g.settings.svcHighlight;
+    for (const u of [...this.units]) {
+      const lit = u.state === 'enroute' || u.state === 'onscene' || u.state === 'transport' || u.state === 'escort';
+      { const b = u.beacon; const d = cam.distanceTo(u.pos); b.visible = show && lit && d > 70; if (b.visible) { b.position.copy(u.pos).setY(9); b.scale.setScalar(Math.min(d * 0.017, 140)); const m = b.material as THREE.SpriteMaterial; m.opacity = flash ? 1 : 0.45;
+        if (u.kind === 'police') m.color.setHex(flash ? 0xff2020 : 0x2a5bff); } }
       if (u.model.lights) for (const l of u.model.lights) l.visible = lit && (l.name.startsWith('lbA') ? flash : l.name.startsWith('lbB') ? !flash : true);
       if (u.state === 'enroute' || u.state === 'transport' || u.state === 'returning') this.drive(u, dt);
       else if (u.state === 'onscene') this.work(u, dt);
-      if (u.crew) u.crew.visible = u.state === 'onscene';
+      else if (u.state === 'escort') this.follow(u, dt);
+      if (u.crew) u.crew.visible = u.state === 'onscene' || (u.state === 'escort' && u.leader?.state === 'onscene');
     }
   }
 
   private drive(u: Unit, dt: number) {
+    // engineering rig waits for its escort to form up before setting off (max 45 s)
+    if (u.kind === 'engineer' && u.state === 'enroute' && this.game.time - u.dispatchedAt < 45 && this.units.some(e => e.leader === u && e.pos.distanceTo(u.pos) > 60)) return;
     const tgt = u.path[u.pi]; if (!tgt) { this.arrive(u); return; }
     const d = this.v.copy(tgt).sub(u.pos); d.y = 0; const dist = d.length();
     const stopShort = u.pi === u.path.length - 1 && u.state === 'enroute' ? (u.kind === 'fire' || u.kind === 'ladder' ? 22 : 14) : 0.5;
@@ -131,15 +194,15 @@ export class Emergency {
   }
 
   private arrive(u: Unit) {
-    const g = this.game;
-    if (u.state === 'returning') { u.state = 'idle'; u.inc = undefined; return; }
+    const g = this.game; if (u.leader) { u.path = []; u.pi = 0; return; }
+    if (u.state === 'returning') { u.state = 'idle'; u.inc = undefined; if (u.retire) this.dispose(u); return; }
     if (u.state === 'transport') { // deliver patients to hospital
       const h = u.home; h.occupied = Math.min(h.beds ?? 0, (h.occupied ?? 0) + u.carrying); this.stats.transported += u.carrying; u.carrying = 0;
-      g.events.emit('patientsDelivered', h); u.state = 'idle'; u.inc = undefined; return;
+      g.events.emit('patientsDelivered', h); u.state = 'idle'; u.inc = undefined; if (u.retire) this.dispose(u); return;
     }
     u.state = 'onscene'; u.workT = 0;
     if (u.inc) { this.stats.responses++; this.stats.responseSum += g.time - u.dispatchedAt; }
-    if ((u.kind === 'fire' || u.kind === 'ladder' || u.kind === 'police') && !u.crew) { u.crew = this.crewGroup(u.kind === 'police' ? 0x1c2a44 : 0xc8a64a); g.scene.add(u.crew); }
+    if ((u.kind === 'fire' || u.kind === 'ladder' || u.kind === 'police' || u.kind === 'engineer') && !u.crew) { u.crew = this.crewGroup(u.kind === 'police' ? 0x1c2a44 : u.kind === 'engineer' ? 0xff8a10 : 0xc8a64a); g.scene.add(u.crew); }
     if (u.crew) { u.crew.position.copy(u.pos).add(new THREE.Vector3(Math.cos(u.yaw) * 3.5, 0.1, -Math.sin(u.yaw) * 3.5)); u.crew.rotation.y = u.yaw; }
   }
   private crewGroup(color: number) {
@@ -151,6 +214,8 @@ export class Emergency {
   private work(u: Unit, dt: number) {
     const g = this.game; const inc = u.inc; u.workT += dt;
     if (!inc) { this.goHome(u); return; }
+    if (inc.type === 'manual') { this.workManual(u, inc, dt); return; }
+    if (u.kind === 'engineer') { this.workEngineer(u, inc, dt); return; }
     switch (u.kind) {
       case 'fire': case 'ladder': {
         const f = inc.fireId ? g.fx.fireById(inc.fireId) : undefined;
@@ -184,6 +249,25 @@ export class Emergency {
       }
       case 'utility': { const f = inc.facility; if (!f) { this.release(u); return; } f.repairing = true; if (Math.random() < dt * 2) g.fx.sparks(f.pos.clone().setY(4), 4, 6, true); if (f.hp >= f.maxHp * 0.95) { f.repairing = false; f.tripped = 0; this.release(u); g.events.emit('facilityRepaired', f); } break; }
     }
+  }
+  /** Manually dispatched unit: does its job on whatever is near the point, then stands by until recalled. */
+  private workManual(u: Unit, inc: Incident, dt: number) {
+    const g = this.game; const p = inc.pos;
+    switch (u.kind) {
+      case 'fire': case 'ladder': { const f = g.fx.fires.filter(x => x.pos.distanceTo(u.pos) < 130).sort((a, b) => a.pos.distanceTo(u.pos) - b.pos.distanceTo(u.pos))[0]; if (f) this.spray(u, f); break; }
+      case 'ems': if (u.workT > 12) { u.workT = 0; const n = g.peds.evacuate(p, 110, 4); if (n) { u.carrying = n; const h = g.infra.byKind('hospital').filter(h => g.infra.online(h)).sort((a, b) => a.pos.distanceTo(u.pos) - b.pos.distanceTo(u.pos))[0] ?? u.home; u.home = h; inc.units = inc.units.filter(x => x !== u); inc.done = true; u.inc = undefined; u.state = 'transport'; u.path = this.route(u.pos, h.pos.clone().setY(0).add(new THREE.Vector3(0, 0, h.d * 0.38))); u.pi = 0; } } break;
+      case 'dot': { const { edge, dist } = g.roads.nearestEdge(p.x, p.z); if (dist < 50 && edge.blocked > 0) { edge.blocked -= dt / 18; if (Math.random() < dt * 3) g.fx.dustCloud(g.roads.edgePoint(edge, 0.5).setY(1), 8, 1); if (edge.blocked <= 0 && !this.manualClosed.has(edge.id) && this.closures.has(edge.id)) this.removeBarriers(edge); } break; }
+      case 'utility': case 'engineer': { const f = g.infra.list.filter(x => x.pos.distanceTo(p) < 260).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0]; if (f && f.hp < f.maxHp) { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * (u.kind === 'engineer' ? 0.03 : 0.015) * dt); f.tripped = 0; if (Math.random() < dt * 2) g.fx.sparks(f.pos.clone().setY(4), 4, 6, true); } break; }
+    }
+    if (u.workT > 240 && u.kind !== 'fire' && u.kind !== 'ladder') this.release(u);
+  }
+  /** Engineering rig on site: fast repairs, re-energises substations, recommissions gas tanks and lines. */
+  private workEngineer(u: Unit, inc: Incident, dt: number) {
+    const g = this.game; const f = inc.facility; if (!f) { this.release(u); return; }
+    f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.035 * dt); f.tripped = 0; f.repairing = true;
+    if (f.hp > f.maxHp * 0.6) for (const t of f.tanks) if (!t.alive) { t.alive = true; t.hp = 80; }
+    if (Math.random() < dt * 3) g.fx.sparks(f.pos.clone().add(new THREE.Vector3(rand(-f.w, f.w) * 0.2, rand(2, 8), rand(-f.d, f.d) * 0.2)), 5, 7, f.kind === 'substation' || f.kind === 'powerplant');
+    if (f.hp >= f.maxHp * 0.98) { f.repairing = false; inc.done = true; g.events.emit('facilityRepaired', f); g.ui.toast(`🛠 Engineers restored ${f.name}`, 'good'); this.release(u); }
   }
   private release(u: Unit) { if (u.inc) { u.inc.units = u.inc.units.filter(x => x !== u); if (!u.inc.units.length && (u.inc.type === 'road' || u.inc.type === 'reopen' || u.inc.type === 'repair' || u.inc.type === 'fire')) u.inc.done = true; } this.goHome(u); }
   private goHome(u: Unit) { u.inc = undefined; u.state = 'returning'; u.path = this.route(u.pos, u.home.pos.clone().setY(0).add(new THREE.Vector3(0, 0, u.home.d * 0.38))); u.pi = 0; }

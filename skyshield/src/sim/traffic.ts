@@ -130,6 +130,13 @@ export class Traffic {
       if (d < r * 0.7 && pos.y < 30) { car.state = 'dead'; car.v = 0; this.bodies[car.type].setColorAt(car.slot, this.c.setRGB(0.05, 0.045, 0.04)); this.stats.destroyed++; const p = new THREE.Vector3(car.x, 0, car.z); if (Math.random() < 0.55) this.game.after(rand(0.6, 4.5), () => { this.game.fx.carExplosion(p); this.game.fx.addFire(p.clone().setY(1), 0.6, 4); }); else if (Math.random() < 0.5) this.game.fx.addFire(p.clone().setY(1), 0.5, 4); }
       else if (d < r * 2) { car.hazard = true; car.v = 0; } }
   }
+  /** Incendiary: vehicles in the area catch fire (some fuel tanks go up a little later). */
+  ignite(pos: THREE.Vector3, r: number) {
+    for (const car of this.cars) { if (car.state === 'dead') continue; const d = Math.hypot(car.x - pos.x, car.z - pos.z); if (d > r) continue;
+      car.state = 'dead'; car.v = 0; this.bodies[car.type].setColorAt(car.slot, this.c.setRGB(0.07, 0.05, 0.04)); this.stats.destroyed++; const p = new THREE.Vector3(car.x, 1, car.z);
+      this.game.fx.addFire(p, 0.7, 4); if (Math.random() < 0.4) this.game.after(rand(2, 8), () => this.game.fx.carExplosion(p.clone().setY(0))); }
+    for (const b of this.bodies) if (b.instanceColor) b.instanceColor.needsUpdate = true;
+  }
   /** DOT tow crews clear wrecks during recovery. */
   clearWrecks() { const R = this.game.roads; const cityEdges = R.edges.filter(e => !R.nodes[e.a].offmap && !R.nodes[e.b].offmap); for (const car of this.cars) if (car.state === 'dead') { const e = cityEdges[Math.floor(Math.random() * cityEdges.length)]; this.place(car, e, 1, rand(0, e.len)); this.bodies[car.type].setColorAt(car.slot, this.c.setHex(0x8d9296)); } }
 }

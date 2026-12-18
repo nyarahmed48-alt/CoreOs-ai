@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { Game } from '../core/game';
-import { RNG, clamp } from '../core/rng';
+import { RNG, clamp, rand } from '../core/rng';
 import { Biome } from './biomes';
 import { BuildingDef, genBuilding, Streams, facadeMaterial, roofMaterial, RoofKey, Shape } from './buildings';
 import { FacadeStyle, groundTexture, roadTexture, pavingTexture } from './textures';
 import { RoadGraph, REdge } from '../sim/roads';
-import { MAT } from '../models/kit';
+import { MAT, Kit } from '../models/kit';
 import { terrainMaterial, waterPatch } from './shaders';
 import { Collapse } from './collapse';
 import { streetlightGeometry, treeGeometry, palmGeometry, trafficLightGeometry } from '../models/models';
@@ -13,10 +13,11 @@ import { streetlightGeometry, treeGeometry, palmGeometry, trafficLightGeometry }
 export type FacilityKind = 'powerplant' | 'substation' | 'gasfield' | 'tankfarm' | 'water' | 'comms' | 'hospital' | 'fire' | 'police' | 'dot' | 'school' | 'park';
 export interface FacilitySite { kind: FacilityKind; x: number; z: number; w: number; d: number; district: number; name: string; node: number }
 
-interface Segment { geo: THREE.BufferGeometry; start: number; count: number; orig?: Float32Array }
+interface Segment { geo: THREE.BufferGeometry; start: number; count: number; orig?: Float32Array; origCol?: Float32Array }
 export interface Building {
   def: BuildingDef; hp: number; maxHp: number; state: 0 | 1 | 2 | 3 | 4; // intact, damaged, critical, collapsing, rubble
-  hi: Segment[]; lo: Segment[]; sheltered: number; fire?: number; collapse?: Collapse; hitY?: number;
+  hi: Segment[]; lo: Segment[]; sheltered: number; fire?: number; collapse?: Collapse; hitY?: number; rubble?: THREE.Object3D;
+  rebuild?: { t: number; phase: 'clear' | 'build'; dur: number; grp?: THREE.Group; scaffold?: THREE.Mesh; crane: THREE.Group; rubbleY: number };
 }
 interface Chunk { cx: number; cz: number; hi: THREE.Group; lo: THREE.Group; center: THREE.Vector3 }
 
@@ -37,7 +38,7 @@ export class City {
   parkCenters: THREE.Vector3[] = [];
   walkRects: { x0: number; x1: number; z0: number; z1: number }[] = [];
   districtCount = 5;
-  private rng: RNG;
+  private rng: RNG; calmT = 0; forceRebuild = false; private repairT = 0;
 
   constructor(private game: Game, public biome: Biome, public seed: number) {
     this.rng = new RNG(seed);
@@ -387,11 +388,26 @@ export class City {
     return hit;
   }
 
+  /** Set up to n buildings near p on fire (incendiary weapons). Existing fires spread to an extra spot instead. Returns how many caught. */
+  ignite(p: THREE.Vector3, r: number, n: number): number {
+    const bs = this.buildingsNear(p.x, p.z, r).filter(b => b.state < 3).sort((a, b) => this.distToBuilding(a, p.x, p.z) - this.distToBuilding(b, p.x, p.z)); let made = 0;
+    for (const b of bs) { if (made >= n) break; const d = b.def;
+      const fx = clamp(p.x + (Math.random() - 0.5) * 8, d.x - d.w / 2, d.x + d.w / 2), fz = clamp(p.z + (Math.random() - 0.5) * 8, d.z - d.d / 2, d.z + d.d / 2);
+      const inside = Math.abs(fx - d.x) < d.w / 2 - 0.1 && Math.abs(fz - d.z) < d.d / 2 - 0.1; // landed on the roof
+      const nrm = new THREE.Vector3(fx >= d.x + d.w / 2 - 0.1 ? 1 : fx <= d.x - d.w / 2 + 0.1 ? -1 : 0, 0, fz >= d.z + d.d / 2 - 0.1 ? 1 : fz <= d.z - d.d / 2 + 0.1 ? -1 : 0);
+      const y = inside ? d.h + 0.5 : clamp(p.y > 4 ? p.y : 3 + Math.random() * Math.min(20, d.h * 0.4), 2, d.h - 1); const pt = new THREE.Vector3(fx, y, fz);
+      const ex = b.fire !== undefined ? this.game.fx.fireById(b.fire) : undefined;
+      if (ex) { ex.spots.push(pt); ex.intensity = Math.min(1, ex.intensity + 0.3); }
+      else b.fire = this.game.fx.addFire(pt, 0.8, Math.min(d.w, 14), d.id, false, undefined, nrm);
+      this.soot(b, pt); made++; }
+    return made;
+  }
   /** Soot streak from a window fire: blackens the facade above the burning spot. */
   soot(b: Building, p: THREE.Vector3) { this.scorch(b, p.clone().setY(p.y + 2.5), 5, 0.2); }
   /** Darken vertex colours and push facade vertices inward near the impact (blown-out facade). */
   scorch(b: Building, p: THREE.Vector3, r: number, f: number) {
     for (const seg of [...b.hi, ...b.lo]) {
+      keep(seg);
       const pos = seg.geo.attributes.position as THREE.BufferAttribute, col = seg.geo.attributes.color as THREE.BufferAttribute, nrm = seg.geo.attributes.normal as THREE.BufferAttribute;
       let touched = false;
       for (let i = seg.start; i < seg.start + seg.count; i++) {
@@ -408,7 +424,8 @@ export class City {
   }
 
   private hideSegments(b: Building) {
-    for (const seg of [...b.hi, ...b.lo]) { const pos = seg.geo.attributes.position as THREE.BufferAttribute; for (let i = seg.start; i < seg.start + seg.count; i++) pos.setXYZ(i, b.def.x, -5, b.def.z); pos.needsUpdate = true; }
+    for (const seg of [...b.hi, ...b.lo]) {
+      keep(seg); const pos = seg.geo.attributes.position as THREE.BufferAttribute; for (let i = seg.start; i < seg.start + seg.count; i++) pos.setXYZ(i, b.def.x, -5, b.def.z); pos.needsUpdate = true; }
   }
 
   startCollapse(b: Building) {
@@ -432,6 +449,7 @@ export class City {
     // LOD switch per chunk
     const lodD = this.game.profile.lodDistance;
     for (const c of this.chunks) { const d = cam.position.distanceTo(c.center); const far = d > lodD; c.hi.visible = !far; c.lo.visible = far; }
+    this.reconstruct(dt);
     // collapses: fracture simulation (see collapse.ts)
     for (const b of this.buildings) {
       if (b.state !== 3 || !b.collapse) continue;
@@ -452,9 +470,61 @@ export class City {
     for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); const n = 1 + (Math.random() - 0.5) * 0.35; pos.setXYZ(i, pos.getX(i) * n, y * (0.7 + Math.random() * 0.6), pos.getZ(i) * n); const c = 0.55 + Math.random() * 0.35; cols.push(c, c * 0.97, c * 0.92); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, MAT.rubble); mesh.scale.set(b.def.w * 0.62, h, b.def.d * 0.62); mesh.position.set(b.def.x, 0, b.def.z); mesh.castShadow = mesh.receiveShadow = true;
-    this.rubbleGroup.add(mesh);
+    this.rubbleGroup.add(mesh); b.rubble = mesh;
     this.stampHeight(b.def.x, b.def.z, b.def.w / 2, b.def.d / 2, h, 'set');
     this.game.fx.scatterRubble(b.def.x, b.def.z, b.def.w, b.def.d, Math.min(40, 6 + b.def.h * 0.25));
+  }
+
+  // ------------------------------------------------------------------ RECONSTRUCTION
+  /** When the city is calm, crews repair damaged facades and rebuild collapsed buildings (clear rubble → crane + scaffolding → topped out). */
+  private reconstruct(dt: number) {
+    const g = this.game; const calm = g.waves.state !== 'ACTIVE' && g.threats.active.length === 0 && g.fx.fires.length < 10;
+    this.calmT = calm ? this.calmT + dt : 0;
+    for (const b of this.buildings) if (b.rebuild) this.stepRebuild(b, dt);
+    if (!(this.forceRebuild || (g.settings.autoRebuild && this.calmT > 15))) return;
+    const burning = (b: Building) => b.fire !== undefined && !!g.fx.fireById(b.fire);
+    if (this.buildings.filter(b => b.rebuild).length < (this.forceRebuild ? 6 : 3)) { const next = this.buildings.find(b => b.state === 4 && !b.rebuild && !b.collapse && !burning(b)); if (next) this.beginRebuild(next); }
+    this.repairT -= dt;
+    if (this.repairT <= 0) { this.repairT = this.forceRebuild ? 0.3 : 1.5; const d = this.buildings.find(b => (b.state === 1 || b.state === 2) && !burning(b));
+      if (d) { this.restoreSegments(d); d.hp = d.maxHp; d.state = 0; d.fire = undefined; g.fx.dustCloud(this.tmpV.set(d.def.x, 3, d.def.z), Math.max(d.def.w, d.def.d) * 0.4, 2); } }
+    if (this.forceRebuild && !this.buildings.some(b => b.state === 4 || b.state === 1 || b.state === 2 || b.rebuild)) this.forceRebuild = false;
+  }
+  private beginRebuild(b: Building) {
+    const d = b.def; const crane = towerCrane(d.h + 22); crane.position.set(d.x + d.w / 2 + 4, 0, d.z + d.d / 2 + 4); this.group.add(crane);
+    if (b.fire !== undefined) { this.game.fx.removeFire(b.fire); b.fire = undefined; }
+    b.rebuild = { t: 0, phase: 'clear', dur: 10, crane, rubbleY: b.rubble?.scale.y ?? 1 };
+    this.game.ui.toast(`🏗 Reconstruction started — Building #${d.id}`, 'info');
+  }
+  private stepRebuild(b: Building, dt: number) {
+    const r = b.rebuild!; const d = b.def; r.t += dt; const p = Math.min(1, r.t / r.dur);
+    const jib = r.crane.getObjectByName('jib'); if (jib) jib.rotation.y += dt * 0.25;
+    if (r.phase === 'clear') {
+      if (b.rubble) b.rubble.scale.y = r.rubbleY * (1 - p * 0.95);
+      if (Math.random() < dt * 3) this.game.fx.dustCloud(this.tmpV.set(d.x + rand(-0.4, 0.4) * d.w, 2, d.z + rand(-0.4, 0.4) * d.d), Math.max(d.w, d.d) * 0.5, 1);
+      if (p >= 1) {
+        if (b.rubble) { b.rubble.parent?.remove(b.rubble); b.rubble = undefined; }
+        this.stampHeight(d.x, d.z, d.w / 2 + 2, d.d / 2 + 2, 0.3, 'set');
+        const streams: Streams = new Map(); genBuilding(d, streams, true); const grp = new THREE.Group();
+        for (const [k, s] of streams) { const mat = k.startsWith('f:') ? facadeMaterial(k.slice(2) as FacadeStyle) : roofMaterial(k.slice(2) as RoofKey); const m = new THREE.Mesh(s.toGeometry(), mat); m.position.set(-d.x, 0, -d.z); m.castShadow = true; grp.add(m); }
+        grp.position.set(d.x, 0, d.z); grp.scale.y = 0.001; this.group.add(grp);
+        const sc = new THREE.Mesh(new THREE.BoxGeometry(d.w + 2.4, 1, d.d + 2.4), new THREE.MeshBasicMaterial({ color: 0x9a9f94, wireframe: true, transparent: true, opacity: 0.55 })); sc.position.set(d.x, 0, d.z); this.group.add(sc);
+        r.grp = grp; r.scaffold = sc; r.phase = 'build'; r.t = 0; r.dur = 14 + d.h / 5;
+      }
+    } else {
+      const e = p * p * (3 - 2 * p); const top = Math.max(0.5, d.h * e);
+      r.grp!.scale.y = Math.max(0.001, e); r.scaffold!.scale.y = top + 3; r.scaffold!.position.y = (top + 3) / 2;
+      this.stampHeight(d.x, d.z, d.w / 2, d.d / 2, top, 'set');
+      if (Math.random() < dt * 4) this.game.fx.sparks(this.tmpV.set(d.x + rand(-0.5, 0.5) * d.w, top, d.z + rand(-0.5, 0.5) * d.d), 4, 5); // welding
+      if (p >= 1) {
+        for (const o of [r.grp!, r.scaffold!, r.crane]) { this.group.remove(o); o.traverse(c => { const m = c as THREE.Mesh; if (m.geometry) m.geometry.dispose(); }); }
+        this.restoreSegments(b); b.hp = b.maxHp; b.state = 0; b.hitY = undefined; b.rebuild = undefined; this.stampHeight(d.x, d.z, d.w / 2, d.d / 2, d.h);
+        this.game.ui.toast(`🏗 Building #${d.id} rebuilt`, 'good'); this.game.events.emit('rebuilt', b);
+      }
+    }
+  }
+  private restoreSegments(b: Building) {
+    for (const seg of [...b.hi, ...b.lo]) { if (!seg.orig) continue; const pos = seg.geo.attributes.position as THREE.BufferAttribute, col = seg.geo.attributes.color as THREE.BufferAttribute;
+      (pos.array as Float32Array).set(seg.orig, seg.start * 3); (col.array as Float32Array).set(seg.origCol!, seg.start * 3); pos.needsUpdate = col.needsUpdate = true; seg.orig = seg.origCol = undefined; }
   }
 
   // ------------------------------------------------------------------ CITY LIGHTS
@@ -488,6 +558,16 @@ export class City {
   }
 }
 
+/** Snapshot a segment's original vertices the first time it is damaged, so reconstruction can restore it. */
+function keep(seg: Segment) { if (seg.orig) return; const pos = seg.geo.attributes.position.array as Float32Array, col = seg.geo.attributes.color.array as Float32Array;
+  seg.orig = pos.slice(seg.start * 3, (seg.start + seg.count) * 3); seg.origCol = col.slice(seg.start * 3, (seg.start + seg.count) * 3); }
+/** Tower crane: lattice mast, slewing jib with trolley and counterweight. */
+function towerCrane(h: number) {
+  const k = new Kit(); const y = MAT.amberPaint; k.box(1.8, h, 1.8, y, 0, h / 2, 0); k.box(4, 1.2, 4, MAT.darkConcrete, 0, 0.6, 0);
+  for (let i = 0; i < h; i += 4) k.box(1.9, 0.15, 1.9, MAT.gunmetal, 0, i, 0);
+  const g = k.build(); const j = new Kit(); j.box(1.2, 1.2, 46, y, 0, 0, 14); j.box(2.5, 3, 5, MAT.concrete, 0, -0.6, -7); j.box(2.2, 2.4, 2.2, MAT.glass, 1.6, -1.6, 0); j.box(0.15, 14, 0.15, MAT.gunmetal, 0, -7, 26); j.box(1.6, 0.8, 1.6, MAT.gunmetal, 0, -14, 26);
+  const jib = j.build(); jib.name = 'jib'; jib.position.y = h; g.add(jib); g.traverse(o => { (o as THREE.Mesh).castShadow = true; }); return g;
+}
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax, dz = bz - az; const t = clamp(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz), 0, 1);
   return Math.hypot(px - ax - dx * t, pz - az - dz * t);

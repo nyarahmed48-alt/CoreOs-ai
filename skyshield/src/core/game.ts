@@ -23,7 +23,7 @@ import { Post } from './post';
 import { UI } from '../ui/ui';
 import type { RoadGraph } from '../sim/roads';
 
-export type Tool = 'none' | 'target' | 'road';
+export type Tool = 'none' | 'target' | 'road' | 'dispatch';
 const SAVE_KEY = 'skyshield.save.v1';
 const SETTINGS_KEY = 'skyshield.settings.v1';
 
@@ -33,7 +33,7 @@ export class Game {
   city!: City; roads!: RoadGraph; sky!: SkySystem; infra!: Infrastructure; fx!: Effects; threats!: ThreatSystem; defense!: Defense; waves!: WaveDirector;
   traffic!: Traffic; peds!: Pedestrians; emergency!: Emergency; sirens!: Sirens; audio!: AudioEngine; cams!: CameraRig; director!: Director; post!: Post; ui!: UI; pilot!: Pilot;
   waterMaterial?: THREE.Material; roadMaterials: THREE.Material[] = []; waterTime = { value: 0 };
-  time = 0; timeScale = 1; paused = false; tool: Tool = 'none'; selected?: Threat; fps = 60; pixelRatio = 1;
+  time = 0; timeScale = 1; paused = false; tool: Tool = 'none'; dispatchKind: import('../models/models').ServiceKind | 'convoy' = 'fire'; selected?: Threat; fps = 60; pixelRatio = 1;
   private timers: { at: number; fn: () => void }[] = []; private updaters: ((dt: number) => boolean)[] = [];
   private clock = new THREE.Timer(); private frameAcc = 0; private frames = 0; private resT = 0; private infraT = 0; private lightT = 0;
   cityId: CityId; seed: number;
@@ -42,7 +42,7 @@ export class Game {
 
   constructor(private container: HTMLElement, cityId: CityId, seed: number) {
     this.cityId = cityId; this.seed = seed;
-    this.settings = { ...defaultSettings(), ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) };
+    this.settings = { ...defaultSettings(), ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; this.settings.fleet = { ...defaultSettings().fleet, ...(this.settings.fleet ?? {}) };
     const qp = new URLSearchParams(location.search).get('q') as Quality | null; if (qp && QUALITY[qp]) this.settings.quality = qp;
     this.profile = QUALITY[this.settings.quality];
     this.renderer = new THREE.WebGLRenderer({ antialias: this.settings.quality !== 'LOW', powerPreference: 'high-performance', logarithmicDepthBuffer: true });
@@ -134,6 +134,7 @@ export class Game {
     // ground point: march the ray against the height field so taps land on rooftops too
     let hit: THREE.Vector3 | undefined; const o = ray.ray.origin, d = ray.ray.direction;
     for (let t = 0; t < 30000; t += Math.max(2, t * 0.01)) { const p = o.clone().addScaledVector(d, t); if (p.y <= this.city.heightAt(p.x, p.z) || p.y <= 0) { hit = p; break; } }
+    if (this.tool === 'dispatch' && hit) { this.ui.toast(this.emergency.dispatchTo(this.dispatchKind, hit), 'info'); this.audio.ui('click'); return; }
     if (this.tool === 'target' && hit) { this.ui.setAttackTarget(this.targetAt(hit)); return; }
     if (this.tool === 'road' && hit) { const { edge, dist } = this.roads.nearestEdge(hit.x, hit.z); if (dist < edge.width + 10 && !this.roads.nodes[edge.a].offmap && !this.roads.nodes[edge.b].offmap) { if (this.emergency.closures.has(edge.id) || this.emergency.pendingClose.has(edge.id)) this.emergency.requestReopen(edge); else this.emergency.requestClose(edge, true); this.ui.refreshDot(); this.audio.ui('click'); } return; }
     // threat picking in screen space

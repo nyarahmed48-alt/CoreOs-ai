@@ -207,6 +207,15 @@ gl_FragColor = vec4(vec3(1.0,0.95,0.88)*vF*uA, vF*uA); }` });
     this.game.director.event(pos, size * 3, 'BLEVE');
   }
 
+  /** Thermite / incendiary burst: blinding white-hot shower of burning fragments and white smoke, no blast wave. */
+  incendiary(pos: THREE.Vector3, r: number) {
+    this.flash(pos.clone().setY(pos.y + 3), 2500, 0xfff0d0, 0.25); this.heat = Math.max(this.heat, 0.7);
+    for (let k = 0; k < this.n(40 + r); k++) { const a = Math.random() * 6.28, sp = rand(4, 16) * (0.5 + r / 40);
+      this.fire.emit({ x: pos.x, y: pos.y + 1, z: pos.z, vx: Math.cos(a) * sp, vy: rand(4, 16), vz: Math.sin(a) * sp, life: rand(1.2, 2.6), size0: rand(0.8, 1.6), size1: 0.4, r: 3, g: 2.6, b: 1.8, r1: 2.6, g1: 0.9, b1: 0.15, a: 1, a1: 0.4, grav: 1, drag: 0.3, fadeIn: 0 });
+      if (k % 3 === 0) this.smoke.emit({ x: pos.x, y: pos.y + 1, z: pos.z, vx: Math.cos(a) * sp * 0.3, vy: rand(3, 7), vz: Math.sin(a) * sp * 0.3, life: rand(6, 12), size0: 2, size1: 9, r: 0.82, g: 0.82, b: 0.8, a: 0.55, a1: 0, drag: 0.6, buoy: 0.5, fadeIn: 0.05 }); }
+    for (let k = 0; k < this.n(12); k++) this.fire.emit({ x: pos.x + rand(-2, 2), y: pos.y + 0.5, z: pos.z + rand(-2, 2), vy: rand(1, 3), life: rand(0.6, 1.2), size0: r * 0.25, size1: r * 0.35, r: 3, g: 2, b: 0.8, a: 0.8, a1: 0, fadeIn: 0, stretch: 1.6 });
+    this.scorch(pos.x, pos.z, r * 0.6); this.game.audio.explosion(pos, 7, 'gas');
+  }
   /** Fuel-tank fireball of a hit vehicle. */
   carExplosion(pos: THREE.Vector3) {
     this.flash(pos.clone().setY(2), 1500, 0xffa050, 0.3); this.shockwave(pos.clone().setY(1), 9, 0.35);

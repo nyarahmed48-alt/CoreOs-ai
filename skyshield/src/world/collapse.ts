@@ -139,7 +139,7 @@ export class Collapse {
     const d = this.b.def; const fmat = facadeMaterial(d.style); const out = new THREE.Group();
     if (sides.length) { const m = new THREE.Mesh(mergeGeometries(sides)!, fmat); m.castShadow = m.receiveShadow = true; out.add(m); }
     if (slabs.length) { const m = new THREE.Mesh(mergeGeometries(slabs)!, slabMat); m.castShadow = m.receiveShadow = true; out.add(m); }
-    this.game.city.rubbleGroup.add(out);
+    this.game.city.rubbleGroup.add(out); this.b.rubble = out;
     for (let j = 0; j < this.pileN; j++) for (let i = 0; i < this.pileN; i++) { const h = this.pile[j * this.pileN + i]; if (h > 0.5) this.game.city.stampHeight(this.pileOrigin.x + (i + 0.5) * this.pileCell, this.pileOrigin.y + (j + 0.5) * this.pileCell, this.pileCell / 2, this.pileCell / 2, h, 'set'); }
   }
 }
