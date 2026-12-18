@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#05090c" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./icon.svg" />
+<title>Operation SkyShield</title>
+<link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+<div id="app"></div>
+<div id="boot">
+  <div class="bootcard">
+    <div class="logo">OPERATION <b>SKYSHIELD</b></div>
+    <div class="sub">Air defence · destructible city · emergency management simulation</div>
+    <div id="citypick"></div>
+    <div class="row"><label>Graphics</label><div class="seg" id="qpick"></div></div>
+    <div id="bar"><i></i></div><div id="msg">Select a city and enter command</div>
+    <button id="enter" class="big go">ENTER COMMAND</button>
+    <div class="fine">Landscape · touch, mouse & keyboard · audio is synthesized live</div>
+  </div>
+</div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

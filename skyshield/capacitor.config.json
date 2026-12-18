@@ -1,0 +1,10 @@
+{
+  "appId": "com.skyshield.game",
+  "appName": "Operation SkyShield",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#05090c",
+    "webContentsDebuggingEnabled": false
+  }
+}

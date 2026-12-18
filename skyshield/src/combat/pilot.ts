@@ -1,0 +1,98 @@
+import * as THREE from 'three';
+import type { Game } from '../core/game';
+import type { Threat, ThreatKind } from './threats';
+import { THREATS } from './threats';
+import { clamp, damp } from '../core/rng';
+
+export const PILOTABLE: ThreatKind[] = ['micro', 'loiter', 'jetdrone', 'heavy', 'stealth'];
+interface Handling { turn: number; pitchRate: number; maxPitch: number; minSpeed: number; boost: number; size: number }
+const HANDLING: Record<string, Handling> = {
+  micro:    { turn: 1.8, pitchRate: 1.6, maxPitch: 1.3, minSpeed: 0, boost: 1.7, size: 3 },
+  loiter:   { turn: 0.95, pitchRate: 1.0, maxPitch: 1.1, minSpeed: 22, boost: 1.6, size: 6 },
+  jetdrone: { turn: 0.8, pitchRate: 0.9, maxPitch: 1.1, minSpeed: 90, boost: 1.5, size: 8 },
+  heavy:    { turn: 0.35, pitchRate: 0.4, maxPitch: 0.5, minSpeed: 35, boost: 1.3, size: 18 },
+  stealth:  { turn: 0.55, pitchRate: 0.55, maxPitch: 0.7, minSpeed: 120, boost: 1.4, size: 20 },
+};
+
+/**
+ * Player-flown drone. The drone is a normal Threat (so radars, SAMs and CIWS can engage it),
+ * but its flight is driven by the player's stick/throttle instead of the attack AI.
+ */
+export class Pilot {
+  th?: Threat; yaw = 0; pitch = 0; roll = 0; speed = 0; throttle = 0.7; boosting = false; fpv = false; hostile = true;
+  stick = new THREE.Vector2(); invert = false; aim?: THREE.Vector3; private keys = new Set<string>(); private ended = 0;
+  private v = new THREE.Vector3();
+  constructor(private game: Game) {
+    addEventListener('keydown', e => { if (!this.th) return; const k = e.key.toLowerCase(); this.keys.add(k); if (k === ' ' || k === 'enter') { e.preventDefault(); e.stopImmediatePropagation(); this.fire(); } if (k === 'c') this.fpv = !this.fpv; if (k === 'escape') this.exit(); if (k === 'x') this.detonate(); }, true);
+    addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+  }
+  get active() { return !!this.th && this.th.alive; }
+  get handling() { return HANDLING[this.th?.kind ?? 'loiter']; }
+
+  /** Launch a fresh drone of the given type and take the controls. */
+  launch(kind: ThreatKind) {
+    const g = this.game; if (g.waves.state !== 'ACTIVE') g.waves.start('SANDBOX');
+    const def = THREATS[kind]; const bearing = Math.random() * Math.PI * 2; const R = g.city.half + 1600;
+    const start = new THREE.Vector3(Math.sin(bearing) * R, Math.min(def.alt, kind === 'stealth' || kind === 'heavy' ? 700 : def.alt), -Math.cos(bearing) * R);
+    const th = g.threats.spawn(kind, { kind: 'point', pos: new THREE.Vector3(0, -5000, 0), label: 'Pilot' }, bearing);
+    th.pos.copy(start); th.prev.copy(start); this.take(th, Math.atan2(-start.x, -start.z));
+  }
+  /** Take over a drone that is already flying. */
+  take(th: Threat, heading?: number) {
+    if (th.def.cls !== 'drone') return false;
+    this.th = th; th.piloted = true; th.target = { kind: 'point', pos: new THREE.Vector3(0, -5000, 0), label: 'Pilot' };
+    this.yaw = heading ?? Math.atan2(th.vel.x, th.vel.z); this.pitch = 0; this.speed = Math.max(th.vel.length(), HANDLING[th.kind].minSpeed);
+    this.throttle = 0.7; this.ended = 0;
+    this.game.cams.set('pilot'); this.game.ui.pilotHud(true); this.game.ui.toast(`🎮 You are flying ${th.label} — ${th.def.name}`, 'info');
+    return true;
+  }
+  exit() { if (this.th) { this.th.model.root.visible = true; this.th.piloted = false; this.th.target = this.game.waves.pickTarget('mixed'); } this.th = undefined; this.game.ui.pilotHud(false); this.game.cams.set('orbit'); }
+
+  /** Primary weapon: glide bomb for bombers, terminal strike for kamikaze drones. */
+  fire() {
+    const th = this.th; if (!th || !th.alive) return; const g = this.game; const aim = this.aimPoint();
+    if (th.kind === 'heavy' || th.kind === 'stealth') {
+      if (th.bombs <= 0) { g.ui.toast('No bombs left — crash it or exit', 'warn'); return; }
+      th.bombs--; const target = g.targetAt(aim ?? th.pos.clone().setY(0));
+      const b = g.threats.spawn('bomb', target, 0, th.pos.clone().add(new THREE.Vector3(0, -3, 0))); b.vel.copy(th.vel).multiplyScalar(0.6); b.detected = th.detected;
+      g.ui.toast(`💣 Bomb away → ${target.label} (${th.bombs} left)`, 'alert'); g.audio.ui('click');
+    } else this.detonate();
+  }
+  detonate() { const th = this.th; if (!th || !th.alive) return; th.lostTo = 'impact'; if (th.kind === 'heavy' || th.kind === 'stealth') this.game.threats.detonate(th, 18, 200); else this.game.threats.detonate(th); }
+
+  /** Where the centre crosshair hits the city (height-field ray march). */
+  aimPoint(): THREE.Vector3 | undefined {
+    const c = this.game.camera; const d = new THREE.Vector3(); c.getWorldDirection(d); const o = c.position;
+    for (let t = 5; t < 12000; t += Math.max(2, t * 0.01)) { const p = o.clone().addScaledVector(d, t); if (p.y <= this.game.city.heightAt(p.x, p.z) || p.y <= 0) return p; }
+    return undefined;
+  }
+
+  update(dt: number, rdt: number) {
+    const g = this.game; const th = this.th;
+    if (th && !th.alive) { // drone destroyed: hold on the wreck, then return to command view
+      this.ended += rdt; if (this.ended === rdt) { g.ui.toast(th.lostTo === 'impact' ? `💥 ${th.label} impacted — ${g.targetAt(th.pos).label}` : `☠ ${th.label} ${th.lostTo}`, th.lostTo === 'impact' ? 'info' : 'alert'); g.cams.eventCam(th.pos); g.ui.pilotHud(false); }
+      if (this.ended > 3) { this.th = undefined; } return;
+    }
+    if (!th || dt <= 0) { if (th) this.aim = this.aimPoint(); return; }
+    const h = this.handling; const k = this.keys;
+    const sx = clamp(this.stick.x + (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0), -1, 1);
+    let sy = clamp(this.stick.y + (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0), -1, 1); if (this.invert) sy = -sy;
+    if (k.has('r')) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (k.has('f')) this.throttle = Math.max(0, this.throttle - dt * 0.6);
+    const boost = this.boosting || k.has('shift');
+    this.yaw -= sx * h.turn * dt;
+    this.pitch = clamp(this.pitch + sy * h.pitchRate * dt, -h.maxPitch, h.maxPitch);
+    if (Math.abs(sy) < 0.05) this.pitch = damp(this.pitch, 0, th.kind === 'micro' ? 2 : 0.3, dt); // auto-level
+    this.roll = damp(this.roll, -sx * (th.kind === 'micro' ? 0.35 : 0.7), 4, dt);
+    const vmax = th.def.speed * (boost ? h.boost : 1); const want = h.minSpeed + (vmax - h.minSpeed) * this.throttle;
+    this.speed = damp(this.speed, want, 1.2, dt);
+    const cp = Math.cos(this.pitch);
+    th.vel.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).multiplyScalar(this.speed);
+    if (th.kind === 'micro' && this.speed < 2) th.vel.y = sy * 6; // hover & climb in place
+    th.pos.addScaledVector(th.vel, dt); th.pos.y = Math.min(th.pos.y, 6000);
+    const r = th.model.root; r.position.copy(th.pos); r.rotation.set(-this.pitch, this.yaw, this.roll, 'YXZ'); r.visible = !this.fpv;
+    if (th.kind === 'jetdrone' && boost && Math.random() < dt * 30) g.fx.trail(th.pos, 0.7, 'contrail');
+    this.aim = this.aimPoint();
+  }
+  /** Is any interceptor currently guiding on the player's drone? */
+  get missileInbound() { return !!this.th && this.game.defense.interceptors.some(i => i.alive && i.target === this.th); }
+}
