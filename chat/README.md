@@ -91,10 +91,11 @@ cp .env.example .env.local   # fill in the two public values
 npm run dev                  # http://localhost:5173
 ```
 
-## Demo site
+## Demo file
 
-`npm run build:demo` builds the same screens with sample replies into `dist-demo/`.
-It needs no keys, sends nothing and is labelled as a demo.
+`npm run build:demo` makes `coreos-ai-demo.html`: the same screens with sample
+replies, in one file that opens in any browser, even offline. It needs no keys,
+sends nothing and is labelled as a demo.
 
 ## Tests
 

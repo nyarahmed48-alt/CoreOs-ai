@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { CONTACT_URL, LEGAL_PAGES, legal, type LegalPage } from "./legal";
 import type { Lang, T } from "./strings";
-import { supabase } from "./supabase";
+import { isDemo, supabase } from "./supabase";
 import { Alert, Button, Quiet } from "./ui";
 
 const link = "inline-flex min-h-11 items-center underline underline-offset-4 hover:text-text";
 
+// The demo is one file, so its pages sit behind "#" instead of real addresses.
+const pageHref = (page: string) => (isDemo ? `#${page || "home"}` : `/${page}`);
+
 export const LegalLinks = ({ lang }: { lang: Lang }) => (
   <nav className="flex flex-wrap justify-center gap-x-4 text-sm text-muted">
-    {LEGAL_PAGES.map((p) => <a key={p} href={`/${p}`} className={link}>{legal[lang][p].title}</a>)}
+    {LEGAL_PAGES.map((p) => <a key={p} href={pageHref(p)} className={link}>{legal[lang][p].title}</a>)}
   </nav>
 );
 
@@ -17,7 +20,7 @@ export function LegalView({ page, lang, t, signedIn }: { page: LegalPage; lang: 
   useEffect(() => { document.title = `${doc.title} | coreOs.ai`; }, [doc]);
   return (
     <main className="flex-1 overflow-y-auto px-5 pb-10 leading-relaxed" tabIndex={0}>
-      <a href="/" className={`${link} text-muted`}>{t("back")}</a>
+      <a href={pageHref("")} className={`${link} text-muted`}>{t("back")}</a>
       <h1 className="mb-6 text-3xl font-bold">{doc.title}</h1>
       {page === "delete-account" && <DeleteAccount t={t} signedIn={signedIn} />}
       {doc.sections.map(([heading, ...paragraphs]) => (
@@ -45,7 +48,7 @@ function DeleteAccount({ t, signedIn }: { t: T; signedIn: boolean }) {
   };
   let body;
   if (step === "done") body = <p role="status">{t("deleted")}</p>;
-  else if (!signedIn) body = <p>{t("deleteSignIn")} <a href="/" className={link}>{t("signIn")}</a></p>;
+  else if (!signedIn) body = <p>{t("deleteSignIn")} <a href={pageHref("")} className={link}>{t("signIn")}</a></p>;
   else if (step === "idle") body = <Button onClick={() => setStep("confirm")}>{t("deleteAccount")}</Button>;
   else body = (
     <div className="flex flex-col gap-3">

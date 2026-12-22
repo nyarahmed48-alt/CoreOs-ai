@@ -8,13 +8,16 @@ import { type Lang, readLang, translator } from "./strings";
 import { configured, isDemo, supabase } from "./supabase";
 import { Alert, Button, Quiet, Wordmark } from "./ui";
 
+const currentPath = () => (isDemo ? location.hash.replace("#", "/") : location.pathname);
+
 export function App() {
   const [lang, setLang] = useState<Lang>(readLang);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [consent, setConsent] = useState<boolean | "error" | undefined>(undefined);
   const [adult, setAdult] = useState(false);
   const t = translator(lang);
-  const legalPage = legalPageAt(location.pathname);
+  const [path, setPath] = useState(currentPath);
+  const legalPage = legalPageAt(path);
   const userId = session?.user.id;
 
   useEffect(() => {
@@ -27,6 +30,12 @@ export function App() {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const update = () => setPath(currentPath());
+    addEventListener("hashchange", update);
+    return () => removeEventListener("hashchange", update);
   }, []);
 
   const loadConsent = useCallback(async () => {
@@ -71,7 +80,7 @@ export function App() {
           {session && <Quiet onClick={() => void supabase.auth.signOut({ scope: "local" })}>{t("signOut")}</Quiet>}
         </div>
       </header>
-      {isDemo && <p className="bg-accent-strong px-4 py-2 text-center text-sm text-white">{t("demo")}</p>}
+      {isDemo && <p className="mb-2 bg-accent-strong px-4 py-2 text-center text-sm text-white">{t("demo")}</p>}
       {page}
     </div>
   );
