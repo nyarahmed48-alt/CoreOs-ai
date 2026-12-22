@@ -12,10 +12,14 @@ const chatDb = (admin: any): ChatDb => {
     return data;
   };
   return {
-    companyFacts: async () => {
-      const { data, error } = await admin.from("app_settings").select("company_facts").single();
+    settings: async (model) => {
+      const [app, limits] = await Promise.all([
+        admin.from("app_settings").select("company_facts").single(),
+        admin.from("model_limits").select("engine").eq("model", model).single(),
+      ]);
+      const error = app.error ?? limits.error;
       if (error) throw new Error(error.code ?? "db_error");
-      return data.company_facts;
+      return { facts: app.data.company_facts, engine: limits.data.engine ?? "" };
     },
     begin: (a) => rpc("begin_chat", {
       p_user: a.user, p_model: a.model, p_conversation: a.conversation, p_content: a.content, p_system_bytes: a.systemBytes,

@@ -9,6 +9,7 @@ const PATHS = {
   check: "M5 13l4 4L19 7",
   send: "M12 19V6M6 11.5L12 5.5l6 6",
   stop: "M8 8h8v8H8z",
+  owner: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   verano: "M13 3L5 14h6l-1 7 8-11h-6z",
   aurelis: "M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
   calyx: "M4 20l4.5-1L20 7.5 16.5 4 5 15.5zM14 6.5l3.5 3.5",

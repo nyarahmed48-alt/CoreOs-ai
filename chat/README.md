@@ -66,6 +66,24 @@ Supabase's built-in email only reaches members of your Supabase team and sends 2
 an hour. Before anyone else can sign in, connect your own email service under
 **Authentication > SMTP**. That needs a domain you own.
 
+## Owner page
+
+Sign in, open the menu and tap **Owner settings** (`/owner`). It changes the model
+behind each name, daily limits, price limits, the spending cap, the on/off switch
+and the company facts. Changes apply to the next message, with no deploy.
+
+It is only for the emails in the `admins` table. Add yours once, in lower case, in
+the Supabase Table Editor. The app cannot change that list. The OpenRouter key is
+not on this page; it stays in Supabase secrets.
+
+## Publishing updates automatically
+
+Link the Netlify project to this repository once, with the base directory `chat`
+and the branch to publish. After that every push to the branch is built and put
+online. `chat/netlify.toml` holds the settings. 
+`https://coreos-ai-chat.netlify.app` is already allowed to use the chat function;
+add any other address, such as your own domain, to the `ALLOWED_ORIGINS` secret.
+
 ## What the models know about CoreOs
 
 All three read `app_settings.company_facts` before every reply. Edit it in the

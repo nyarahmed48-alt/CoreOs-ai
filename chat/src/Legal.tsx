@@ -7,7 +7,7 @@ import { Alert, Button, Quiet } from "./ui";
 const link = "inline-flex min-h-11 items-center underline underline-offset-4 hover:text-text";
 
 // The demo is one file, so its pages sit behind "#" instead of real addresses.
-const pageHref = (page: string) => (isDemo ? `#${page || "home"}` : `/${page}`);
+export const pageHref = (page: string) => (isDemo ? `#${page || "home"}` : `/${page}`);
 
 export const LegalLinks = ({ lang }: { lang: Lang }) => (
   <nav className="flex flex-wrap justify-center gap-x-4 text-sm text-muted">

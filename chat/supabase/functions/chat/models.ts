@@ -1,9 +1,9 @@
 // The one place that says what each CoreOs.ai model is on the server.
 //
-// Which engine runs behind a name is NOT here: it comes from the secrets
-// VERANO_MODEL_ID, AURELIS_MODEL_ID and CALYX_MODEL_ID, so swapping one needs
-// no code change and no app update. Daily limits and price ceilings are in the
-// model_limits table.
+// Which engine runs behind a name is NOT here. It comes from model_limits.engine,
+// which the owner page edits, or if that is empty from the secrets VERANO_MODEL_ID,
+// AURELIS_MODEL_ID and CALYX_MODEL_ID. Swapping one needs no code change and no
+// app update. Daily limits and price ceilings are in model_limits too.
 
 export const MODEL_KEYS = ["verano", "aurelis", "calyx"] as const;
 export type ModelKey = (typeof MODEL_KEYS)[number];

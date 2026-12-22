@@ -14,7 +14,7 @@ const SUPABASE_SHIM = `
   grant usage on schema public, auth to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant execute on function auth.uid() to anon, authenticated;`;
@@ -51,7 +51,10 @@ export async function as(who: string | "anon" | "service_role", text: string, pa
 }
 
 export const chatDb: ChatDb = {
-  companyFacts: async () => (await as("service_role", "select company_facts from public.app_settings")).rows[0].company_facts,
+  settings: async (model) => {
+    const [r] = (await as("service_role", "select company_facts, coalesce(engine, '') engine from public.app_settings, public.model_limits where model = $1", [model])).rows;
+    return { facts: r.company_facts, engine: r.engine };
+  },
   begin: async (a) => (await as("service_role", "select public.begin_chat($1,$2,$3,$4,$5) r",
     [a.user, a.model, a.conversation, a.content, a.systemBytes])).rows[0].r,
   settle: async (a) => (await as("service_role", "select public.settle_chat($1,$2,$3,$4,$5) r",

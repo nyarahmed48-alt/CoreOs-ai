@@ -1,0 +1,12 @@
+# The chat app's own site. In Netlify, set the base directory to "chat"; the
+# netlify.toml in the repository root belongs to the company website.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Both values are public by design: they are inside every copy of the web app.
+# Row Level Security protects the data. Never put a secret key here.
+[build.environment]
+  NODE_VERSION = "24"
+  VITE_SUPABASE_URL = "https://uihvrkycenkzzanqdcfv.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_IFBVw_hpxUSSQwuHHKaOwQ_ooJZnmsT"

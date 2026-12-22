@@ -137,6 +137,32 @@ describe("money", () => {
     expect(await sql("select user_id from public.chat_requests")).toEqual([{ user_id: null }]);
   });
 
+  it("opens the owner settings to listed, confirmed emails only", async () => {
+    const get = "select public.get_owner_settings() r", put = "select public.save_owner_settings($1)";
+    const [owner, other] = [await newUser(), await newUser()];
+    await sql("update auth.users set email = 'Boss@Example.com', email_confirmed_at = now() where id = $1", [owner]);
+    await sql("update auth.users set email_confirmed_at = now() where id = $1", [other]);
+    await expect(as(owner, get)).rejects.toThrow(/not allowed/);
+    await sql("insert into public.admins values ('boss@example.com')");
+    const settings = (await as(owner, get)).rows[0].r;
+    settings.daily_cap_usd = 7; settings.models.calyx.engine = " maker/model-1.5:free "; settings.models.verano.daily_messages = 3;
+    for (const who of [other, "anon"]) {
+      await expect(as(who, get)).rejects.toThrow(/not allowed|permission denied/);
+      await expect(as(who, put, [settings])).rejects.toThrow(/not allowed|permission denied/);
+      await expect(as(who, "insert into public.admins values ('me@example.com')")).rejects.toThrow(/permission denied/);
+    }
+    await as(owner, put, [settings]);
+    const saved = (await as(owner, get)).rows[0].r;
+    expect([saved.daily_cap_usd, saved.models.calyx.engine, saved.models.verano.daily_messages, saved.models.aurelis.engine]).toEqual([7, "maker/model-1.5:free", 3, ""]);
+
+    // one bad value: nothing is saved
+    await expect(as(owner, put, [{ ...saved, daily_cap_usd: 99, models: { ...saved.models, calyx: { ...saved.models.calyx, engine: "no slash" } } }])).rejects.toThrow(/check constraint/);
+    await expect(as(owner, put, [{ ...saved, ai_enabled: null }])).rejects.toThrow(/null value/);
+    expect((await as(owner, get)).rows[0].r).toEqual(saved);
+    await sql("update auth.users set email_confirmed_at = null where id = $1", [owner]);
+    await expect(as(owner, get)).rejects.toThrow(/not allowed/);
+  });
+
   it("lets a user delete only their own account", async () => {
     const [a, b] = [await newUser(), await newUser()];
     await begin(a); await begin(b);

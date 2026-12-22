@@ -1,5 +1,6 @@
-// https://localhost is the origin of the Capacitor Android app.
-const BUILT_IN = ["https://localhost"];
+// The Capacitor Android app, and the web app on Netlify. Add your own domain with
+// the ALLOWED_ORIGINS secret.
+const BUILT_IN = ["https://localhost", "https://coreos-ai-chat.netlify.app"];
 
 export function corsHeaders(origin: string | null, configured = ""): Record<string, string> {
   const allowed = [...BUILT_IN, ...configured.split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean)];

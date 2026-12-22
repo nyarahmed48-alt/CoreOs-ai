@@ -98,6 +98,11 @@ assert.ok(saved, "a stopped reply must be saved");
 assert.ok(providerClosed, "stopping must cancel the provider call");
 step("stop cancels the AI and keeps the partial reply");
 
+assert.equal((await a.c.rpc("is_admin")).data, false);
+assert.ok((await a.c.rpc("get_owner_settings")).error);
+assert.ok((await a.c.from("admins").insert({ email: "x@example.com" })).error);
+step("an ordinary user cannot open or change the owner settings");
+
 assert.ifError((await a.c.rpc("delete_my_account")).error);
 assert.ok((await a.c.auth.getUser(a.token)).error, "a deleted account must no longer exist");
 assert.deepEqual((await a.c.from("messages").select("id")).data, []);

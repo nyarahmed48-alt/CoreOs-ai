@@ -120,6 +120,15 @@ describe("streaming", () => {
     expect(logs.join()).not.toContain("opens at");
   });
 
+  it("uses the model the owner chose, and the secret when none is chosen", async () => {
+    const user = await newUser();
+    delete env.VERANO_MODEL_ID;
+    await sql("update public.model_limits set engine = 'maker/new' where model = 'verano'");
+    await (await call(user, hi)).text();
+    await (await call(user, { ...hi, model: "calyx" })).text();
+    expect(seen.map((s) => s.body.model)).toEqual(["maker/new", "test/c"]);
+  });
+
   it("passes the chosen effort on and refuses an unknown one", async () => {
     const user = await newUser();
     for (const effort of ["low", "high"] as const) {

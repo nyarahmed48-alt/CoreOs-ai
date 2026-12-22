@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
-import { LegalLinks } from "./Legal";
+import { LegalLinks, pageHref } from "./Legal";
 import { Panel } from "./Panel";
 import type { Lang, T } from "./strings";
 import { supabase } from "./supabase";
@@ -14,6 +14,8 @@ type Chats = { id: string; title: string }[];
 
 export function Drawer({ open, onClose, t, lang, onLang, current, onOpen, onNew }: Props) {
   const [chats, setChats] = useState<Chats | "error" | null>(null);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => { supabase.rpc("is_admin").then(({ data }) => setOwner(data === true)); }, []);
   useEffect(() => {
     if (!open) return;
     let stale = false;
@@ -44,6 +46,7 @@ export function Drawer({ open, onClose, t, lang, onLang, current, onOpen, onNew 
           </ul>
         </div>
         <div className="border-t border-line pt-2">
+          {owner && <a href={pageHref("owner")} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 hover:bg-raised"><Icon name="owner" className="size-5 text-accent" />{t("owner")}</a>}
           <div className="flex justify-between">
             <Quiet lang={lang === "ar" ? "en" : "ar"} onClick={onLang}>{lang === "ar" ? "English" : "العربية"}</Quiet>
             <Quiet onClick={() => void supabase.auth.signOut({ scope: "local" })}>{t("signOut")}</Quiet>

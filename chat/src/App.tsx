@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Chat } from "./Chat";
 import { LegalLinks, LegalView } from "./Legal";
 import { legalPageAt } from "./legal";
+import { Owner } from "./Owner";
 import { SignIn } from "./SignIn";
 import { type Lang, readLang, translator } from "./strings";
 import { configured, isDemo, supabase } from "./supabase";
@@ -87,6 +88,7 @@ export function App() {
       <Button disabled={!adult} onClick={agree}>{t("agree")}</Button>
     </Card>
   );
+  else if (path.replace(/\/$/, "") === "/owner") page = <Owner t={t} />;
   else { inChat = true; page = <Chat key={userId} t={t} lang={lang} onLang={switchLang} />; }
 
   return (

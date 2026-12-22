@@ -40,7 +40,14 @@ export const supabase = {
     };
     return query;
   },
-  rpc: (name: string) => { agreed = name === "accept_ai_notice"; if (!agreed) chats = []; return ok; },
+  rpc: async (name: string, args?: { p: typeof owner }) => {
+    if (name === "is_admin") return { data: true, error: null };
+    if (name === "get_owner_settings") return { data: structuredClone(owner), error: null };
+    if (name === "save_owner_settings") owner = structuredClone(args!.p);
+    if (name === "accept_ai_notice") agreed = true;
+    if (name === "delete_my_account") { agreed = false; chats = []; }
+    return ok;
+  },
 };
 
 const SAMPLE: Record<ModelKey, { en: string; ar: string }> = {
@@ -58,9 +65,21 @@ const SAMPLE: Record<ModelKey, { en: string; ar: string }> = {
   },
 };
 
+const sampleModel = (engine: string, daily_messages: number, max_input_usd_per_m: number, max_output_usd_per_m: number) =>
+  ({ enabled: true, engine, daily_messages, max_input_usd_per_m, max_output_usd_per_m });
+let owner = {
+  ai_enabled: true, daily_cap_usd: 5, used_today_usd: 0.42, company_facts: "CoreOs is an Iraqi software company based in Baghdad.",
+  models: { verano: sampleModel("example/fast-model", 50, 0.5, 2.5), aurelis: sampleModel("", 10, 3, 15), calyx: sampleModel("", 20, 2, 10) },
+};
+
 // Answers the app's own chat request, so the demo runs the real streaming code.
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
+  // A made-up price list, so the owner page can be tried without a connection.
+  if (input === "https://openrouter.ai/api/v1/models") return Response.json({ data: [
+    { id: "example/fast-model", pricing: { prompt: "0.0000001", completion: "0.0000005" } },
+    { id: "example/premium-model", pricing: { prompt: "0.000004", completion: "0.00002" } },
+  ] });
   if (input !== `${functionsUrl}/chat`) return realFetch(input, init);
   const { model, content, conversation_id } = JSON.parse(String(init!.body)) as { model: ModelKey; content: string; conversation_id: string | null };
   const chat = chats.find((c) => c.id === conversation_id) ?? { id: `demo-${Date.now()}`, title: content.slice(0, 60), messages: [] };

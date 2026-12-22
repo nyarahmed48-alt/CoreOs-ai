@@ -18,7 +18,8 @@ export type Refused = { error: string; limit?: number };
 export type ReplyStatus = "complete" | "stopped" | "truncated" | "failed";
 
 export interface ChatDb {
-  companyFacts(): Promise<string>;
+  /** Owner settings, read fresh for every message. An empty engine means: use the secret. */
+  settings(model: string): Promise<{ facts: string; engine: string }>;
   begin(a: { user: string; model: string; conversation: string | null; content: string; systemBytes: number }): Promise<Begun | Refused>;
   settle(a: { request: string; cost: number | null; content: string; status: ReplyStatus; refund: boolean }): Promise<string | null>;
   correctCost(request: string, cost: number): Promise<void>;
@@ -69,7 +70,14 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
   }
 
   const key = deps.env("OPENROUTER_API_KEY")?.trim();
-  const modelId = deps.env(modelIdVar(model))?.trim();
+  let settings: { facts: string; engine: string };
+  try {
+    settings = await deps.db.settings(model);
+  } catch {
+    log({ event: "settings_failed", model });
+    return fail("server_error");
+  }
+  const modelId = settings.engine.trim() || deps.env(modelIdVar(model))?.trim();
   if (!key || !modelId) {
     log({ event: "not_configured", missing: !key ? "OPENROUTER_API_KEY" : modelIdVar(model) });
     return fail("not_configured");
@@ -77,9 +85,9 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
   const base = (deps.env("OPENROUTER_BASE_URL")?.trim() || "https://openrouter.ai/api/v1").replace(/\/$/, "");
   const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "CoreOs.ai" };
 
-  let system: string, begun: Begun | Refused;
+  const system = systemPrompt(model, effort, settings.facts);
+  let begun: Begun | Refused;
   try {
-    system = systemPrompt(model, effort, await deps.db.companyFacts());
     begun = await deps.db.begin({
       user: userId, model, conversation, content,
       systemBytes: new TextEncoder().encode(system).byteLength,
