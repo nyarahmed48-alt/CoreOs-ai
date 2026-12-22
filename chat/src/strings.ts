@@ -1,0 +1,67 @@
+export type Lang = "ar" | "en"; // Kurdish Sorani arrives in Phase 3
+
+const en = {
+  tagline: "Where your needs meet reality.",
+  email: "Email", sendCode: "Send me a code", codeSent: "We sent a 6-digit code to",
+  code: "Code", signIn: "Sign in", otherEmail: "Use another email", signOut: "Sign out",
+  noticeTitle: "Before you start",
+  noticeWrong: "AI can be wrong. Check important information, especially about health, money or law.",
+  noticeProviders: "Your messages are sent to third-party AI providers to write the replies. Do not share passwords or other secrets.",
+  agree: "I understand and agree",
+  model: "Model", newChat: "New chat", placeholder: "Write a message", send: "Send", stop: "Stop",
+  empty: "What can I help you with?", thinking: "Thinking", loading: "Loading", retry: "Try again",
+  you: "You", stopped: "Stopped", truncated: "The reply was cut short. Ask to continue.",
+  verano: "Fast, everyday chat", aurelis: "Deeper reasoning and analysis", calyx: "Writing, ideas and marketing",
+  err_offline: "You are offline. Check your connection and try again.",
+  err_failed: "The reply failed. Please try again.",
+  err_busy: "The AI is busy right now. Try again in a moment.",
+  err_user_limit: "You have used today's {limit} messages for this model. Try another model, or come back tomorrow.",
+  err_global_cap: "CoreOs.ai has reached today's limit. Please come back tomorrow.",
+  err_paused: "The AI is paused right now. Please try again later.",
+  err_not_configured: "The AI is not set up yet.",
+  err_too_long: "That message is too long. The limit is {limit} characters.",
+  err_session: "Please sign in again.",
+  err_email: "We could not send the code. Check the address and try again.",
+  err_email_wait: "Too many codes were requested. Wait a minute and try again.",
+  err_code: "That code is wrong or has expired.",
+  err_load: "We could not load your account.",
+  setup: "This copy of the app is not connected to Supabase yet. Fill in chat/.env.local.",
+};
+export type Key = keyof typeof en;
+
+const ar: Record<Key, string> = {
+  tagline: "حيث تلتقي احتياجاتك بالواقع.",
+  email: "البريد الإلكتروني", sendCode: "أرسل لي الرمز", codeSent: "أرسلنا رمزًا من 6 أرقام إلى",
+  code: "الرمز", signIn: "تسجيل الدخول", otherEmail: "استخدام بريد آخر", signOut: "تسجيل الخروج",
+  noticeTitle: "قبل أن تبدأ",
+  noticeWrong: "قد يخطئ الذكاء الاصطناعي. تحقق من المعلومات المهمة، خاصةً ما يتعلق بالصحة أو المال أو القانون.",
+  noticeProviders: "تُرسل رسائلك إلى مزوّدي ذكاء اصطناعي خارجيين لكتابة الردود. لا تشارك كلمات المرور أو أي معلومات سرية.",
+  agree: "فهمت وأوافق",
+  model: "النموذج", newChat: "محادثة جديدة", placeholder: "اكتب رسالة", send: "إرسال", stop: "إيقاف",
+  empty: "كيف أساعدك؟", thinking: "يفكّر", loading: "جارٍ التحميل", retry: "حاول مجددًا",
+  you: "أنت", stopped: "تم الإيقاف", truncated: "انقطع الرد قبل اكتماله. اطلب المتابعة.",
+  verano: "محادثة يومية سريعة", aurelis: "تفكير وتحليل أعمق", calyx: "كتابة وأفكار وتسويق",
+  err_offline: "أنت غير متصل بالإنترنت. تحقق من الاتصال وحاول مجددًا.",
+  err_failed: "تعذّر إكمال الرد. حاول مجددًا.",
+  err_busy: "الذكاء الاصطناعي مشغول الآن. حاول بعد قليل.",
+  err_user_limit: "استخدمت رسائل اليوم لهذا النموذج، والحد هو {limit}. جرّب نموذجًا آخر أو عُد غدًا.",
+  err_global_cap: "وصل CoreOs.ai إلى حد اليوم. عُد غدًا من فضلك.",
+  err_paused: "الذكاء الاصطناعي متوقف مؤقتًا. حاول لاحقًا.",
+  err_not_configured: "لم يتم إعداد الذكاء الاصطناعي بعد.",
+  err_too_long: "الرسالة طويلة جدًا. الحد الأقصى {limit} حرف.",
+  err_session: "سجّل الدخول مرة أخرى من فضلك.",
+  err_email: "تعذّر إرسال الرمز. تحقق من البريد وحاول مجددًا.",
+  err_email_wait: "طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا.",
+  err_code: "الرمز غير صحيح أو انتهت صلاحيته.",
+  err_load: "تعذّر تحميل حسابك.",
+  setup: "هذه النسخة غير مرتبطة بـ Supabase بعد. املأ الملف chat/.env.local.",
+};
+
+export const strings: Record<Lang, Record<Key, string>> = { ar, en };
+export type T = (key: Key, limit?: number) => string;
+export const translator = (lang: Lang): T => (key, limit) =>
+  strings[lang][key].replace("{limit}", limit === undefined ? "" : String(limit));
+
+export const readLang = (): Lang => {
+  try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; }
+};

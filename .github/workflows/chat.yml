@@ -1,0 +1,45 @@
+name: chat
+on:
+  push:
+    paths: ["chat/**", ".github/workflows/chat.yml"]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: chat
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: chat/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:function
+      - run: npm test
+
+  # The real thing: Supabase's own auth, email, API and function runtime.
+  # Only the AI provider is a stand-in, so no key is needed and nothing is spent.
+  full-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: chat/package-lock.json }
+      - run: npm ci
+      - run: |
+          cat > supabase/functions/.env <<'ENV'
+          OPENROUTER_API_KEY=not-a-real-key
+          OPENROUTER_BASE_URL=http://host.docker.internal:9999
+          VERANO_MODEL_ID=test/verano
+          AURELIS_MODEL_ID=test/aurelis
+          CALYX_MODEL_ID=test/calyx
+          ALLOWED_ORIGINS=http://localhost:5173
+          ENV
+      - run: npx --yes supabase@3.7.0 start
+      - run: node scripts/full-stack-test.mjs
+      - if: failure()
+        run: docker logs supabase_edge_runtime_coreos-ai-chat 2>&1 | tail -60

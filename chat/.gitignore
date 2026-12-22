@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+*.keystore
+*.jks
