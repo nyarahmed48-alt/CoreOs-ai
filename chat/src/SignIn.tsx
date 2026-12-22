@@ -1,11 +1,12 @@
 import { type FormEvent, useState } from "react";
-import type { Key, T } from "./strings";
+import { LegalLinks } from "./Legal";
+import type { Key, Lang, T } from "./strings";
 import { supabase } from "./supabase";
 import { Alert, Button, Quiet, Wordmark } from "./ui";
 
-const field = "min-h-12 w-full rounded-2xl border border-line bg-panel px-4 text-start text-lg";
+const field = "min-h-12 w-full rounded-2xl border border-field bg-panel px-4 text-start text-lg";
 
-export function SignIn({ t }: { t: T }) {
+export function SignIn({ t, lang }: { t: T; lang: Lang }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -46,6 +47,7 @@ export function SignIn({ t }: { t: T }) {
       )}
       {error && <Alert>{t(error)}</Alert>}
       <Button type="submit" disabled={busy || (sent && code.length < 6)}>{t(sent ? "signIn" : "sendCode")}</Button>
+      {!sent && <div className="text-center text-sm text-muted"><p>{t("signInTerms")}</p><LegalLinks lang={lang} /></div>}
       {sent && <Quiet onClick={() => { setSent(false); setCode(""); setError(null); }}>{t("otherEmail")}</Quiet>}
     </form>
   );

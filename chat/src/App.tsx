@@ -1,6 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { Chat } from "./Chat";
+import { LegalLinks, LegalView } from "./Legal";
+import { legalPageAt } from "./legal";
 import { SignIn } from "./SignIn";
 import { type Lang, readLang, translator } from "./strings";
 import { configured, supabase } from "./supabase";
@@ -10,7 +12,9 @@ export function App() {
   const [lang, setLang] = useState<Lang>(readLang);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [consent, setConsent] = useState<boolean | "error" | undefined>(undefined);
+  const [adult, setAdult] = useState(false);
   const t = translator(lang);
+  const legalPage = legalPageAt(location.pathname);
   const userId = session?.user.id;
 
   useEffect(() => {
@@ -39,19 +43,24 @@ export function App() {
   };
 
   let page;
-  if (!configured) page = <Card><Alert>{t("setup")}</Alert></Card>;
+  if (legalPage) page = <LegalView page={legalPage} lang={lang} t={t} signedIn={Boolean(session)} />;
+  else if (!configured) page = <Card><Alert>{t("setup")}</Alert></Card>;
   else if (session === undefined || (session && consent === undefined)) page = <Card><p role="status" className="text-center text-muted">{t("loading")}…</p></Card>;
-  else if (!session) page = <Card><SignIn t={t} /></Card>;
+  else if (!session) page = <Card><SignIn t={t} lang={lang} /></Card>;
   else if (consent === "error") page = <Card><Alert>{t("err_load")}</Alert><Button onClick={loadConsent}>{t("retry")}</Button></Card>;
   else if (!consent) page = (
     <Card>
       <h1 className="text-2xl font-bold">{t("noticeTitle")}</h1>
       <p>{t("noticeWrong")}</p>
       <p>{t("noticeProviders")}</p>
-      <Button onClick={agree}>{t("agree")}</Button>
+      <label className="flex min-h-12 items-center gap-3">
+        <input type="checkbox" className="size-6 shrink-0 accent-accent-strong" checked={adult} onChange={(e) => setAdult(e.target.checked)} />{t("age")}
+      </label>
+      <LegalLinks lang={lang} />
+      <Button disabled={!adult} onClick={agree}>{t("agree")}</Button>
     </Card>
   );
-  else page = <Chat key={userId} t={t} />;
+  else page = <Chat key={userId} t={t} lang={lang} />;
 
   return (
     <div className="mx-auto flex h-dvh max-w-3xl flex-col pt-[env(safe-area-inset-top)]">

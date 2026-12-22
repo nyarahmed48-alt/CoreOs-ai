@@ -137,6 +137,15 @@ describe("money", () => {
     expect(await sql("select user_id from public.chat_requests")).toEqual([{ user_id: null }]);
   });
 
+  it("lets a user delete only their own account", async () => {
+    const [a, b] = [await newUser(), await newUser()];
+    await begin(a); await begin(b);
+    await expect(as("anon", "select public.delete_my_account()")).rejects.toThrow(/permission denied/);
+    await as(a, "select public.delete_my_account()");
+    expect((await sql("select id from auth.users")).map((r) => r.id)).toEqual([b]);
+    expect((await sql("select user_id from public.messages")).map((r) => r.user_id)).toEqual([b]);
+  });
+
   it("survives the chat being deleted mid-reply", async () => {
     const a = await newUser();
     const { request_id, conversation_id } = await begin(a);

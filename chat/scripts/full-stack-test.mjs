@@ -98,5 +98,12 @@ assert.ok(saved, "a stopped reply must be saved");
 assert.ok(providerClosed, "stopping must cancel the provider call");
 step("stop cancels the AI and keeps the partial reply");
 
+assert.ifError((await a.c.rpc("delete_my_account")).error);
+assert.ok((await a.c.auth.getUser(a.token)).error, "a deleted account must no longer exist");
+assert.deepEqual((await a.c.from("messages").select("id")).data, []);
+assert.equal((await (await chat(a.token)).json()).error, "consent_required");
+assert.ok(!(await b.c.auth.getUser(b.token)).error);
+step("a user can delete their account, and an old token cannot chat afterwards");
+
 console.log("\nAll full-stack checks passed.");
 process.exit(0);

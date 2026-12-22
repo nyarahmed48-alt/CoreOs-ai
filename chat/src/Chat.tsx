@@ -1,7 +1,8 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { MODEL_KEYS, type ModelKey } from "../supabase/functions/chat/models.ts";
 import { ChatError, errorKey, sendMessage } from "./chatApi";
-import type { T } from "./strings";
+import { LegalLinks } from "./Legal";
+import type { Lang, T } from "./strings";
 import { Alert, Button, Quiet } from "./ui";
 
 interface Message { role: "user" | "assistant"; text: string; model: ModelKey; note?: "stopped" | "truncated" }
@@ -9,7 +10,7 @@ interface Message { role: "user" | "assistant"; text: string; model: ModelKey; n
 const NAMES: Record<ModelKey, string> = { verano: "Verano", aurelis: "Aurelis", calyx: "Calyx" };
 
 // Phase 1 screen: one live chat. History, markdown, regenerate and edit come in Phase 2.
-export function Chat({ t }: { t: T }) {
+export function Chat({ t, lang }: { t: T; lang: Lang }) {
   const [model, setModel] = useState<ModelKey>("verano");
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -62,7 +63,7 @@ export function Chat({ t }: { t: T }) {
     <>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 pb-2">
         <label className="flex min-w-0 items-center gap-2 text-sm text-muted">{t("model")}
-          <select value={model} onChange={(e) => setModel(e.target.value as ModelKey)} className="min-h-11 rounded-xl border border-line bg-panel px-3 text-base text-text">
+          <select value={model} onChange={(e) => setModel(e.target.value as ModelKey)} className="min-h-11 rounded-xl border border-field bg-panel px-3 text-base text-text">
             {MODEL_KEYS.map((k) => <option key={k} value={k}>{NAMES[k]}</option>)}
           </select>
         </label>
@@ -74,6 +75,7 @@ export function Chat({ t }: { t: T }) {
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <h1 className="text-2xl font-bold">{t("empty")}</h1>
             <p className="text-muted"><bdi>{NAMES[model]}</bdi>: {t(model)}</p>
+            <LegalLinks lang={lang} />
           </div>
         )}
         <ol className="flex flex-col gap-5">
@@ -97,7 +99,7 @@ export function Chat({ t }: { t: T }) {
       <form onSubmit={onSubmit} className="flex items-end gap-2 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <textarea dir="auto" rows={1} aria-label={t("placeholder")} placeholder={t("placeholder")} value={draft} maxLength={20000}
           onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey}
-          className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-panel px-4 py-3 text-base" />
+          className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-field bg-panel px-4 py-3 text-base" />
         {busy
           ? <Button onClick={() => abort.current?.abort()}>{t("stop")}</Button>
           : <Button type="submit" disabled={!draft.trim()}>{t("send")}</Button>}
