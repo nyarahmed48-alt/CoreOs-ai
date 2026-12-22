@@ -42,4 +42,7 @@ jobs:
       - run: npx --yes supabase@3.7.0 start
       - run: node scripts/full-stack-test.mjs
       - if: failure()
-        run: docker logs supabase_edge_runtime_coreos-ai-chat 2>&1 | tail -60
+        run: |
+          docker logs supabase_edge_runtime_coreos-ai-chat 2>&1 | tail -40
+          docker inspect supabase_auth_coreos-ai-chat --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E 'MAILER_(SUBJECTS|TEMPLATES|OTP)'
+          docker logs supabase_auth_coreos-ai-chat 2>&1 | grep -iE 'template|mail' | tail -15
