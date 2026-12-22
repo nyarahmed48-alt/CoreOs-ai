@@ -30,6 +30,7 @@ const en = {
   err_email_wait: "Too many codes were requested. Wait a minute and try again.",
   err_code: "That code is wrong or has expired.",
   err_load: "We could not load your account.",
+  demo: "Demo with sample replies. Nothing is sent or saved. Sign in with any email and the code 123456.",
   setup: "This copy of the app is not connected to Supabase yet. Fill in chat/.env.local.",
 };
 export type Key = keyof typeof en;
@@ -64,6 +65,7 @@ const ar: Record<Key, string> = {
   err_email_wait: "طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا.",
   err_code: "الرمز غير صحيح أو انتهت صلاحيته.",
   err_load: "تعذّر تحميل حسابك.",
+  demo: "نسخة تجريبية بردود جاهزة. لا يُرسل أو يُحفظ أي شيء. ادخل بأي بريد والرمز 123456.",
   setup: "هذه النسخة غير مرتبطة بـ Supabase بعد. املأ الملف chat/.env.local.",
 };
 

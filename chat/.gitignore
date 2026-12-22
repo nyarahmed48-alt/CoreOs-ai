@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-demo/
 .env*
 !.env.example
 supabase/.temp/

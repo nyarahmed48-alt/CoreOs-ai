@@ -91,6 +91,11 @@ cp .env.example .env.local   # fill in the two public values
 npm run dev                  # http://localhost:5173
 ```
 
+## Demo site
+
+`npm run build:demo` builds the same screens with sample replies into `dist-demo/`.
+It needs no keys, sends nothing and is labelled as a demo.
+
 ## Tests
 
 ```bash

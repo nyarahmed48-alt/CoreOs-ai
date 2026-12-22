@@ -5,7 +5,7 @@ import { LegalLinks, LegalView } from "./Legal";
 import { legalPageAt } from "./legal";
 import { SignIn } from "./SignIn";
 import { type Lang, readLang, translator } from "./strings";
-import { configured, supabase } from "./supabase";
+import { configured, isDemo, supabase } from "./supabase";
 import { Alert, Button, Quiet, Wordmark } from "./ui";
 
 export function App() {
@@ -71,6 +71,7 @@ export function App() {
           {session && <Quiet onClick={() => void supabase.auth.signOut({ scope: "local" })}>{t("signOut")}</Quiet>}
         </div>
       </header>
+      {isDemo && <p className="bg-accent-strong px-4 py-2 text-center text-sm text-white">{t("demo")}</p>}
       {page}
     </div>
   );
