@@ -151,6 +151,7 @@ export function Chat({ t, lang, onLang }: { t: T; lang: Lang; onLang: () => void
               : <Round label={t("send")} className="send" type="submit" disabled={!draft.trim() || opening}><Icon name="send" /></Round>}
           </div>
         </div>
+        <p className="px-3 pt-2 text-center text-xs text-muted">{t("early")}</p>
       </form>
 
       <ModelSheet open={panel === "model"} onClose={() => setPanel(null)} t={t} model={model} onModel={setModel} effort={effort} onEffort={setEffort} />
