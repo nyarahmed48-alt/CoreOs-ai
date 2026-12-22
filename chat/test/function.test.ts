@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { corsHeaders } from "../supabase/functions/chat/cors.ts";
 import { handleChat } from "../supabase/functions/chat/handler.ts";
 import { MODEL_KEYS, systemPrompt } from "../supabase/functions/chat/models.ts";
-import { chatDb, newUser, pool, resetDb, spend, sql } from "./db";
+import { as, chatDb, newUser, pool, resetDb, spend, sql } from "./db";
 
 // A stand-in for OpenRouter, over real HTTP.
 type Reply = (res: ServerResponse, body: any, req: IncomingMessage) => unknown;
@@ -102,6 +102,22 @@ describe("streaming", () => {
     await Promise.all(pending);
     expect(closedEarly).toBe(true);
     expect((await spend()).reserved).toBe(0);
+  });
+
+  it("gives all three models the company facts, and picks up edits at once", async () => {
+    const user = await newUser();
+    for (const facts of ["CoreOs opens at nine. افتح", "CoreOs opens at ten."]) {
+      await sql("update public.app_settings set company_facts = $1", [facts]);
+      for (const model of MODEL_KEYS) {
+        await (await call(user, { ...hi, model })).text();
+        const prompt = seen.at(-1).body.messages[0].content;
+        expect(prompt).toContain(facts);
+        expect(prompt.indexOf("Safety. These rules win")).toBeLessThan(prompt.indexOf(facts));
+      }
+    }
+    expect(systemPrompt("verano")).not.toContain("Facts about CoreOs");
+    await expect(as(user, "select company_facts from public.app_settings")).rejects.toThrow(/permission denied/);
+    expect(logs.join()).not.toContain("opens at");
   });
 
   it("passes the chosen effort on and refuses an unknown one", async () => {

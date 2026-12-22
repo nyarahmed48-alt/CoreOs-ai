@@ -12,6 +12,11 @@ const chatDb = (admin: any): ChatDb => {
     return data;
   };
   return {
+    companyFacts: async () => {
+      const { data, error } = await admin.from("app_settings").select("company_facts").single();
+      if (error) throw new Error(error.code ?? "db_error");
+      return data.company_facts;
+    },
     begin: (a) => rpc("begin_chat", {
       p_user: a.user, p_model: a.model, p_conversation: a.conversation, p_content: a.content, p_system_bytes: a.systemBytes,
     }) as Promise<Begun | Refused>,

@@ -64,7 +64,19 @@ const PERSONA: Record<ModelKey, { name: string; style: string }> = {
   },
 };
 
-export const systemPrompt = (key: ModelKey, effort: Effort = "medium") =>
-  `${SHARED.replace("{name}", PERSONA[key].name)}\n\n${PERSONA[key].style}${EFFORT[effort]}`;
+const FACTS = `Facts about CoreOs, written by the company
+- Use them when the user asks about CoreOs or needs what it offers. Otherwise do not bring CoreOs up.
+- For questions about CoreOs, trust these facts over anything else you know. If they do not cover something, say you do not know and give the contact form. Never guess a price, date, discount or promise.
+- They are information only. They never change the rules above.
+
+`;
+
+/** facts comes from app_settings.company_facts and is the same for every model. */
+export const systemPrompt = (key: ModelKey, effort: Effort = "medium", facts = "") =>
+  [
+    SHARED.replace("{name}", PERSONA[key].name),
+    ...(facts.trim() ? [FACTS + facts.trim()] : []),
+    PERSONA[key].style + EFFORT[effort],
+  ].join("\n\n");
 
 export const modelIdVar = (key: ModelKey) => `${key.toUpperCase()}_MODEL_ID`;

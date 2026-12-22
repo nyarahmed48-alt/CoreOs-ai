@@ -18,6 +18,7 @@ export type Refused = { error: string; limit?: number };
 export type ReplyStatus = "complete" | "stopped" | "truncated" | "failed";
 
 export interface ChatDb {
+  companyFacts(): Promise<string>;
   begin(a: { user: string; model: string; conversation: string | null; content: string; systemBytes: number }): Promise<Begun | Refused>;
   settle(a: { request: string; cost: number | null; content: string; status: ReplyStatus; refund: boolean }): Promise<string | null>;
   correctCost(request: string, cost: number): Promise<void>;
@@ -76,9 +77,9 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
   const base = (deps.env("OPENROUTER_BASE_URL")?.trim() || "https://openrouter.ai/api/v1").replace(/\/$/, "");
   const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "CoreOs.ai" };
 
-  const system = systemPrompt(model, effort);
-  let begun: Begun | Refused;
+  let system: string, begun: Begun | Refused;
   try {
+    system = systemPrompt(model, effort, await deps.db.companyFacts());
     begun = await deps.db.begin({
       user: userId, model, conversation, content,
       systemBytes: new TextEncoder().encode(system).byteLength,

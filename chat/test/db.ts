@@ -51,6 +51,7 @@ export async function as(who: string | "anon" | "service_role", text: string, pa
 }
 
 export const chatDb: ChatDb = {
+  companyFacts: async () => (await as("service_role", "select company_facts from public.app_settings")).rows[0].company_facts,
   begin: async (a) => (await as("service_role", "select public.begin_chat($1,$2,$3,$4,$5) r",
     [a.user, a.model, a.conversation, a.content, a.systemBytes])).rows[0].r,
   settle: async (a) => (await as("service_role", "select public.settle_chat($1,$2,$3,$4,$5) r",

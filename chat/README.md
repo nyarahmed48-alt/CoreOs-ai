@@ -66,6 +66,13 @@ Supabase's built-in email only reaches members of your Supabase team and sends 2
 an hour. Before anyone else can sign in, connect your own email service under
 **Authentication > SMTP**. That needs a domain you own.
 
+## What the models know about CoreOs
+
+All three read `app_settings.company_facts` before every reply. Edit it in the
+Supabase Table Editor and the next message uses it. The text is not kept in this
+repository. Put only public information there: users can often get an AI to repeat
+what it was given. It is sent with every message, so shorter is cheaper.
+
 ## Legal pages
 
 `/privacy`, `/terms`, `/support` and `/delete-account` are written in
