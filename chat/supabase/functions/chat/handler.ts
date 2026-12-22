@@ -29,7 +29,7 @@ export interface Deps {
   /** Keeps the function alive for work that outlasts the response. */
   waitUntil: (p: Promise<unknown>) => void;
   log?: (event: Record<string, string | number>) => void;
-  timeouts?: { firstByteMs?: number; totalMs?: number; costRetryMs?: number };
+  timeouts?: { firstByteMs?: number; totalMs?: number; costRetryMs?: number; heartbeatMs?: number };
 }
 
 const STATUS: Record<string, number> = {
@@ -143,6 +143,11 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
     };
     let text = "", cost: number | null = null, generation = "", finish = "", broke = false, timedOut = false;
     const deadline = setTimeout(() => { timedOut = true; upstream.abort(); }, totalMs);
+    // Supabase only notices that a user left when we write to them. Without this,
+    // pressing Stop while the model is silent would leave it running, and billing.
+    const heartbeat = setInterval(() => {
+      if (!stoppedByUser) try { out.enqueue(encoder.encode(": ping\n\n")); } catch { /* client gone */ }
+    }, deps.timeouts?.heartbeatMs ?? 1000);
 
     send("start", { conversation_id: chat.conversation_id });
     try {
@@ -162,6 +167,7 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
       broke = !stoppedByUser && !timedOut;
     } finally {
       clearTimeout(deadline);
+      clearInterval(heartbeat);
       upstream.abort();
     }
 
@@ -188,9 +194,11 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
     }
   };
 
+  const stop = () => { stoppedByUser = true; upstream.abort(); };
+  req.signal.addEventListener("abort", stop, { once: true });
   const stream = new ReadableStream<Uint8Array>({
     start(controller) { deps.waitUntil(pump(controller)); },
-    cancel() { stoppedByUser = true; upstream.abort(); },
+    cancel: stop,
   });
   return new Response(stream, {
     headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" },

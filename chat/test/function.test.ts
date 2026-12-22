@@ -94,6 +94,11 @@ describe("streaming", () => {
     expect(closedEarly).toBe(true);
   });
 
+  it("sends heartbeats while the model is silent, so a stop is noticed", async () => {
+    reply = async (res) => { res.write(text("a")); await new Promise((r) => setTimeout(r, 60)); res.end(end()); };
+    expect(await (await call(await newUser(), hi, { heartbeatMs: 10 })).text()).toContain(": ping");
+  });
+
   it("marks replies cut by the length limit or our deadline as truncated", async () => {
     reply = (res) => { res.write(text("long")); res.end(end("length")); };
     expect((await events(await call(await newUser(), hi))).at(-1)!.status).toBe("truncated");
