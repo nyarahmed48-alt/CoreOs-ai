@@ -196,6 +196,7 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
 
   const stop = () => { stoppedByUser = true; upstream.abort(); };
   req.signal.addEventListener("abort", stop, { once: true });
+  if (req.signal.aborted) stop(); // left while we waited for the provider
   const stream = new ReadableStream<Uint8Array>({
     start(controller) { deps.waitUntil(pump(controller)); },
     cancel: stop,

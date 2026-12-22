@@ -94,6 +94,16 @@ describe("streaming", () => {
     expect(closedEarly).toBe(true);
   });
 
+  it("notices a user who left before the provider answered", async () => {
+    const gone = new AbortController();
+    reply = (res) => { gone.abort(); res.write(text("late")); };
+    await handleChat(new Request("http://x", { method: "POST", body: JSON.stringify(hi), signal: gone.signal }), await newUser(),
+      { db: chatDb, env: (n) => env[n], waitUntil: (p) => pending.push(p), timeouts: { costRetryMs: 5 } });
+    await Promise.all(pending);
+    expect(closedEarly).toBe(true);
+    expect((await spend()).reserved).toBe(0);
+  });
+
   it("sends heartbeats while the model is silent, so a stop is noticed", async () => {
     reply = async (res) => { res.write(text("a")); await new Promise((r) => setTimeout(r, 60)); res.end(end()); };
     expect(await (await call(await newUser(), hi, { heartbeatMs: 10 })).text()).toContain(": ping");
