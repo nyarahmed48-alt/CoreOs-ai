@@ -7,6 +7,9 @@ Android app. It is separate from the company website in the folder above.
 models, limits, spending cap and kill switch. History, markdown, Sorani, the
 landing page, Netlify and Android come in later phases.
 
+The app opens in English, with Arabic one tap away. Replies follow the language
+the user writes in.
+
 ## Put in the models and the key
 
 In the Supabase dashboard, open the `coreos-ai-chat` project, then

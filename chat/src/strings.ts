@@ -63,5 +63,5 @@ export const translator = (lang: Lang): T => (key, limit) =>
   strings[lang][key].replace("{limit}", limit === undefined ? "" : String(limit));
 
 export const readLang = (): Lang => {
-  try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; }
+  try { return localStorage.getItem("lang") === "ar" ? "ar" : "en"; } catch { return "en"; }
 };

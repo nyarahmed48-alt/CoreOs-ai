@@ -40,6 +40,9 @@ jobs:
           ALLOWED_ORIGINS=http://localhost:5173
           ENV
       - run: npx --yes supabase@3.7.0 start
+      # Locally, auth can start before the server that holds our email template and
+      # then falls back to a link email. Restarting it once loads the template.
+      - run: docker restart supabase_auth_coreos-ai-chat && timeout 60 sh -c 'until curl -fs http://127.0.0.1:54321/auth/v1/health -H "apikey:x" || [ "$(docker inspect -f "{{.State.Health.Status}}" supabase_auth_coreos-ai-chat)" = healthy ]; do sleep 1; done'
       - run: node scripts/full-stack-test.mjs
       - if: failure()
         run: |
