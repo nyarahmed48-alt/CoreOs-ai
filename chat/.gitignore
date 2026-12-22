@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-demo/
+coreos-ai-demo.html
+.env*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+*.keystore
+*.jks
