@@ -3,23 +3,43 @@
 @theme {
   --color-ink: #05060a;
   --color-panel: #10121b;
+  --color-raised: #1a1d2a;
   --color-line: #242838;
   --color-field: #666e8c; /* 3:1 or more against the background */
   --color-text: #f2f4fb;
   --color-muted: #a3aac2;
   --color-accent: #8b7bff;
   --color-accent-strong: #5b4be0;
+  --color-verano: #6cb0ff;
+  --color-aurelis: #a493ff;
+  --color-calyx: #5fd6c0;
   --color-danger: #ff9c9c;
   --font-sans: system-ui, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif;
 }
 
 html, body, #root { height: 100%; }
+/* --app-height follows the iPhone keyboard; see App.tsx */
+.app { height: var(--app-height, 100dvh); }
 body { background: var(--color-ink); color: var(--color-text); overscroll-behavior: none; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 .wordmark { background: linear-gradient(90deg, #5aa2ff, #9a7bff); background-clip: text; color: transparent; }
+
+.round { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 50%; background: var(--color-raised); }
+.send { width: 2.75rem; height: 2.75rem; background: var(--color-accent-strong); color: #fff; }
+
+.panel { position: fixed; border: 0; padding: 0; color: inherit; background: var(--color-panel); overflow-y: auto; }
+.panel::backdrop { background: rgb(0 0 0 / 0.6); }
+.panel[open] { animation: panel-in 0.22s ease-out; }
+.panel-bottom { inset: auto 0 0; width: 100%; max-width: none; max-height: 92dvh; margin: 0; border-radius: 2rem 2rem 0 0; --from: 0 100%; }
+.panel-start { inset-block: 0; inset-inline: 0 auto; width: min(20rem, 86vw); height: 100dvh; max-height: none; margin: 0; --from: -100% 0; }
+[dir="rtl"] .panel-start { --from: 100% 0; }
+@media (min-width: 40rem) {
+  .panel-bottom { inset: 0; margin: auto; width: 26rem; height: fit-content; border-radius: 2rem; --from: 0 1rem; }
+}
+@keyframes panel-in { from { translate: var(--from); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -51,7 +51,25 @@ export function App() {
     setConsent(error ? "error" : true);
   };
 
+  const switchLang = () => setLang(lang === "ar" ? "en" : "ar");
+
+  // iPhones lay the keyboard over the page instead of shrinking it, which would
+  // hide the message box. Follow the part of the screen that is really visible.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const fit = () => {
+      if (view.scale > 1.01) return; // zoomed in, not a keyboard
+      document.documentElement.style.setProperty("--app-height", `${view.height}px`);
+      window.scrollTo(0, 0);
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    return () => view.removeEventListener("resize", fit);
+  }, []);
+
   let page;
+  let inChat = false; // the chat has its own top bar
   if (legalPage) page = <LegalView page={legalPage} lang={lang} t={t} signedIn={Boolean(session)} />;
   else if (!configured) page = <Card><Alert>{t("setup")}</Alert></Card>;
   else if (session === undefined || (session && consent === undefined)) page = <Card><p role="status" className="text-center text-muted">{t("loading")}…</p></Card>;
@@ -69,18 +87,18 @@ export function App() {
       <Button disabled={!adult} onClick={agree}>{t("agree")}</Button>
     </Card>
   );
-  else page = <Chat key={userId} t={t} lang={lang} />;
+  else { inChat = true; page = <Chat key={userId} t={t} lang={lang} onLang={switchLang} />; }
 
   return (
-    <div className="mx-auto flex h-dvh max-w-3xl flex-col pt-[env(safe-area-inset-top)]">
-      <header className="flex items-center justify-between gap-2 px-4 py-2">
+    <div className="mx-auto app flex max-w-3xl flex-col pt-[env(safe-area-inset-top)]">
+      {!inChat && <header className="flex items-center justify-between gap-2 px-4 py-2">
         <Wordmark className="text-xl" />
         <div className="flex">
-          <Quiet lang={lang === "ar" ? "en" : "ar"} onClick={() => setLang(lang === "ar" ? "en" : "ar")}>{lang === "ar" ? "English" : "العربية"}</Quiet>
+          <Quiet lang={lang === "ar" ? "en" : "ar"} onClick={switchLang}>{lang === "ar" ? "English" : "العربية"}</Quiet>
           {session && <Quiet onClick={() => void supabase.auth.signOut({ scope: "local" })}>{t("signOut")}</Quiet>}
         </div>
-      </header>
-      {isDemo && <p className="mb-2 bg-accent-strong px-4 py-2 text-center text-sm text-white">{t("demo")}</p>}
+      </header>}
+      {isDemo && <p className="bg-accent-strong px-4 py-1.5 text-center text-sm text-white">{t("demo")}</p>}
       {page}
     </div>
   );

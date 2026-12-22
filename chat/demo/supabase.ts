@@ -10,6 +10,8 @@ export const functionsUrl = "/demo";
 type Session = { access_token: string; user: { id: string } } | null;
 let session: Session = null;
 let agreed = false;
+interface Row { role: string; model: ModelKey | null; content: string; status: string }
+let chats: { id: string; title: string; messages: Row[] }[] = []; // gone when the page closes
 const listeners = new Set<(event: string, s: Session) => void>();
 const change = (s: Session) => { session = s; listeners.forEach((l) => l("DEMO", s)); };
 const ok = Promise.resolve({ data: null, error: null });
@@ -25,8 +27,20 @@ export const supabase = {
     verifyOtp: () => { change({ access_token: "demo", user: { id: "demo" } }); return ok; },
     signOut: () => { change(null); return ok; },
   },
-  from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ai_consent_at: agreed ? "yes" : null }, error: null }) }) }) }),
-  rpc: (name: string) => { agreed = name === "accept_ai_notice"; return ok; },
+  from: (table: string) => {
+    let id = "";
+    const query = {
+      select: () => query, order: () => query, limit: () => query,
+      eq: (_column: string, value: string) => { id = value; return query; },
+      maybeSingle: async () => ({ data: { ai_consent_at: agreed ? "yes" : null }, error: null }),
+      then: (done: (r: object) => unknown) => Promise.resolve({
+        data: table === "conversations" ? chats.map(({ id, title }) => ({ id, title })) : chats.find((c) => c.id === id)?.messages ?? [],
+        error: null,
+      }).then(done),
+    };
+    return query;
+  },
+  rpc: (name: string) => { agreed = name === "accept_ai_notice"; if (!agreed) chats = []; return ok; },
 };
 
 const SAMPLE: Record<ModelKey, { en: string; ar: string }> = {
@@ -48,7 +62,11 @@ const SAMPLE: Record<ModelKey, { en: string; ar: string }> = {
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   if (input !== `${functionsUrl}/chat`) return realFetch(input, init);
-  const { model, content } = JSON.parse(String(init!.body)) as { model: ModelKey; content: string };
+  const { model, content, conversation_id } = JSON.parse(String(init!.body)) as { model: ModelKey; content: string; conversation_id: string | null };
+  const chat = chats.find((c) => c.id === conversation_id) ?? { id: `demo-${Date.now()}`, title: content.slice(0, 60), messages: [] };
+  chats = [chat, ...chats.filter((c) => c !== chat)];
+  const saved: Row = { role: "assistant", model, content: "", status: "stopped" };
+  chat.messages.push({ role: "user", model: null, content, status: "complete" }, saved);
   const words = SAMPLE[model][/[\u0600-\u06ff]/.test(content) ? "ar" : "en"].split(/(?<=\s)/);
   const encoder = new TextEncoder();
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,9 +75,10 @@ window.fetch = async (input, init) => {
       const send = (data: object) => out.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
       init!.signal?.addEventListener("abort", () => out.error(new DOMException("Stopped", "AbortError")));
       try {
-        send({ conversation_id: "demo" });
+        send({ conversation_id: chat.id });
         await wait(700);
-        for (const text of words) { send({ text }); await wait(55); }
+        for (const text of words) { send({ text }); saved.content += text; await wait(55); }
+        saved.status = "complete";
         send({ status: "complete" });
         out.close();
       } catch { /* stopped */ }

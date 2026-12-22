@@ -3,7 +3,7 @@
 // Rule for this file: never log message text, titles or raw provider errors
 // (they can quote the prompt). Log codes only.
 
-import { isModelKey, modelIdVar, systemPrompt } from "./models.ts";
+import { isEffort, isModelKey, modelIdVar, systemPrompt } from "./models.ts";
 import { sseData } from "./sse.ts";
 
 export interface Begun {
@@ -61,7 +61,8 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
 
   const body = (await readBody(req)) as Record<string, unknown> | null;
   const model = body?.model, content = body?.content, conversation = body?.conversation_id ?? null;
-  if (!isModelKey(model) || typeof content !== "string" || content.includes("\u0000") ||
+  const effort = body?.effort ?? "medium";
+  if (!isModelKey(model) || !isEffort(effort) || typeof content !== "string" || content.includes("\u0000") ||
       (conversation !== null && !(typeof conversation === "string" && UUID.test(conversation)))) {
     return fail("invalid_request");
   }
@@ -75,7 +76,7 @@ export async function handleChat(req: Request, userId: string, deps: Deps): Prom
   const base = (deps.env("OPENROUTER_BASE_URL")?.trim() || "https://openrouter.ai/api/v1").replace(/\/$/, "");
   const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "CoreOs.ai" };
 
-  const system = systemPrompt(model);
+  const system = systemPrompt(model, effort);
   let begun: Begun | Refused;
   try {
     begun = await deps.db.begin({

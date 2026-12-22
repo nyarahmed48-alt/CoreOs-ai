@@ -11,6 +11,20 @@ export type ModelKey = (typeof MODEL_KEYS)[number];
 export const isModelKey = (v: unknown): v is ModelKey =>
   typeof v === "string" && (MODEL_KEYS as readonly string[]).includes(v);
 
+// How much work a reply gets. Sent as an instruction, so it works with any
+// engine; the token and price limits stay the same at every level.
+export const EFFORTS = ["low", "medium", "high"] as const;
+export type Effort = (typeof EFFORTS)[number];
+
+export const isEffort = (v: unknown): v is Effort =>
+  typeof v === "string" && (EFFORTS as readonly string[]).includes(v);
+
+const EFFORT: Record<Effort, string> = {
+  low: "\n\nEffort: low. Give a direct, short answer without extra detail.",
+  medium: "",
+  high: "\n\nEffort: high. Work through the question carefully, check your answer before giving it, and cover the details that matter.",
+};
+
 const SHARED = `You are one of the assistants in CoreOs.ai, the AI branch of CoreOs, a software company in Baghdad.
 
 Identity
@@ -50,7 +64,7 @@ const PERSONA: Record<ModelKey, { name: string; style: string }> = {
   },
 };
 
-export const systemPrompt = (key: ModelKey) =>
-  `${SHARED.replace("{name}", PERSONA[key].name)}\n\n${PERSONA[key].style}`;
+export const systemPrompt = (key: ModelKey, effort: Effort = "medium") =>
+  `${SHARED.replace("{name}", PERSONA[key].name)}\n\n${PERSONA[key].style}${EFFORT[effort]}`;
 
 export const modelIdVar = (key: ModelKey) => `${key.toUpperCase()}_MODEL_ID`;

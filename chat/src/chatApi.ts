@@ -1,5 +1,5 @@
 import { sseData } from "../supabase/functions/chat/sse.ts";
-import type { ModelKey } from "../supabase/functions/chat/models.ts";
+import type { Effort, ModelKey } from "../supabase/functions/chat/models.ts";
 import type { Key } from "./strings";
 import { functionsUrl, publishableKey, supabase } from "./supabase";
 
@@ -10,12 +10,13 @@ export class ChatError extends Error {
 const TEXT: Record<string, Key> = {
   offline: "err_offline", provider_busy: "err_busy", user_limit: "err_user_limit", global_cap: "err_global_cap",
   ai_disabled: "err_paused", model_disabled: "err_paused", not_configured: "err_not_configured",
-  message_too_long: "err_too_long", session: "err_session",
+  message_too_long: "err_too_long", session: "err_session", load_chat: "err_chat",
 };
 export const errorKey = (code: string): Key => TEXT[code] ?? "err_failed";
 
 export interface SendArgs {
   model: ModelKey;
+  effort: Effort;
   content: string;
   conversationId: string | null;
   signal: AbortSignal;
@@ -33,7 +34,7 @@ export async function sendMessage(a: SendArgs): Promise<"complete" | "truncated"
     res = await fetch(`${functionsUrl}/chat`, {
       method: "POST", signal: a.signal,
       headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: publishableKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: a.model, content: a.content, conversation_id: a.conversationId }),
+      body: JSON.stringify({ model: a.model, effort: a.effort, content: a.content, conversation_id: a.conversationId }),
     });
   } catch (e) {
     if (a.signal.aborted) throw e;

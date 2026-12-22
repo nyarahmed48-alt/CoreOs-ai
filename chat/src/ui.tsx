@@ -8,6 +8,10 @@ export const Button = ({ className = "", ...p }: ButtonHTMLAttributes<HTMLButton
   <button type="button" {...p} className={`min-h-12 rounded-2xl bg-accent-strong px-5 font-semibold text-white ${className}`} />
 );
 
+export const Round = ({ label, className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) => (
+  <button type="button" aria-label={label} {...p} className={`round ${className}`} />
+);
+
 export const Quiet = ({ className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement>) => (
   <button type="button" {...p} className={`min-h-11 min-w-11 rounded-xl px-3 text-sm text-muted hover:text-text ${className}`} />
 );

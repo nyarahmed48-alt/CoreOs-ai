@@ -104,6 +104,17 @@ describe("streaming", () => {
     expect((await spend()).reserved).toBe(0);
   });
 
+  it("passes the chosen effort on and refuses an unknown one", async () => {
+    const user = await newUser();
+    for (const effort of ["low", "high"] as const) {
+      await (await call(user, { ...hi, effort })).text();
+      expect(seen.at(-1).body.messages[0].content).toBe(systemPrompt("verano", effort));
+      expect(seen.at(-1).body.messages[0].content).toContain(`Effort: ${effort}`);
+    }
+    expect((await call(user, { ...hi, effort: "max" })).status).toBe(400);
+    expect(seen.length).toBe(2);
+  });
+
   it("sends heartbeats while the model is silent, so a stop is noticed", async () => {
     reply = async (res) => { res.write(text("a")); await new Promise((r) => setTimeout(r, 60)); res.end(end()); };
     expect(await (await call(await newUser(), hi, { heartbeatMs: 10 })).text()).toContain(": ping");
