@@ -4,7 +4,7 @@ The CoreOs.ai chat app: one React codebase for the website and, in Phase 5, the
 Android app. It is separate from the company website in the folder above.
 
 **Status: Phase 1 of 5.** Email-code sign-in, one live streamed chat with three
-models, limits, spending cap and kill switch. History, markdown, Sorani, the
+models, limits, spending cap, kill switch, legal pages and account deletion. History, markdown, Sorani, the
 landing page, Netlify and Android come in later phases.
 
 The app opens in English, with Arabic one tap away. Replies follow the language
@@ -65,6 +65,20 @@ Templates**, paste `supabase/templates/code.html` into both **Magic link** and
 Supabase's built-in email only reaches members of your Supabase team and sends 2
 an hour. Before anyone else can sign in, connect your own email service under
 **Authentication > SMTP**. That needs a domain you own.
+
+## Legal pages
+
+`/privacy`, `/terms`, `/support` and `/delete-account` are written in
+`src/legal.ts`, in English and Arabic. They are drafts, not legal advice: have a
+lawyer review them. Highlighted text in [square brackets] is a business fact that
+must be filled in before launch. Users confirm they are 18 or older, and can
+delete their account themselves on `/delete-account`.
+
+## The live project
+
+Supabase project `coreos-ai-chat` (Frankfurt), `https://uihvrkycenkzzanqdcfv.supabase.co`.
+The tables and the `chat` function are deployed. After changing them here, run
+`npx supabase link`, `npx supabase db push` and `npx supabase functions deploy chat`.
 
 ## Run it on a computer
 
