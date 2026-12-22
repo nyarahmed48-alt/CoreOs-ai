@@ -30,13 +30,17 @@ async function signIn(email) {
   const c = createClient(url, key, { auth: { persistSession: false } });
   const sent = await c.auth.signInWithOtp({ email });
   assert.ifError(sent.error);
-  let code;
-  for (let i = 0; i < 20 && !code; i++) {
+  let message;
+  for (let i = 0; i < 20 && !message; i++) {
     await wait(500);
-    const { messages } = await (await fetch(`${mail}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
-    code = messages?.[0]?.Subject.match(/\d{6}/)?.[0];
+    const { messages } = await (await fetch(`${mail}/api/v1/messages`)).json();
+    const found = messages.find((m) => m.To.some((x) => x.Address === email));
+    if (found) message = await (await fetch(`${mail}/api/v1/message/${found.ID}`)).json();
   }
-  assert.ok(code, "the email must contain a 6-digit code");
+  assert.ok(message, "no sign-in email arrived");
+  // The template puts the code alone in its own paragraph.
+  const code = message.HTML.match(/>\s*(\d{6})\s*</)?.[1];
+  assert.ok(code, `no 6-digit code in the email. Subject: ${message.Subject}. Body: ${message.HTML.slice(0, 900)}`);
   const wrong = await c.auth.verifyOtp({ email, token: code === "000000" ? "111111" : "000000", type: "email" });
   assert.ok(wrong.error, "a wrong code must fail");
   const { data, error } = await c.auth.verifyOtp({ email, token: code, type: "email" });
