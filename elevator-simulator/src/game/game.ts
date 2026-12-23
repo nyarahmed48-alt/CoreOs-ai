@@ -4,6 +4,7 @@ import { PARTS, PartId } from '../sim/faults';
 import { SimEvent, Simulation } from '../sim/simulation';
 import type { UI } from '../ui/ui';
 import { World } from '../world/world';
+import { Arcade } from './arcade';
 import { Career, freshCareer, UPGRADES } from './career';
 import { ControlTable } from './controls';
 import { Input } from './input';
@@ -16,13 +17,13 @@ export type ModeId = 'menu' | 'sandbox' | 'career' | 'mission' | 'lab' | 'tutori
 export interface IncidentReport { title: string; car: number; cause: string; layers: [string, string, 'ok' | 'fail' | 'idle'][]; timeline: SimEvent[]; peak: number; }
 
 export class Game {
-  sim = new Simulation(); audio = new Audio(); controls: ControlTable; world: World; player: Player; input: Input; career = new Career(this); ui!: UI;
+  sim = new Simulation(); audio = new Audio(); controls: ControlTable; world: World; player: Player; input: Input; career = new Career(this); arcade: Arcade; ui!: UI;
   mode: ModeId = 'menu'; benchCar = 0; baseParams: Partial<ElevatorParams> = {}; timeScale = 1; paused = false; hour = 10; arrows = false; dayCycle = false; alarmPressed = -99; inspected = new Set<string>(); used = new Set<string>(); incidentsToday = 0;
   mission: Mission | null = null; missionStep = 0; missionT = 0; missionState: 'run' | 'won' | 'lost' = 'run'; tutorialStep = 0; done: Record<string, number> = Store.get('missions') ?? {};
   feltG = 9.81; private incidentAt = -1; private pendingCar = 0; lastIncident = ''; private lab = { slow: true }; private onRoof = false;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.controls = new ControlTable(this); this.world = new World(canvas, this.sim, this.controls, () => this.benchCar); this.player = new Player(this.sim, this.world); this.input = new Input(this, canvas);
+    this.controls = new ControlTable(this); this.world = new World(canvas, this.sim, this.controls, () => this.benchCar); this.player = new Player(this.sim, this.world); this.input = new Input(this, canvas); this.arcade = new Arcade(this);
     this.world.onRelay = () => { if (this.nearMachine() > 0.3) this.audio.relay(); }; this.world.onClick = () => this.audio.click(); this.world.onStairs = () => this.ui.stairs(); this.sim.onEvent = (e) => this.event(e); this.sim.people.onDelivered = (p) => { if (this.mode === 'career') this.career.fare(p.waited); };
     this.player.onZone = () => { const z = this.player.zone; for (const i of [0, 1]) this.sim.cars[i].safety.pitStop = z.kind === 'pit' && z.car === i; if (z.kind === 'roof' && this.sim.cars[z.car].mode !== 'inspection') { this.sim.cars[z.car].setMode('inspection'); this.toast('Inspection mode on: hold a direction button on the roof box to move', false); } else if (z.kind !== 'roof') for (const c of this.sim.cars) if (c.mode === 'inspection' && this.onRoof) c.setMode('auto'); this.onRoof = z.kind === 'roof'; if (z.kind === 'pit') this.toast('Pit stop switch pressed: this car cannot move while you are here', false); };
   }
@@ -31,13 +32,14 @@ export class Game {
 
   // --- modes ---
   start(mode: ModeId, mission?: Mission) {
+    this.arcade.stop();
     const fresh = new Simulation({}, (Date.now() % 100000) + 1); restore(this.sim, JSON.parse(JSON.stringify(serialize(fresh)))); this.sim.people.list = []; this.sim.events.length = 0; this.sim.impact = null;
     this.outages = 'off'; this.later.length = 0; this.mode = mode; this.timeScale = 1; this.paused = false; this.mission = null; this.incidentAt = -1; this.incidentsToday = 0; this.inspected.clear(); this.used.clear(); this.benchCar = 0; this.baseParams = {}; this.player.car = 0; this.hour = 10; this.arrows = false; this.player.goto({ kind: 'floor', f: 0 }); this.player.z = 6.4; this.sim.cars.forEach((_, i) => this.placeCar(i, i ? 6 : 0)); this.ui.close();
     if (mode === 'career') { this.career.s = freshCareer(); this.career.startDay(); } if (mode === 'sandbox') { this.sim.settings.spawnPerMinute = 3; } if (mode === 'tutorial') { this.tutorialStep = 0; this.sim.cars.forEach((_, i) => this.placeCar(i, i ? 7 : 3)); } if (mode === 'lab') { this.arrows = true; this.player.setView('cutaway'); this.ui.open('lab'); }
     if (mode === 'mission' && mission) { this.mission = mission; this.missionStep = 0; this.missionT = 0; this.missionState = 'run'; mission.setup(this); }
     this.ui.modeChanged();
   }
-  menu() { this.mode = 'menu'; this.ui.close(); this.ui.modeChanged(); this.player.setView('orbit'); this.sim.settings.spawnPerMinute = 4; }
+  menu() { this.arcade.stop(); this.mode = 'menu'; this.ui.close(); this.ui.modeChanged(); this.player.setView('orbit'); this.sim.settings.spawnPerMinute = 4; }
   allowed(id: string) { if (this.mode === 'career' && id.startsWith('b.') && !['b.car', 'b.compChain'].includes(id)) { this.toast('Design changes are for Sandbox. Buy upgrades in the Career panel instead.'); return false; } return true; }
   guardBench() { return this.mode !== 'career'; }
 
@@ -74,14 +76,14 @@ export class Game {
   refuel() { const G = this.sim.power.gen; if (this.mode === 'career') this.career.spend(this.career.refuelCost(), 'fuel'); G.fuel = GEN.tank; this.toast('Tank filled to 120 L', false); }
 
   // --- save and load ---
-  saveGame(slot: string): boolean { const ok = Store.set('save.' + slot, { version: 1, when: Date.now(), mode: this.mode, label: this.mode === 'career' ? `Career, day ${this.career.s.day}, €${this.career.s.money.toFixed(0)}` : `${this.mode[0].toUpperCase()}${this.mode.slice(1)}, ${this.player.placeName()}`, sim: serialize(this.sim), career: this.career.s, hour: this.hour } satisfies SaveData); if (slot !== 'auto') this.toast(ok ? 'Saved' : 'This browser is blocking storage, so the game cannot be saved here', !ok); return ok; }
+  saveGame(slot: string): boolean { if (this.arcade.id) return false; const ok = Store.set('save.' + slot, { version: 1, when: Date.now(), mode: this.mode, label: this.mode === 'career' ? `Career, day ${this.career.s.day}, €${this.career.s.money.toFixed(0)}` : `${this.mode[0].toUpperCase()}${this.mode.slice(1)}, ${this.player.placeName()}`, sim: serialize(this.sim), career: this.career.s, hour: this.hour } satisfies SaveData); if (slot !== 'auto') this.toast(ok ? 'Saved' : 'This browser is blocking storage, so the game cannot be saved here', !ok); return ok; }
   loadGame(slot: string): boolean {
     const d = Store.get<SaveData>('save.' + slot); if (!d || d.version !== 1) return false; const mode = d.mode === 'mission' || d.mode === 'tutorial' ? 'sandbox' : (d.mode as ModeId); this.start(mode); restore(this.sim, d.sim); this.career.s = d.career as Career['s']; this.hour = d.hour; if (mode === 'career') { for (const u of UPGRADES) if (this.career.s.upgrades.includes(u.id)) u.apply(this); if (!this.career.s.running) this.career.startDay(); } this.sim.cars.forEach((c, i) => { const h = c.hoist, q = this.sim.prev[i]; q.x = h.x; q.y = h.y; q.theta = h.theta; q.s = h.s; }); this.toast('Loaded', false); return true;
   }
 
   private event(e: SimEvent) {
     if (e.type === 'arrive') { const c = this.sim.cars[e.car], z = this.player.zone, d = z.kind === 'car' ? (z.car === e.car ? 0 : 9) : Math.abs(this.player.floorY - c.hoist.x); if (d < 5 && this.mode !== 'menu') this.audio.chime(c.dir >= 0); }
-    if (this.mode === 'menu') return; if (e.type === 'buffer') this.audio.crash(Math.min(1, (this.sim.impact?.speed ?? 1) / 3)); if (['governor-down', 'governor-up', 'gear', 'rope-brake'].includes(e.type)) this.audio.clunk(120, 0.5); if (e.bad && e.msg) this.ui.toast(e.msg, true);
+    if (this.mode === 'menu' || this.arcade.id) return; if (e.type === 'buffer') this.audio.crash(Math.min(1, (this.sim.impact?.speed ?? 1) / 3)); if (['governor-down', 'governor-up', 'gear', 'rope-brake'].includes(e.type)) this.audio.clunk(120, 0.5); if (e.bad && e.msg) this.ui.toast(e.msg, true);
     if ((e.type === 'gear' || e.type === 'buffer' || e.type === 'rope-brake') && this.incidentAt < 0) { const planned = this.mode === 'lab' || this.used.has('lab.over') || this.mode === 'mission' && this.mission?.id === 'governor'; if (planned) { this.pendingCar = e.car; this.incidentAt = -2; } else { this.incidentAt = this.sim.time + 2.2; this.pendingCar = e.car; this.incidentsToday++; if (this.mode === 'career') this.career.spend(400, 'penalties'); this.sim.people.mood(-20); } }
   }
   /** Reconstruct what happened from the event log and the state of each safety layer. */
@@ -106,9 +108,10 @@ export class Game {
     if (sdt > 0) { this.alpha = this.sim.advance(sdt); for (const l of [...this.later]) if (this.sim.time >= l.at) { this.later.splice(this.later.indexOf(l), 1); l.fn(); } if (this.mode === 'career') this.career.update(sdt); if (this.dayCycle && this.mode !== 'career') this.hour = (this.hour + sdt / 25) % 24; this.progress(sdt); if (this.outages !== 'off' && this.sim.time > this.nextOutage) { this.nextOutage = this.sim.time + (this.outages === 'random' ? 60 + Math.random() * 180 : 120); this.sim.power.setGrid('outage', 25 + Math.random() * 25); } }
     if (this.incidentAt > 0 && this.sim.time > this.incidentAt && run) { this.incidentAt = 1e12; this.ui.incident(this.report()); }
     const rc = this.player.riding >= 0 ? this.player.riding : this.player.car; this.feltG += (this.sim.cars[rc].p.g + this.sim.cars[rc].hoist.a - this.feltG) * Math.min(1, sdt * 14);
-    this.player.update(dt); const view = this.player.camera(dt, this.arrows, this.hour), [ox, oy] = this.ui.inset(); this.inset.x += (ox - this.inset.x) * Math.min(1, dt * 9); this.inset.y += (oy - this.inset.y) * Math.min(1, dt * 9); this.world.camera.setViewOffset(innerWidth, innerHeight, this.inset.x / 2, this.inset.y / 2, innerWidth, innerHeight); this.world.render(this.alpha, dt, sdt, view); this.audio.update(this.sim, this.near(), this.mode === 'menu' ? 0 : scale); this.ui.update(dt);
+    this.player.update(dt); const view = this.player.camera(dt, this.arrows, this.hour), [ox, oy] = this.ui.inset(); this.inset.x += (ox - this.inset.x) * Math.min(1, dt * 9); this.inset.y += (oy - this.inset.y) * Math.min(1, dt * 9); this.world.camera.setViewOffset(innerWidth, innerHeight, this.inset.x / 2, this.inset.y / 2, innerWidth, innerHeight); this.arcade.late(); this.world.render(this.alpha, dt, sdt, view); this.audio.update(this.sim, this.near(), this.mode === 'menu' ? 0 : scale); this.ui.update(dt);
   }
   private progress(dt: number) {
+    this.arcade.update(dt);
     if (this.mission && this.missionState === 'run') { this.missionT += dt; const st = this.mission.steps[this.missionStep]; if (st?.done(this)) { this.missionStep++; this.audio.good(); if (this.missionStep >= this.mission.steps.length) { this.missionState = 'won'; const best = this.done[this.mission.id]; this.done[this.mission.id] = best ? Math.min(best, this.missionT) : this.missionT; Store.set('missions', this.done); this.ui.missionEnd(true, ''); } } const f = this.mission.fail?.(this); if (f && this.missionState === 'run') this.failMission(f); }
     if (this.mode === 'tutorial' && this.tutorialStep < TUTORIAL.length && TUTORIAL[this.tutorialStep].done(this)) { this.tutorialStep++; this.audio.good(); if (this.tutorialStep >= TUTORIAL.length) { Store.set('tutorial', true); this.ui.tutorialDone(); } }
   }

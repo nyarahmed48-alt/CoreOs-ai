@@ -14,7 +14,7 @@ export type Zone = { kind: 'floor'; f: number } | { kind: 'machine' } | { kind: 
 /** The player's body and every camera. */
 export class Player {
   zone: Zone = { kind: 'floor', f: 0 }; x = 0; z = 6; yaw = 0; pitch = 0; view: View = 'walk'; car = 0;
-  move = { x: 0, y: 0 }; run = false; bob = 0; cutDepth = -0.42; sensitivity = 1;
+  move = { x: 0, y: 0 }; run = false; bob = 0; cutDepth = -0.42; sensitivity = 1; /** Set while a sandbox game uses the walking keys for something else. */ still = false;
   private orb = { yaw: 0.6, pitch: 0.35, dist: 60, target: new THREE.Vector3(0, 20, 4) }; private look = { yaw: 0, pitch: 0 }; private ropeT = 3; private lastS = 0; private cut = { dy: 0, dist: 13, dx: 0, follow: true }; private smooth = new THREE.Vector3(); private snap = true;
   onZone: () => void = () => {};
   constructor(private sim: Simulation, private world: World) {}
@@ -33,8 +33,9 @@ export class Player {
   get floorY() { const z = this.zone; return z.kind === 'floor' ? z.f * FH : z.kind === 'machine' ? PLAN.machine : z.kind === 'power' ? PLAN.base : z.kind === 'pit' ? PIT : this.world.elevators[z.car].carY + (z.kind === 'roof' ? 2.4 : 0); }
   placeName() { const z = this.zone; return z.kind === 'floor' ? (z.f === 0 ? 'Lobby' : `Floor ${z.f + 1}`) : z.kind === 'machine' ? 'Machine room' : z.kind === 'power' ? 'Generator room' : z.kind === 'pit' ? `Pit ${z.car + 1}` : z.kind === 'car' ? `Car ${z.car + 1}` : `Roof of car ${z.car + 1}`; }
 
-  drag(dx: number, dy: number, pan = false) {
-    const k = 0.0042 * this.sensitivity;
+  /** Turn the view the way the pointer moves: right looks right, down looks down. Orbiting cameras swing round their subject instead. */
+  drag(px: number, py: number, pan = false) {
+    const k = 0.0042 * this.sensitivity, orbit = !pan && (this.view === 'orbit' || this.view === 'machine' || this.view === 'gen'), dx = orbit ? px : -px, dy = orbit ? py : -py;
     if (this.view === 'walk') { this.yaw += dx * k; this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k, -1.45, 1.45); }
     else if (this.view === 'car' || this.view === 'roof' || this.view === 'rope') { this.look.yaw += dx * k; this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + dy * k, -1.4, 1.4); }
     else if (this.view === 'cutaway') { this.cut.dy += dy * 0.0016 * this.cut.dist; this.cut.dx = THREE.MathUtils.clamp(this.cut.dx - dx * 0.0016 * this.cut.dist, -9, 9); this.cut.follow = true; }
@@ -44,7 +45,7 @@ export class Player {
   zoom(f: number) { if (this.view === 'cutaway') this.cut.dist = THREE.MathUtils.clamp(this.cut.dist * f, 2.5, 60); else if (this.view === 'rope') this.ropeT += (f - 1) * 6; else this.orb.dist = THREE.MathUtils.clamp(this.orb.dist * f, this.view === 'orbit' ? 12 : 1.6, this.view === 'orbit' ? 160 : 9); }
 
   update(dt: number) {
-    if (this.view === 'walk') this.walk(dt); else if ((this.view === 'machine' || this.view === 'gen' || this.view === 'orbit') && (this.move.x || this.move.y)) { const s = this.orb.dist * dt * 0.7, c = Math.cos(this.orb.yaw), n = Math.sin(this.orb.yaw); this.orb.target.x += (this.move.x * c - this.move.y * n) * s; this.orb.target.z += (-this.move.x * n - this.move.y * c) * s; }
+    if (this.still) void 0; else if (this.view === 'walk') this.walk(dt); else if ((this.view === 'machine' || this.view === 'gen' || this.view === 'orbit') && (this.move.x || this.move.y)) { const s = this.orb.dist * dt * 0.7, c = Math.cos(this.orb.yaw), n = Math.sin(this.orb.yaw); this.orb.target.x += (this.move.x * c - this.move.y * n) * s; this.orb.target.z += (-this.move.x * n - this.move.y * c) * s; }
     else if (this.view === 'cutaway') { this.cut.dy += this.move.y * dt * this.cut.dist * 0.6; this.cut.dx += this.move.x * dt * this.cut.dist * 0.5; } else if (this.view === 'rope') this.ropeT += this.move.y * dt * 2.5;
     const lvl = this.zone, p = this.sim.cars; this.sim.playerCar = this.riding; for (const i of [0, 1]) { this.sim.playerInDoor[i] = this.view === 'walk' && Math.abs(this.x - SX[i]) < 0.62 && this.z > -0.42 && this.z < 0.42 && ((lvl.kind === 'floor' && p[i].floor === lvl.f) || (lvl.kind === 'car' && lvl.car === i)); }
   }

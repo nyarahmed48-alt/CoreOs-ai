@@ -33,7 +33,18 @@ Works upright and sideways. Walk with the round pad, drag to look, tap machines 
 
 ## Modes
 
-Tutorial (10 steps), Sandbox, 13 engineer missions, Career and Safety lab (6 experiments).
+Tutorial (10 steps), Sandbox (free play and six games), 13 engineer missions, Career and Safety lab (6 experiments).
+
+The sandbox games are in the **Games** panel and keep a best score each:
+
+- **Last-second brake**: the ropes snap, brake as late as you dare
+- **Beat car 2**: race the other elevator with the lever, it gets faster every round
+- **Perfect landing**: 90 seconds of stopping on the line
+- **Dispatcher**: send both cars by hand before five people give up
+- **Parcel run**: carry parcels between floors, each delivery adds time
+- **Fix it fast**: match the symptom to the broken part
+
+Dragging turns the view the way you drag. Settings has **Reverse camera drag** for the opposite.
 
 ## Code layout
 

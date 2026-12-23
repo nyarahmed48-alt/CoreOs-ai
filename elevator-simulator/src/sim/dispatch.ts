@@ -6,7 +6,7 @@ export interface HallCall { floor: number; dir: 1 | -1; car: number; age: number
 
 /** Group control. "collective" picks the nearest suitable car; "smart" minimises estimated arrival time. */
 export class Dispatcher {
-  calls: HallCall[] = []; smart = false; private t = 0;
+  calls: HallCall[] = []; smart = false; /** A person sends the cars, so calls are only collected. */ manual = false; private t = 0;
   press(floor: number, dir: 1 | -1) {
     if (floor === NF - 1 && dir > 0) dir = -1;
     if (floor === 0 && dir < 0) dir = 1;
@@ -17,6 +17,7 @@ export class Dispatcher {
   step(dt: number, cars: Elevator[]) {
     // A car clears its own flag when it answers, so drop calls whose flag has gone.
     this.calls = this.calls.filter((c) => { c.age += dt; if (c.car < 0) return true; const e = cars[c.car]; return c.dir > 0 ? e.hallUp[c.floor] : e.hallDown[c.floor]; });
+    if (this.manual) { this.calls.length = 0; return; }
     this.t -= dt; if (this.t > 0) return; this.t = 0.5;
     // Smart dispatch also spreads idle cars: one waits in the lobby, one part way up.
     const low = cars[0].hoist.x <= cars[1].hoist.x ? 0 : 1;
