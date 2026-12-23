@@ -12,6 +12,8 @@ import { ThreatSystem, Threat, THREATS, ThreatKind } from '../combat/threats';
 import { Defense } from '../combat/defense';
 import { WaveDirector } from '../combat/waves';
 import { Pilot } from '../combat/pilot';
+import { AirOps } from '../sim/air';
+import { GroundForces } from '../sim/ground';
 import { Traffic } from '../sim/traffic';
 import { Pedestrians } from '../sim/pedestrians';
 import { Emergency } from '../sim/emergency';
@@ -31,9 +33,9 @@ export class Game {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera;
   settings: Settings; profile: QualityProfile; events = new Events(); cityUniforms = cityUniforms;
   city!: City; roads!: RoadGraph; sky!: SkySystem; infra!: Infrastructure; fx!: Effects; threats!: ThreatSystem; defense!: Defense; waves!: WaveDirector;
-  traffic!: Traffic; peds!: Pedestrians; emergency!: Emergency; sirens!: Sirens; audio!: AudioEngine; cams!: CameraRig; director!: Director; post!: Post; ui!: UI; pilot!: Pilot;
+  traffic!: Traffic; peds!: Pedestrians; emergency!: Emergency; sirens!: Sirens; audio!: AudioEngine; cams!: CameraRig; director!: Director; post!: Post; ui!: UI; pilot!: Pilot; air!: AirOps; ground!: GroundForces;
   waterMaterial?: THREE.Material; roadMaterials: THREE.Material[] = []; waterTime = { value: 0 };
-  time = 0; timeScale = 1; paused = false; tool: Tool = 'none'; dispatchKind: import('../models/models').ServiceKind | 'convoy' = 'fire'; selected?: Threat; fps = 60; pixelRatio = 1;
+  time = 0; timeScale = 1; paused = false; tool: Tool = 'none'; dispatchKind: import('../models/models').ServiceKind | 'convoy' | import('../sim/air').AirKind | 'army' = 'fire'; selected?: Threat; fps = 60; pixelRatio = 1;
   private timers: { at: number; fn: () => void }[] = []; private updaters: ((dt: number) => boolean)[] = [];
   private clock = new THREE.Timer(); private frameAcc = 0; private frames = 0; private resT = 0; private infraT = 0; private lightT = 0;
   cityId: CityId; seed: number;
@@ -42,7 +44,7 @@ export class Game {
 
   constructor(private container: HTMLElement, cityId: CityId, seed: number) {
     this.cityId = cityId; this.seed = seed;
-    this.settings = { ...defaultSettings(), ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; this.settings.fleet = { ...defaultSettings().fleet, ...(this.settings.fleet ?? {}) };
+    this.settings = { ...defaultSettings(), ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; const D = defaultSettings(); if ((this.settings.fleetV ?? 1) < D.fleetV) { this.settings.fleet = D.fleet; this.settings.fleetV = D.fleetV; } this.settings.fleet = { ...D.fleet, ...(this.settings.fleet ?? {}) }; this.settings.air = { ...D.air, ...(this.settings.air ?? {}) }; this.settings.army = { ...D.army, ...(this.settings.army ?? {}) };
     const qp = new URLSearchParams(location.search).get('q') as Quality | null; if (qp && QUALITY[qp]) this.settings.quality = qp;
     this.profile = QUALITY[this.settings.quality];
     this.renderer = new THREE.WebGLRenderer({ antialias: this.settings.quality !== 'LOW', powerPreference: 'high-performance', logarithmicDepthBuffer: true });
@@ -72,6 +74,7 @@ export class Game {
     await progress(0.75, 'Populating traffic, pedestrians, emergency services');
     this.traffic = new Traffic(this); this.traffic.init(); this.peds = new Pedestrians(this); this.peds.init();
     this.emergency = new Emergency(this); this.emergency.build(); this.sirens = new Sirens(this); this.sirens.build();
+    this.air = new AirOps(this); this.air.build(); this.ground = new GroundForces(this); this.ground.build();
     this.post = new Post(this.renderer, this.scene, this.camera); this.post.configure(this.profile.post, this.profile.bloom, innerWidth * this.pixelRatio, innerHeight * this.pixelRatio);
     this.post.setSize(innerWidth, innerHeight);
     await progress(0.9, 'Compiling shaders');
@@ -95,7 +98,7 @@ export class Game {
     e.on('roadOpened', (r: { name: string }) => ui.toast(`🚗 ${r.name} reopened`, 'good'));
     e.on('defenseLost', (a: { name: string }) => ui.toast(`☠ ${a.name} destroyed — coverage gap`, 'alert'));
     e.on('waveStart', (w: number, p: string) => { ui.toast(`WAVE ${w} — ${p}`, 'alert'); this.waveLog = { start: this.time, impacts0: this.threats.stats.impacts, inter0: this.threats.stats.intercepted, launched0: this.threats.stats.launched, cas0: this.peds.stats.casualties, dmg0: this.threats.stats.damageCost, collapsed0: this.city.buildings.filter(b => b.state >= 3).length }; });
-    e.on('waveEnd', (_w: number, report: boolean) => { this.lastReport = this.report(); if (report) ui.showReport(this.lastReport); this.traffic.clearWrecks(); this.defense.resupply(); });
+    e.on('waveEnd', (_w: number, report: boolean) => { this.lastReport = this.report(); if (report) ui.showReport(this.lastReport); this.traffic.clearWrecks(); this.defense.resupply(); this.ground.clearWrecks(); });
   }
   /** Craters on roads close lanes until DOT repairs them. */
   private blockRoadAt(p: THREE.Vector3, r: number) {
@@ -117,6 +120,7 @@ export class Game {
       'Infrastructure uptime': `${Math.round(uptime * 100)}%`, 'Grid power': `${Math.round(this.infra.grid * 100)}%`, 'Water pressure': `${Math.round(this.infra.water * 100)}%`, 'Gas pressure': `${Math.round(this.infra.gasPressure * 100)}%`,
       'Avg. emergency response': `${this.emergency.avgResponse.toFixed(1)} s`, 'Patients transported': this.emergency.stats.transported, 'Fires extinguished': this.emergency.stats.firesOut,
       'Civilian shelter rate': `${Math.round(this.peds.stats.peakSheltered / ex * 100)}%`, 'Civilian casualties': this.peds.stats.casualties - L.cas0, 'Vehicles destroyed': this.traffic.stats.destroyed,
+      'Enemy vehicles destroyed': this.ground.stats.enemyDestroyed, 'Army vehicles lost': this.ground.stats.friendLost, 'Aerial water/retardant drops': this.air.stats.drops, 'Patients airlifted': this.air.stats.airlifted, 'Fighter kills': this.air.stats.kills,
       'Estimated damage': `$${((s.damageCost - L.dmg0) / 1e6).toFixed(1)} M`,
     };
   }
@@ -134,7 +138,7 @@ export class Game {
     // ground point: march the ray against the height field so taps land on rooftops too
     let hit: THREE.Vector3 | undefined; const o = ray.ray.origin, d = ray.ray.direction;
     for (let t = 0; t < 30000; t += Math.max(2, t * 0.01)) { const p = o.clone().addScaledVector(d, t); if (p.y <= this.city.heightAt(p.x, p.z) || p.y <= 0) { hit = p; break; } }
-    if (this.tool === 'dispatch' && hit) { this.ui.toast(this.emergency.dispatchTo(this.dispatchKind, hit), 'info'); this.audio.ui('click'); return; }
+    if (this.tool === 'dispatch' && hit) { const k = this.dispatchKind; this.ui.toast(k === 'army' ? this.ground.dispatchTo(hit) : ['firehelo', 'airtanker', 'medevac', 'policeheli', 'gunship', 'fighter'].includes(k) ? this.air.dispatchTo(k as never, hit) : this.emergency.dispatchTo(k as never, hit), 'info'); this.audio.ui('click'); return; }
     if (this.tool === 'target' && hit) { this.ui.setAttackTarget(this.targetAt(hit)); return; }
     if (this.tool === 'road' && hit) { const { edge, dist } = this.roads.nearestEdge(hit.x, hit.z); if (dist < edge.width + 10 && !this.roads.nodes[edge.a].offmap && !this.roads.nodes[edge.b].offmap) { if (this.emergency.closures.has(edge.id) || this.emergency.pendingClose.has(edge.id)) this.emergency.requestReopen(edge); else this.emergency.requestClose(edge, true); this.ui.refreshDot(); this.audio.ui('click'); } return; }
     // threat picking in screen space
@@ -182,7 +186,7 @@ export class Game {
       this.time += step;
       if (this.timers.length) { const due = this.timers.filter(x => x.at <= this.time); this.timers = this.timers.filter(x => x.at > this.time); for (const x of due) x.fn(); }
       this.waves.update(step); this.pilot.update(step, step); this.threats.update(step); this.defense.update(step); this.infra.update(step);
-      this.traffic.update(step); this.peds.update(step); this.emergency.update(step); this.sirens.update(step);
+      this.traffic.update(step); this.peds.update(step); this.emergency.update(step); this.sirens.update(step); this.air.update(step); this.ground.update(step);
       this.updaters = this.updaters.filter(u => u(step)); this.fx.update(step, step); this.city.update(step, this.camera);
     }
     this.city.updateLights(0.1, this.sky.night, this.infra.districtPower);
@@ -198,7 +202,7 @@ export class Game {
     if (dt > 0) {
       this.waves.update(dt); this.pilot.update(dt, rdt); this.threats.update(dt); this.defense.update(dt);
       this.infraT += dt; if (this.infraT > 0.1) { this.infra.update(this.infraT); this.infraT = 0; }
-      this.traffic.update(dt); this.peds.update(dt); this.emergency.update(dt); this.sirens.update(dt);
+      this.traffic.update(dt); this.peds.update(dt); this.emergency.update(dt); this.sirens.update(dt); this.air.update(dt); this.ground.update(dt);
       this.updaters = this.updaters.filter(u => u(dt));
     }
     if (dt === 0) this.pilot.update(0, rdt);

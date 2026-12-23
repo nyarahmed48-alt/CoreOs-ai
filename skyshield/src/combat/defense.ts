@@ -17,8 +17,8 @@ export const BATTERY_SPEC: Record<BatteryKind, { name: string; range: number; mi
   abm:    { name: 'Upper-Tier ABM', range: 95000, minAlt: 3500, maxAlt: 90000, speed: 2700, ammo: 6, fireInterval: 3, life: 55, killR: 24, hp: 400 },
 };
 const PK: Record<Exclude<BatteryKind, 'ciws'>, Partial<Record<ThreatKind, number>>> = {
-  shorad: { fpv: 0.6, firedrone: 0.85, vtol: 0.85, cluster: 0.45, firemissile: 0.5, arm: 0.3, micro: 0.85, loiter: 0.88, heavy: 0.82, jetdrone: 0.62, stealth: 0.4, rocket: 0.55, cruise: 0.78, supersonic: 0.35, bomb: 0.75 },
-  mrsam: { fpv: 0.35, firedrone: 0.75, vtol: 0.9, cluster: 0.5, firemissile: 0.55, arm: 0.62, micro: 0.6, loiter: 0.72, heavy: 0.92, jetdrone: 0.86, stealth: 0.65, rocket: 0.45, cruise: 0.86, supersonic: 0.76, ballistic: 0.35, hypersonic: 0.2, bomb: 0.7 },
+  shorad: { attackheli: 0.8, strikejet: 0.45, fpv: 0.6, firedrone: 0.85, vtol: 0.85, cluster: 0.45, firemissile: 0.5, arm: 0.3, micro: 0.85, loiter: 0.88, heavy: 0.82, jetdrone: 0.62, stealth: 0.4, rocket: 0.55, cruise: 0.78, supersonic: 0.35, bomb: 0.75 },
+  mrsam: { attackheli: 0.85, strikejet: 0.8, fpv: 0.35, firedrone: 0.75, vtol: 0.9, cluster: 0.5, firemissile: 0.55, arm: 0.62, micro: 0.6, loiter: 0.72, heavy: 0.92, jetdrone: 0.86, stealth: 0.65, rocket: 0.45, cruise: 0.86, supersonic: 0.76, ballistic: 0.35, hypersonic: 0.2, bomb: 0.7 },
   abm: { ballistic: 0.86, hypersonic: 0.6, supersonic: 0.35 },
 };
 const COST: Record<BatteryKind, number> = { ciws: 0, shorad: 1, mrsam: 3, abm: 10 };
@@ -102,7 +102,7 @@ export class Defense {
     // detection sweep
     this.detT -= dt;
     if (this.detT <= 0) { this.detT = 0.25 * (1 + (1 - comms) * 1.5);
-      for (const th of threats) { if (th.t < 0) continue; const was = th.detected; th.detected = this.detectable(th) && !(th.piloted && !g.pilot.hostile); if (th.detected && !was) { if (!th.detectT) th.detectT = g.time; g.events.emit('detected', th); } } }
+      for (const th of threats) { if (th.t < 0) continue; const was = th.detected; th.detected = this.detectable(th) && !(th.piloted && !g.pilot.hostile) && !th.friendly; if (th.detected && !was) { if (!th.detectT) th.detectT = g.time; g.events.emit('detected', th); } } }
     // radar animation
     for (const r of this.radars) if (r.alive && r.model.yaw) r.model.yaw.rotation.y += dt * (r.ew ? 0.8 : 2.2);
     // NPC engagement brain
@@ -169,7 +169,7 @@ export class Defense {
   private ciws(b: Battery, dt: number, threats: Threat[], auto: boolean) {
     const s = BATTERY_SPEC.ciws; const m = b.model;
     if (auto && (!b.target || !b.target.alive || b.target.pos.distanceTo(b.pos) > s.range)) {
-      let best: Threat | undefined, bd = s.range; for (const t of threats) { if (t.piloted && !this.game.pilot.hostile) continue; if (!t.detected && t.pos.distanceTo(b.pos) > 1500) continue; if (t.pos.y > s.maxAlt) continue; const d = t.pos.distanceTo(b.pos); if (d < bd) { bd = d; best = t; } }
+      let best: Threat | undefined, bd = s.range; for (const t of threats) { if ((t.piloted && !this.game.pilot.hostile) || t.friendly) continue; if (!t.detected && t.pos.distanceTo(b.pos) > 1500) continue; if (t.pos.y > s.maxAlt) continue; const d = t.pos.distanceTo(b.pos); if (d < bd) { bd = d; best = t; } }
       b.target = best;
     }
     const t = b.target; b.firing = Math.max(0, b.firing - dt);

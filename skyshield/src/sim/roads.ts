@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
-export interface RNode { id: number; i: number; j: number; x: number; z: number; edges: number[]; signal: boolean; offmap: boolean; district: number }
+export interface RNode { id: number; i: number; j: number; x: number; z: number; edges: number[]; signal: boolean; offmap: boolean; district: number; service?: boolean }
 export interface REdge {
   id: number; a: number; b: number; len: number; highway: boolean; lanes: number; width: number; speed: number; bridge: boolean;
   closedDOT: boolean;   // closed by DOT barriers (civilians blocked; emergency may pass)
   blocked: number;      // debris / crater severity (blocks everyone until cleared)
-  dotAssigned: boolean; name: string;
+  dotAssigned: boolean; name: string; service?: boolean;
 }
 
 /** Road network: grid of intersections plus highway spurs leading off-map. */
@@ -29,7 +29,7 @@ export class RoadGraph {
 
   nearestNode(x: number, z: number, onlyCity = true): number {
     let best = 0, bd = Infinity;
-    for (const n of this.nodes) { if (onlyCity && n.offmap) continue; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = n.id; } }
+    for (const n of this.nodes) { if (onlyCity && (n.offmap || n.service)) continue; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = n.id; } }
     return best;
   }
   nearestEdge(x: number, z: number): { edge: REdge; t: number; dist: number } {

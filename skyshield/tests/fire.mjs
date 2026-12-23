@@ -23,7 +23,7 @@ try {
   const b = await ev(() => { const g = window.game; const b = [...g.city.buildings].filter(b => b.def.h > 40 && b.def.h < 90 && b.state === 0).sort((a, b) => Math.hypot(a.def.x - 200, a.def.z + 250) - Math.hypot(b.def.x - 200, b.def.z + 250))[0];
     const p = new g.camera.position.constructor(b.def.x + b.def.w / 2 + 2, 14, b.def.z); g.city.blast(p, 30, 60); if (b.fire === undefined) b.fire = g.fx.addFire(new g.camera.position.constructor(b.def.x + b.def.w / 2, 14, b.def.z), 0.9, 12, b.def.id, false, undefined, new g.camera.position.constructor(1, 0, 0));
     const f = g.fx.fireById(b.fire); f.intensity = 1; b.hp = 1e6; window.__f = f; return { x: b.def.x, z: b.def.z, w: b.def.w, h: b.def.h }; });
-  await ev(() => { const g = window.game; g.emergency.update = () => {}; g.stepSim(90, 0.1); window.__f.intensity = 1; });
+  await ev(() => { const g = window.game; g.emergency.update = () => {}; g.air.setFleet('firehelo', 0, false); g.air.setFleet('airtanker', 0, false); for (const c of g.air.crafts) if (c.kind === 'firehelo' || c.kind === 'airtanker') g.scene.remove(c.model.root), c.alive = false; g.stepSim(90, 0.1); window.__f.intensity = 1; });
   ok(await ev(() => !!window.game.fx.fireById(window.__f.id)), 'building fire still burning');
   const spots = await ev(() => window.__f.spots.length); ok(spots >= 4, `fire spread to ${spots} spots on the facade`);
   await look(b.x + b.w / 2 + 18, 10, b.z + 55, b.x + b.w / 2, b.h * 0.4, b.z); await ev(() => window.game.stepSim(1.5, 0.05)); await page.waitForTimeout(4500); await page.screenshot({ path: `${out}/fx-building-fire.png` });

@@ -10,7 +10,7 @@ page.on('pageerror', e => errors.push(e.message + e.stack)); page.on('console', 
 const ev = (f, a) => page.evaluate(f, a); const ok = (c, m) => { console.log(c ? '✓' : '✖', m); if (!c) errors.push('ASSERT ' + m); };
 try {
   await page.goto('http://localhost:5189/?city=metro&q=HIGH&autostart'); await page.waitForFunction(() => window.game && window.game.time > 0.3, null, { timeout: 240000 });
-  await ev(() => { const g = window.game; g.settings.npc = 'DISABLED'; g.defense.ciwsAuto = false; g.emergency.update = () => {}; window.V = g.camera.position.constructor; });
+  await ev(() => { const g = window.game; g.settings.npc = 'DISABLED'; g.defense.ciwsAuto = false; g.emergency.update = () => {}; g.air.setFleet('firehelo', 0, false); g.air.setFleet('airtanker', 0, false); window.V = g.camera.position.constructor; });
   // incendiary drone: fires, no blast
   const r1 = await ev(() => { const g = window.game; const b = [...g.city.buildings].filter(b => b.state === 0 && b.def.h > 30).sort((a, b) => Math.hypot(a.def.x, a.def.z) - Math.hypot(b.def.x, b.def.z))[5]; const hp0 = b.hp; const f0 = g.fx.fires.length;
     g.waves.spawnManual('firedrone', 1, { kind: 'building', pos: new window.V(b.def.x, b.def.h * 0.6, b.def.z), id: b.def.id, label: 'x' }); g.stepSim(150, 0.05);

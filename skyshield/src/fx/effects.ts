@@ -81,6 +81,7 @@ gl_FragColor = vec4(vec3(1.0,0.95,0.88)*vF*uA, vF*uA); }` });
   }
 
   private n(base: number) { return Math.max(1, Math.round(base * this.qMul)); }
+  qN(base: number) { return this.n(base); }
 
   // ------------------------------------------------------------------ PRIMITIVES
   flash(pos: THREE.Vector3, intensity: number, color = 0xffaa55, dur = 0.35) {
@@ -258,7 +259,7 @@ gl_FragColor = vec4(vec3(1.0,0.95,0.88)*vF*uA, vF*uA); }` });
     for (let i = this.fires.length - 1; i >= 0; i--) {
       const f = this.fires[i]; f.age += dt;
       const gasFed = f.gas && g.infra.gasPressure > 0.15 && f.age < 240;
-      if (f.suppress > 0) f.intensity -= f.suppress * dt * 0.022 * (0.15 + 0.85 * pressure) * (gasFed ? 0.15 : 1);
+      if (f.suppress > 0) f.intensity -= f.suppress * dt * 0.05 * (0.15 + 0.85 * pressure) * (gasFed ? 0.15 : 1);
       else if (!gasFed) f.intensity = Math.min(1, f.intensity + dt * 0.006 * (g.sky.raining ? -2 : 1));
       f.suppress = 0;
       if (f.building !== undefined) { const b = g.city.buildings[f.building]; if (b && b.state < 3) { b.hp -= f.intensity * dt * 0.12; if (b.hp <= 0) g.city.startCollapse(b); } }

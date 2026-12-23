@@ -1,0 +1,13 @@
+// Runs every suite, 3 at a time (each has its own port), reporting real exit codes. Build first: npm run build
+import { spawn } from 'node:child_process';
+const jobs = [['war.mjs'], ['smoke.mjs', 'metro', 'LOW'], ['ops.mjs'], ['arsenal.mjs'], ['collapse.mjs'], ['ux.mjs'], ['pilot.mjs'], ['fire.mjs'],
+  ['cities.mjs', 'HIGH', 'metro,desert,port', '5198'], ['cities.mjs', 'HIGH', 'industrial,european,suburb', '5182']];
+let failed = 0; const queue = [...jobs];
+const run = ([file, ...args]) => new Promise(done => {
+  const port = file === 'cities.mjs' ? args[2] : undefined; const t = Date.now(); let out = '';
+  const p = spawn(process.execPath, ['tests/' + file, ...(port ? args.slice(0, 2) : args)], { env: { ...process.env, ...(port ? { PORT: port } : {}) } });
+  p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
+  p.on('close', code => { if (code) failed++; console.log(`${code ? 'FAIL' : 'PASS'} ${file} ${args.join(' ')} (${Math.round((Date.now() - t) / 1000)} s)`); if (code) console.log(out.split('\n').filter(l => /✖|ERR|rror|ASSERT/.test(l)).slice(0, 12).join('\n')); done(); });
+});
+await Promise.all([1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));
+console.log(failed ? `${failed} suite(s) FAILED` : 'ALL SUITES PASS'); process.exit(failed ? 1 : 0);

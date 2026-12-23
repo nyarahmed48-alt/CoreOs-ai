@@ -3,9 +3,9 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
-const q = process.argv[2] || 'HIGH'; const cities = (process.argv[3] || 'metro,desert,port,industrial,european,suburb').split(','); const out = 'tests/shots'; mkdirSync(out, { recursive: true });
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '5198', '--strictPort'], { stdio: 'pipe' });
-await new Promise(r => server.stdout.on('data', d => { if (String(d).includes('5198')) r(); }));
+const PORT = process.env.PORT || '5198'; const q = process.argv[2] || 'HIGH'; const cities = (process.argv[3] || 'metro,desert,port,industrial,european,suburb').split(','); const out = 'tests/shots'; mkdirSync(out, { recursive: true });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', PORT, '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => server.stdout.on('data', d => { if (String(d).includes(PORT)) r(); }));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 try {
@@ -13,7 +13,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on('pageerror', e => errors.push(`${city} pageerror: ${e.message}`)); page.on('console', m => { if (m.type() === 'error') errors.push(`${city} console: ${m.text()}`); });
     const t = Date.now();
-    await page.goto(`http://localhost:5198/?city=${city}&q=${q}&autostart`); await page.waitForFunction(() => window.game && window.game.time > 0.5, null, { timeout: 240000 });
+    await page.goto(`http://localhost:${PORT}/?city=${city}&q=${q}&autostart`); await page.waitForFunction(() => window.game && window.game.time > 0.5, null, { timeout: 240000 });
     const info = await page.evaluate(() => { const g = window.game; document.getElementById('hud').classList.add('collapsed'); g.cams.yaw = 2.2; g.cams.pitch = 0.42; g.cams.dist = 1500; return `b=${g.city.buildings.length} calls=${g.renderer.info.render.calls} tris=${g.renderer.info.render.triangles}`; });
     await page.evaluate(() => window.game.stepSim(1)); await page.waitForTimeout(6000); await page.screenshot({ path: `${out}/city-${city}.png` });
     await page.evaluate(() => { const g = window.game; g.waves.preset = 'COMBINED'; g.waves.start(); });

@@ -12,6 +12,7 @@ npm run build        # static build in dist/
 npm run test:smoke   # headless end-to-end test (Playwright)
 node tests/pilot.mjs  # pilot mode on an emulated Android tablet (touch)
 node tests/cities.mjs # boots all six cities
+npm run test:all      # every suite, three at a time
 ```
 
 URL parameters: `?city=metro|desert|port|industrial|european|suburb&q=LOW|HIGH|ULTRA&seed=N&autostart`.
@@ -57,6 +58,9 @@ Open **ATTACK → Pilot a Drone**, choose a micro quadcopter, loitering munition
 | `core/post.ts` | Bloom, ACES tone mapping, chromatic aberration on shockwaves, heat haze, raindrops on the lens, grain, and CCTV static when comms are degraded. |
 | `combat/pilot.ts` | Player-flown drones: per-airframe handling, auto-level, hover for quadcopters, boost, glide bombs and terminal strike, chase/FPV cameras. |
 | `world/shaders.ts` | Terrain, cloud and water shaders (shared fBm noise). |
+| `sim/air.ts` | Emergency and military aviation from the airbase: fire helicopters (refill from river/sea), air-tanker jets, air ambulances (hospital helipads), police helicopter, gunships, fighter patrol. Combat aircraft respect the NPC defence setting. |
+| `sim/ground.ts` | Enemy armoured columns (tanks, IFVs, trucks, rocket artillery) that advance along the highways, and the friendly army that intercepts them. |
+| `world/collapse.ts` | Fracture-based progressive building collapse. |
 | `ui/*` | Master Command Control Panel, tactical radar scope, threat brackets, battle report. |
 
 ## Physics note

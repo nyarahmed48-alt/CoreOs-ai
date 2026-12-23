@@ -35,7 +35,7 @@ export class City {
   private lampMesh!: THREE.InstancedMesh; private lampDistrict: number[] = [];
   private tlMesh!: THREE.InstancedMesh; private tlInfo: { node: number; axis: 0 | 1 }[] = [];
   rubbleGroup = new THREE.Group();
-  parkCenters: THREE.Vector3[] = [];
+  parkCenters: THREE.Vector3[] = []; airbase = new THREE.Vector3(); airbaseGate = 0;
   walkRects: { x0: number; x1: number; z0: number; z1: number }[] = [];
   districtCount = 5;
   private rng: RNG; calmT = 0; forceRebuild = false; private repairT = 0;
@@ -126,6 +126,15 @@ export class City {
     const off = this.half + 420;
     this.sites.push({ kind: 'powerplant', x: -off, z: -q * 0.9, w: 300, d: 220, district: -1, name: 'Northfield Power Station', node: this.roads.nearestNode(-off, -q * 0.9) });
     this.sites.push({ kind: 'gasfield', x: off + 60, z: q * 0.8, w: 360, d: 300, district: -1, name: 'Eastgate Gas Field & Refinery', node: this.roads.nearestNode(off, q * 0.8) });
+
+    // --- access roads to the strategic sites outside the grid (and the airbase)
+    this.airbase = new THREE.Vector3(0, 0, -(this.half + 1150));
+    for (const s of [...this.sites.filter(s => s.district === -1), { kind: 'airbase', x: this.airbase.x, z: this.airbase.z + 230, w: 500, d: 160, name: 'Airbase' } as unknown as FacilitySite]) {
+      const dir = new THREE.Vector2(-s.x, -s.z).normalize(); const gx = s.x + dir.x * (s.w / 2 + 6), gz = s.z + dir.y * (s.d / 2 + 6);
+      const from = this.roads.nearestNode(gx, gz); const gate = this.roads.addNode(-300 - this.roads.nodes.length, -300, gx, gz, false, this.district(gx, gz)); this.roads.nodes[gate].service = true; this.roads.nodes[gate].signal = false;
+      const eid = this.roads.addEdge(from, gate, false, 2, 12, `Access Rd — ${s.name}`); this.roads.edges[eid].service = true; this.roads.edges[eid].speed = 18;
+      if (s.kind !== ('airbase' as FacilityKind)) s.node = gate; else this.airbaseGate = gate;
+    }
 
     // --- buildings
     const civicEvery = b.domes ? 9 : 999; let civicCount = 0;
@@ -293,8 +302,16 @@ export class City {
             const hang = new THREE.BoxGeometry(0.15, h0, 0.15); hang.translate(s * (e.width / 2 + 1.2), 1.5 + h0 / 2, t0 * len); hang.rotateY(ang); hang.translate((A.x + B.x) / 2, 0, (A.z + B.z) / 2); bridge.push(hang); } }
       }
     }
-    for (const n of this.roads.nodes) { if (n.offmap) continue; let w = 0; for (const eid of n.edges) w = Math.max(w, this.roads.edges[eid].width); const g = new THREE.PlaneGeometry(w, w); g.rotateX(-Math.PI / 2); g.translate(n.x, 0.1, n.z); inter.push(g); }
+    const marks: THREE.BufferGeometry[] = [];
+    for (const n of this.roads.nodes) { if (n.offmap || n.service) continue; let w = 0; for (const eid of n.edges) w = Math.max(w, this.roads.edges[eid].width); const g = new THREE.PlaneGeometry(w, w); g.rotateX(-Math.PI / 2); g.translate(n.x, 0.1, n.z); inter.push(g);
+      if (n.edges.length < 3) continue;
+      for (const eid of n.edges) { const e = this.roads.edges[eid]; if (e.service) continue; const o = this.roads.nodes[this.roads.other(e, n.id)]; const dx = o.x - n.x, dz = o.z - n.z, L = Math.hypot(dx, dz); const ux = dx / L, uz = dz / L; const ang = Math.atan2(ux, uz);
+        const cw = w / 2 + 2.0; // zebra crossing
+        for (let s = -e.width / 2 + 0.9; s < e.width / 2 - 0.5; s += 1.3) { const q = new THREE.PlaneGeometry(0.65, 3.2); q.rotateX(-Math.PI / 2); q.rotateY(ang); q.translate(n.x + ux * cw - uz * s, 0.13, n.z + uz * cw + ux * s); marks.push(q); }
+        const sl = new THREE.PlaneGeometry(e.width / 2 - 0.6, 0.5); sl.rotateX(-Math.PI / 2); sl.rotateY(ang); const off = e.width / 4; // stop line on the inbound half
+        sl.translate(n.x + ux * (cw + 2.6) + uz * off, 0.13, n.z + uz * (cw + 2.6) - ux * off); marks.push(sl); } }
     const add = (gs: THREE.BufferGeometry[], m: THREE.Material, shadow = false) => { if (!gs.length) return; const mesh = new THREE.Mesh(mergeAll(gs), m); mesh.receiveShadow = true; mesh.castShadow = shadow; this.group.add(mesh); };
+    add(marks, new THREE.MeshStandardMaterial({ color: 0xe6e3da, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
     const roadMat = (lanes: number, h: boolean) => new THREE.MeshStandardMaterial({ map: roadTexture(lanes, h), roughness: 0.82, metalness: 0.0 });
     add(city, roadMat(this.biome.road >= 18 ? 4 : 2, false)); add(hw, roadMat(this.biome.hwLanes, true));
     add(inter, new THREE.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.85 })); add(barrier, MAT.jersey, true); add(bridge, MAT.concrete, true);

@@ -4,7 +4,7 @@ import * as M from '../models/models';
 import type { Model } from '../models/models';
 import { clamp, rand } from '../core/rng';
 
-export type ThreatKind = 'micro' | 'fpv' | 'loiter' | 'firedrone' | 'vtol' | 'heavy' | 'jetdrone' | 'stealth' | 'rocket' | 'cluster' | 'firemissile' | 'cruise' | 'arm' | 'supersonic' | 'ballistic' | 'hypersonic' | 'bomb';
+export type ThreatKind = 'micro' | 'fpv' | 'loiter' | 'firedrone' | 'vtol' | 'heavy' | 'jetdrone' | 'stealth' | 'rocket' | 'cluster' | 'firemissile' | 'cruise' | 'arm' | 'supersonic' | 'ballistic' | 'hypersonic' | 'bomb' | 'attackheli' | 'strikejet';
 export type SoundKind = 'prop' | 'piston' | 'turboprop' | 'turbojet' | 'turbofan' | 'rocket' | 'plasma' | 'none';
 
 export interface ThreatDef {
@@ -25,6 +25,8 @@ export const THREATS: Record<ThreatKind, ThreatDef> = {
   cluster:    { name: 'Cluster-Munition Rocket', short: 'CLUSTER', cls: 'missile', speed: 520, alt: 0, rcs: 0.05, hp: 8, blastR: 75, power: 110, value: 3, sound: 'rocket', model: M.clusterRocket, color: '#f0d0a0', effect: 'cluster' },
   firemissile:{ name: 'Incendiary Missile (fire only)', short: 'FIREMSL', cls: 'missile', speed: 480, alt: 0, rcs: 0.06, hp: 10, blastR: 65, power: 0, value: 4, sound: 'rocket', model: M.fireMissile, color: '#ff5a1a', effect: 'incendiary' },
   arm:        { name: 'Anti-Radiation Missile (hunts radars)', short: 'ARM', cls: 'missile', speed: 900, alt: 3500, rcs: 0.08, hp: 20, blastR: 22, power: 380, value: 6, sound: 'rocket', model: M.antiRadMissile, color: '#9ad0ff' },
+  attackheli: { name: 'Enemy Attack Helicopter', short: 'ATK-HELO', cls: 'drone', speed: 62, alt: 90, rcs: 3, hp: 170, blastR: 0, power: 0, value: 5, sound: 'turboprop', model: () => M.helicopter('enemyheli'), color: '#ffa070' },
+  strikejet:  { name: 'Enemy Strike Jet', short: 'STRIKE', cls: 'drone', speed: 270, alt: 600, rcs: 2, hp: 150, blastR: 0, power: 0, value: 6, sound: 'turbojet', model: () => M.jet('strikejet'), color: '#ff8a4a' },
   cruise:     { name: 'Subsonic Cruise Missile', short: 'CRUISE', cls: 'missile', speed: 245, alt: 45, rcs: 0.1, hp: 25, blastR: 38, power: 480, value: 5, sound: 'turbofan', model: M.cruiseMissile, color: '#7ac8e3' },
   supersonic: { name: 'Supersonic Tactical Missile (M2.5)', short: 'SUPER', cls: 'missile', speed: 820, alt: 260, rcs: 0.15, hp: 25, blastR: 34, power: 420, value: 6, sound: 'rocket', model: M.supersonicMissile, color: '#7a9ee3' },
   ballistic:  { name: 'Ballistic Missile (SRBM)', short: 'BALLISTIC', cls: 'missile', speed: 2200, alt: 28000, rcs: 0.3, hp: 30, blastR: 62, power: 1250, value: 9, sound: 'plasma', model: M.ballisticMissile, color: '#ff6a5a' },
@@ -37,7 +39,7 @@ export interface Threat {
   id: number; kind: ThreatKind; def: ThreatDef; model: Model; pos: THREE.Vector3; vel: THREE.Vector3; prev: THREE.Vector3;
   hp: number; alive: boolean; target: Target; t: number; phase: number; seed: number; detected: boolean; detectT: number;
   engaged: number; trailAcc: number; bombs: number; orbitA: number; spawn: THREE.Vector3; formation: THREE.Vector3; g?: number;
-  beacon?: THREE.Sprite; manualOwned: boolean; lastBomb: number; boosterDropped: boolean; label: string; piloted?: boolean; lostTo?: string;
+  beacon?: THREE.Sprite; manualOwned: boolean; lastBomb: number; boosterDropped: boolean; label: string; piloted?: boolean; lostTo?: string; passes?: number; friendly?: boolean;
 }
 
 let NEXT_ID = 1;
@@ -57,10 +59,10 @@ export class ThreatSystem {
     const def = THREATS[kind];
     if (kind === 'arm') { const rs = this.game.defense.radars.filter(r => r.alive); if (rs.length) { const r = rs[Math.floor(Math.random() * rs.length)]; target = { kind: 'defense', pos: r.pos.clone().setY(8), id: r.id, label: r.name }; } }
     const model = def.model(); const T = target.pos;
-    const dist = { fpv: 2500, firedrone: 3800, vtol: 4200, cluster: 7000, firemissile: 7000, arm: 14000, micro: 2200, loiter: 3600, heavy: 5200, jetdrone: 6500, stealth: 7500, rocket: 6000, cruise: 7000, supersonic: 12000, ballistic: 38000, hypersonic: 42000, bomb: 0 }[kind] + this.game.city.half;
+    const dist = { attackheli: 3800, strikejet: 14000, fpv: 2500, firedrone: 3800, vtol: 4200, cluster: 7000, firemissile: 7000, arm: 14000, micro: 2200, loiter: 3600, heavy: 5200, jetdrone: 6500, stealth: 7500, rocket: 6000, cruise: 7000, supersonic: 12000, ballistic: 38000, hypersonic: 42000, bomb: 0 }[kind] + this.game.city.half;
     const spawn = new THREE.Vector3(T.x + Math.sin(bearing) * dist, 0, T.z - Math.cos(bearing) * dist).add(formation);
     const th: Threat = { id: NEXT_ID++, kind, def, model, pos: spawn.clone(), vel: new THREE.Vector3(), prev: spawn.clone(), hp: def.hp, alive: true, target, t: -delay, phase: 0, seed: Math.random() * 1000,
-      detected: false, detectT: 0, engaged: 0, trailAcc: 0, bombs: kind === 'heavy' ? 4 : kind === 'stealth' || kind === 'vtol' ? 2 : 0, orbitA: 0, spawn, formation, manualOwned: false, lastBomb: 0, boosterDropped: false, label: `${def.short}-${String(NEXT_ID - 1).padStart(3, '0')}` };
+      detected: false, detectT: 0, engaged: 0, trailAcc: 0, bombs: kind === 'heavy' ? 4 : kind === 'stealth' || kind === 'vtol' || kind === 'strikejet' ? 2 : 0, passes: kind === 'strikejet' ? 2 : 0, orbitA: 0, spawn, formation, manualOwned: false, lastBomb: 0, boosterDropped: false, label: `${def.short}-${String(NEXT_ID - 1).padStart(3, '0')}` };
     const dir = this.tmp.copy(T).sub(spawn).setY(0).normalize();
     switch (kind) {
       case 'rocket': case 'cluster': case 'firemissile': { th.g = 25; const R = spawn.distanceTo(T.clone().setY(0)); const ang = rand(0.55, 0.75); const v0 = Math.sqrt(R * th.g / Math.sin(2 * ang)); th.pos.y = 2; th.vel.copy(dir).multiplyScalar(Math.cos(ang) * v0).setY(Math.sin(ang) * v0); break; }
@@ -104,18 +106,19 @@ export class ThreatSystem {
           if (th.kind === 'jetdrone' && th.pos.y > 300 && Math.random() < dt * 25) g.fx.trail(th.pos, 0.6, 'contrail');
           break;
         }
-        case 'heavy': case 'stealth': case 'vtol': {
-          // fly to standoff range, release guided bombs, then circle (heavy), hover-orbit (VTOL) or egress (stealth)
-          const standoff = th.kind === 'heavy' ? 2600 : th.kind === 'vtol' ? 450 : 5000;
+        case 'attackheli': this.attackHeli(th, dt); break;
+        case 'heavy': case 'stealth': case 'vtol': case 'strikejet': {
+          // fly to standoff range, release guided bombs, then circle (heavy), hover-orbit (VTOL) or egress (stealth / strike jet, which comes back for another pass)
+          const standoff = th.kind === 'heavy' ? 2600 : th.kind === 'vtol' ? 450 : th.kind === 'strikejet' ? 3200 : 5000;
           if (th.phase === 0) { const want = this.tmp2.copy(toT).setY(0).normalize(); want.y = clamp((def.alt - th.pos.y) * 0.005, -0.2, 0.2); this.steer(th, want.normalize(), def.speed, 0.4, dt); if (horiz < standoff) th.phase = 1; }
           if (th.phase === 1) {
             th.orbitA += dt * def.speed / standoff; const c = this.tmp2.set(T.x + Math.cos(th.orbitA) * standoff, def.alt, T.z + Math.sin(th.orbitA) * standoff).sub(th.pos).normalize();
             this.steer(th, th.kind === 'stealth' ? this.tmp2.copy(th.vel).normalize() : c, def.speed, 0.5, dt);
             if (th.bombs > 0 && th.t - th.lastBomb > (th.kind === 'heavy' ? 9 : th.kind === 'vtol' ? 5 : 2.5)) { th.lastBomb = th.t; th.bombs--; this.releaseBomb(th); }
-            if (th.bombs === 0 && th.kind === 'stealth') th.phase = 2;
+            if (th.bombs === 0 && (th.kind === 'stealth' || th.kind === 'strikejet')) th.phase = 2;
             if (th.bombs === 0 && (th.kind === 'heavy' || th.kind === 'vtol') && th.t - th.lastBomb > (th.kind === 'vtol' ? 8 : 25)) th.phase = 2;
           }
-          if (th.phase === 2) { const away = this.tmp2.copy(th.pos).sub(T).setY(0).normalize(); this.steer(th, away, def.speed * 1.2, 0.4, dt); if (horiz > 26000) this.remove(th, false); }
+          if (th.phase === 2) { const away = this.tmp2.copy(th.pos).sub(T).setY(0).normalize(); this.steer(th, away, def.speed * 1.2, 0.4, dt); if (th.kind === 'strikejet' && horiz > 11000 && (th.passes ?? 0) > 0) { th.passes!--; th.bombs = 2; th.phase = 0; th.target = g.waves.pickTarget('infra'); g.ui.toast(`${th.label} turning in for another bombing run`, 'warn'); } else if (horiz > 26000) this.remove(th, false); }
           break;
         }
         case 'bomb': { const want = this.tmp2.copy(toT).normalize(); this.steer(th, want, Math.min(320, th.vel.length() + 9.81 * dt * 0.6), 1.5, dt); break; }
@@ -162,7 +165,7 @@ export class ThreatSystem {
       // impact: hit a building or ground, or arrive at the target point
       const h = city.heightAt(th.pos.x, th.pos.z);
       if (th.t > 0.5 && (th.pos.y <= h + 0.5 || (!th.piloted && (th.pos.distanceTo(T) < 6 || (th.pos.y < T.y + 1 && horiz < 25))))) {
-        if (th.kind === 'heavy' || th.kind === 'stealth' || th.kind === 'vtol') { if (th.piloted || th.pos.y <= h + 1) this.detonate(th, Math.max(18, th.def.blastR), 200); else continue; }
+        if (th.kind === 'heavy' || th.kind === 'stealth' || th.kind === 'vtol' || th.kind === 'strikejet' || th.kind === 'attackheli') { if (th.piloted || th.pos.y <= h + 1) this.detonate(th, Math.max(18, th.def.blastR), 200); else continue; }
         else this.detonate(th);
       }
     }
@@ -199,6 +202,7 @@ export class ThreatSystem {
     const g = this.game; const p = th.pos.clone(); p.y = Math.max(0.5, p.y);
     if (th.def.effect === 'incendiary') { this.ignite(p, th.def.blastR, th.kind === 'firedrone' ? 5 : 10); this.stats.impacts++; this.stats.damageCost += 4e6; g.events.emit('impact', th, p, [], []); return; }
     const hitB = g.city.blast(p, r * 1.6, power); const hitF = g.infra.blast(p, r * 1.4, power);
+    g.ground.blast(p, r * 1.3, power, th.friendly ? 'friend' : 'enemy'); g.air.damageAt(p, r * 1.6, power);
     g.defense.blast(p, r * 1.2, power); g.traffic.blast(p, r * 1.5); g.peds.blast(p, r * 2.2);
     const electric = hitF.some(f => f.kind === 'substation' || f.kind === 'powerplant');
     const mat = electric ? 'electric' : hitB.length ? 'concrete' : 'ground';
@@ -206,6 +210,30 @@ export class ThreatSystem {
     if (th.kind === 'ballistic' || th.kind === 'hypersonic') g.fx.mushroom(p, r * 1.2);
     this.stats.impacts++; this.stats.damageCost += power * 9000;
     g.events.emit('impact', th, p, hitB, hitF);
+  }
+  /** Launch a projectile threat from a real position (rocket artillery). friendly = fired by our own forces. */
+  launchFrom(kind: ThreatKind, from: THREE.Vector3, to: THREE.Vector3, friendly = false) {
+    const th = this.spawn(kind, { kind: 'point', pos: to.clone().setY(Math.max(1, to.y)), label: friendly ? 'Enemy column' : 'Artillery target' }, 0);
+    th.pos.copy(from); th.prev.copy(from); th.g = 25; const flat = to.clone().sub(from).setY(0); const R = flat.length(); const ang = 0.75; const v0 = Math.sqrt(R * th.g / Math.sin(2 * ang));
+    th.vel.copy(flat.normalize()).multiplyScalar(Math.cos(ang) * v0).setY(Math.sin(ang) * v0); th.friendly = friendly; if (friendly) th.label = 'FRIENDLY ' + th.label; return th;
+  }
+  /** Enemy attack helicopter: escorts the armoured column (or hovers at standoff) and fires rocket pairs at defenders. */
+  private attackHeli(th: Threat, dt: number) {
+    const g = this.game; const lead = g.ground.units.find(u => u.side === 'enemy' && u.alive);
+    const goal = lead ? lead.pos.clone().add(new THREE.Vector3(Math.sin(th.seed) * 120, 0, Math.cos(th.seed) * 120)) : th.target.pos;
+    const to = goal.clone().sub(th.pos).setY(0); const d = to.length(); const stand = lead ? 60 : 900;
+    const want = d > stand ? to.normalize() : new THREE.Vector3(-to.z, 0, to.x).normalize().multiplyScalar(0.3); const floor = g.city.heightAt(th.pos.x + th.vel.x, th.pos.z + th.vel.z);
+    want.y = clamp((Math.max(th.def.alt, floor + 55) - th.pos.y) * 0.02, -0.5, 0.6); this.steer(th, want.normalize(), d > stand ? th.def.speed : 14, 1.6, dt);
+    if (th.model.spin) for (const s of th.model.spin) s.rotation.y += dt * 40;
+    if (th.t - th.lastBomb < 4.5) return;
+    const pick = (): { p: THREE.Vector3; hit: (p: THREE.Vector3) => void } | undefined => {
+      const f = g.ground.units.filter(u => u.side === 'friend' && u.alive && u.pos.distanceTo(th.pos) < 1700)[0]; if (f) return { p: f.pos.clone().setY(1.5), hit: p => g.ground.blast(p, 12, 300, 'enemy') };
+      const c = g.air.airborneTargets.find(c => c.pos.distanceTo(th.pos) < 1500); if (c) return { p: c.pos.clone(), hit: p => g.air.damageAt(p, 14, 160) };
+      const b = [...g.defense.batteries, ...g.defense.radars].filter(b => b.alive && b.pos.distanceTo(th.pos) < 1800)[0]; if (b) return { p: b.pos.clone(), hit: p => g.defense.blast(p, 12, 220) };
+      const fac = g.infra.list.filter(x => x.hp > 0 && x.pos.distanceTo(th.pos) < 1800)[0]; if (fac) return { p: fac.pos.clone().setY(6), hit: p => { g.infra.blast(p, 12, 200); g.city.blast(p, 12, 120); } };
+    };
+    const t = pick(); if (!t) return; th.lastBomb = th.t;
+    for (let k = 0; k < 2; k++) g.after(k * 0.35, () => { if (!th.alive) return; g.air.launch('rocket', th.pos.clone().add(new THREE.Vector3(k ? 2.4 : -2.4, -0.6, 0)), { p: t.p.clone().add(new THREE.Vector3(rand(-4, 4), 0, rand(-4, 4))) }, hp => { g.fx.explosion(hp, 8, 'ground', hp.y < 4, true); t.hit(hp); }); });
   }
   /** Incendiary payload: thermite shower that sets buildings, vehicles and ground alight (no blast). */
   ignite(p: THREE.Vector3, r: number, n: number) {

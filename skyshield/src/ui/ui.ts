@@ -10,6 +10,7 @@ import type { NpcMode, Quality, Weather } from '../core/settings';
 import { RadarScope } from './radar';
 import { relaunch } from '../core/settings';
 import { PILOTABLE } from '../combat/pilot';
+import { AIR_LABEL, AirKind } from '../sim/air';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
 const TABS = ['WAVE', 'ATTACK', 'DEFENCE', 'CITY', 'DOT', 'ENV', 'SYSTEM'] as const;
@@ -17,7 +18,7 @@ const TABS = ['WAVE', 'ATTACK', 'DEFENCE', 'CITY', 'DOT', 'ENV', 'SYSTEM'] as co
 /** Master Command Control Panel (tablet-first, landscape, large touch targets). */
 export class UI {
   root!: HTMLElement; private tab: typeof TABS[number] = 'WAVE'; private radar!: RadarScope; private overlay!: CanvasRenderingContext2D;
-  private attackKind: ThreatKind = 'loiter'; private salvo = 6; private attackTarget?: Target; private slowT = 0; private v = new THREE.Vector3();
+  private attackKind: ThreatKind = 'loiter'; private salvo = 6; private colSize = 8; private attackTarget?: Target; private slowT = 0; private v = new THREE.Vector3();
   constructor(private game: Game) {}
 
   build() {
@@ -82,6 +83,10 @@ export class UI {
         <label>Target</label><div class="grid2"><button data-act="tooltarget" class="${g.tool === 'target' ? 'on' : ''}">🎯 Tap map to set target</button><button data-act="cleartarget">Random targets</button></div>
         <div class="targetlbl">${this.attackTarget ? '🎯 ' + this.attackTarget.label : 'Random strategic targets'}</div>
         <button class="big go" data-act="launch">🚀 LAUNCH SALVO</button>
+        <h3>🪖 Ground Assault</h3>
+        <label>Armoured column size <output id="colv">${this.colSize}</output></label><input type="range" id="colsize" min="3" max="16" step="1" value="${this.colSize}">
+        <div class="grid2"><button class="warn" data-act="column">🪖 Send enemy armoured column</button><button data-act="airsupport">🚁 Enemy air support (2 helis + 1 jet)</button></div>
+        <p class="hint">Tanks, IFVs, troop trucks and rocket artillery enter on a highway, smash roadblocks and shell defences, infrastructure and buildings. Your army, gunships and fighters respond.</p>
         <h3>🎮 Pilot a Drone</h3>
         <div class="grid3">${PILOTABLE.map(k => `<button data-pilot="${k}"><i style="background:${THREATS[k].color}"></i> ${THREATS[k].short}</button>`).join('')}</div>
         <div class="grid2"><button data-act="takesel">Take control of selected drone</button><button data-act="hostile" class="${g.pilot.hostile ? 'on' : ''}">Defences target me: ${g.pilot.hostile ? 'ON' : 'OFF'}</button></div>
@@ -94,20 +99,27 @@ export class UI {
         <div class="grid2"><button data-act="ciws" class="${g.defense.ciwsAuto ? 'on' : ''}">CIWS autonomous: ${g.defense.ciwsAuto ? 'ON' : 'OFF'}</button><button data-act="resupply" ${g.waves.state === 'ACTIVE' ? 'disabled' : ''}>Resupply & repair batteries</button></div>
         <label>Manual Engagement</label><div id="selinfo" class="sel">No threat selected — tap a threat on screen or in the track list.</div>
         <div class="grid5">${(['auto', 'shorad', 'mrsam', 'abm', 'ciws'] as const).map(k => `<button data-fire="${k}" class="fire">${k === 'auto' ? 'BEST' : k === 'mrsam' ? 'MR-SAM' : k.toUpperCase()}</button>`).join('')}</div>
+        <h3>🪖 Army & Air Force</h3>
+        ${(['tank', 'ifv'] as const).map(k => `<label>${k === 'tank' ? '🪖 Army tanks' : '🪖 Army IFVs'} <output id="ar-${k}">${st.army[k]}</output></label><input type="range" data-army="${k}" min="0" max="16" step="1" value="${st.army[k]}">`).join('')}
+        ${(['gunship', 'fighter'] as AirKind[]).map(k => `<label>${AIR_LABEL[k]} <output id="ai-${k}">${st.air[k]}</output></label><input type="range" data-air="${k}" min="0" max="10" step="1" value="${st.air[k]}">`).join('')}
+        <div class="grid3 dispatch">${(['army', 'gunship', 'fighter'] as const).map(k => `<button data-dispatch="${k}" class="${g.tool === 'dispatch' && g.dispatchKind === k ? 'on' : ''}">${{ army: '🪖 Move army', gunship: '🚁 Gunship strike', fighter: '✈ Fighter patrol' }[k]}</button>`).join('')}</div>
+        <div id="armyinfo" class="hint"></div>
         <label>Radar Tracks</label><div id="tracks" class="list"></div>
         <label>Batteries</label><div id="batts" class="list"></div>`; break;
       case 'CITY': b.innerHTML = `
         <h3>Infrastructure</h3><div id="facs" class="list"></div>
         <div class="grid2"><button class="warn" data-act="blackout">⚡ Trigger blackout (trip substations)</button><button data-act="restoregrid">🔧 Dispatch utility crews</button></div>
         <h3>Dispatch Units <small>(choose, then tap the map)</small></h3>
-        <div class="grid4 dispatch">${(['fire', 'ladder', 'police', 'ems', 'dot', 'utility', 'engineer', 'convoy'] as const).map(k => `<button data-dispatch="${k}" class="${g.tool === 'dispatch' && g.dispatchKind === k ? 'on' : ''}">${{ fire: '🚒 Engine', ladder: '🚒 Ladder', police: '🚓 Police', ems: '🚑 Ambulance', dot: '🚧 DOT', utility: '🔧 Utility', engineer: '🛠 Engineer', convoy: '🛠🚓🚒🚑 Convoy' }[k]}</button>`).join('')}</div>
+        <div class="grid4 dispatch">${(['fire', 'ladder', 'police', 'ems', 'dot', 'utility', 'engineer', 'convoy', 'firehelo', 'airtanker', 'medevac', 'policeheli'] as const).map(k => `<button data-dispatch="${k}" class="${g.tool === 'dispatch' && g.dispatchKind === k ? 'on' : ''}">${{ fire: '🚒 Engine', ladder: '🚒 Ladder', police: '🚓 Police', ems: '🚑 Ambulance', dot: '🚧 DOT', utility: '🔧 Utility', engineer: '🛠 Engineer', convoy: '🛠🚓🚒🚑 Convoy', firehelo: '🚁 Water drop', airtanker: '✈ Air tanker', medevac: '🚁 Air ambulance', policeheli: '🚁 Police heli' }[k]}</button>`).join('')}</div>
         <div class="grid2"><button data-act="dispatchoff" ${g.tool === 'dispatch' ? '' : 'disabled'}>Stop dispatch mode</button><button data-act="recall">↩ Recall all dispatched units</button></div>
         <h3>Reconstruction</h3>
         <div class="grid2"><button data-act="autorebuild" class="${st.autoRebuild ? 'on' : ''}">Auto-rebuild when calm: ${st.autoRebuild ? 'ON' : 'OFF'}</button><button data-act="rebuildnow">🏗 Rebuild now</button></div>
         <p class="hint">Once there is no wave, no threats in the air and fires are mostly out, crews clear rubble, cranes go up and buildings are rebuilt floor by floor.</p>
         <div class="grid2"><button data-act="repairall">Instant city repair (sandbox)</button><button data-act="extinguish">Extinguish all fires (sandbox)</button></div>
         <h3>Emergency Fleet <small>(vehicles per station)</small></h3>
-        ${(['fire', 'ladder', 'police', 'ems', 'dot', 'utility', 'engineer'] as const).map(k => `<label>${{ fire: '🚒 Fire engines', ladder: '🚒 Ladder trucks', police: '🚓 Police cars', ems: '🚑 Ambulances', dot: '🚧 DOT trucks', utility: '🔧 Utility crews', engineer: '🛠 Engineering rigs (DOT yard)' }[k]} <output id="fl-${k}">${st.fleet[k]}</output></label><input type="range" data-fleet="${k}" min="0" max="${k === 'dot' ? 12 : 10}" step="1" value="${st.fleet[k]}">`).join('')}
+        ${(['fire', 'ladder', 'police', 'ems', 'dot', 'utility', 'engineer'] as const).map(k => `<label>${{ fire: '🚒 Fire engines', ladder: '🚒 Ladder trucks', police: '🚓 Police cars', ems: '🚑 Ambulances', dot: '🚧 DOT trucks', utility: '🔧 Utility crews', engineer: '🛠 Engineering rigs (DOT yard)' }[k]} <output id="fl-${k}">${st.fleet[k]}</output></label><input type="range" data-fleet="${k}" min="0" max="${k === 'dot' ? 24 : 20}" step="1" value="${st.fleet[k]}">`).join('')}
+        <h3>Emergency Aviation <small>(airbase + hospital helipads)</small></h3>
+        ${(['firehelo', 'airtanker', 'medevac', 'policeheli'] as AirKind[]).map(k => `<label>${AIR_LABEL[k]} <output id="ai-${k}">${st.air[k]}</output></label><input type="range" data-air="${k}" min="0" max="${k === 'policeheli' ? 4 : 10}" step="1" value="${st.air[k]}">`).join('')}
         <button data-act="svchl" class="${st.svcHighlight ? 'on' : ''}">Highlight responding vehicles: ${st.svcHighlight ? 'ON' : 'OFF'}</button>
         <label>Emergency Services</label><div id="svc" class="list"></div>
         <label>Active Incidents</label><div id="incs" class="list"></div>`; break;
@@ -194,6 +206,8 @@ export class UI {
       case 'load': g.load(); break;
       case 'report': if (g.lastReport) this.showReport(g.lastReport); else this.toast('No wave completed yet', 'warn'); break;
       case 'takesel': { const th = g.selected; if (!th || !th.alive || th.def.cls !== 'drone') { this.toast('Select a flying drone first (tap it)', 'warn'); break; } this.setPanel(false); g.pilot.take(th); break; }
+      case 'column': this.toast(g.ground.spawnColumn(this.colSize), 'alert'); break;
+      case 'airsupport': g.waves.spawnManual('attackheli', 2); g.waves.spawnManual('strikejet', 1); this.toast('Enemy attack helicopters and a strike jet inbound', 'alert'); break;
       case 'autosiren': g.settings.autoSirens = !g.settings.autoSirens; g.saveSettings(); if (!g.settings.autoSirens && g.sirens.state !== 'STANDBY') g.sirens.set('STANDBY'); this.renderTab(); break;
       case 'dispatchoff': g.tool = 'none'; this.renderTab(); break;
       case 'recall': this.toast(`↩ ${g.emergency.recall()} units recalled to base`, 'info'); break;
@@ -211,6 +225,9 @@ export class UI {
     if (t.id === 'tod') { g.sky.setTime(v); g.settings.timeOfDay = v; $('#todv').textContent = hh(v); if (e.type === 'change') g.saveSettings(); }
     if (t.id === 'uiscale') { g.settings.uiScale = v; this.root.style.setProperty('--ui', String(v)); g.saveSettings(); }
     if (t.id === 'vol') { g.settings.volume = v; g.saveSettings(); }
+    const ak = t.dataset.air as AirKind | undefined; if (ak) { $(`#ai-${ak}`).textContent = String(v); if (e.type === 'change') { g.settings.air[ak] = v; g.saveSettings(); g.air.setFleet(ak, v); } }
+    const rk = t.dataset.army as 'tank' | 'ifv' | undefined; if (rk) { $(`#ar-${rk}`).textContent = String(v); if (e.type === 'change') { g.settings.army[rk] = v; g.saveSettings(); g.ground.setArmy(rk, v); } }
+    if (t.id === 'colsize') { this.colSize = v; $('#colv').textContent = String(v); }
     const fk = t.dataset.fleet as keyof typeof g.settings.fleet | undefined;
     if (fk) { $(`#fl-${fk}`).textContent = String(v); if (e.type === 'change') { g.settings.fleet[fk] = v; g.saveSettings(); g.emergency.setFleet(fk, v); } }
   }
@@ -313,10 +330,11 @@ export class UI {
       $('#batts').innerHTML = g.defense.batteries.map(b => `<div class="li"><span>${b.name}</span><i class="mini"><b style="width:${Math.max(0, b.ammo) / b.maxAmmo * 100}%"></b></i><span class="${b.alive ? (b.reloadT > 0 ? 'warn' : '') : 'bad'}">${b.alive ? (b.reloadT > 0 ? 'RELOAD' : `${Math.max(0, Math.floor(b.ammo))}/${b.maxAmmo}`) : 'LOST'}</span></div>`).join('') +
         g.defense.radars.map(r => `<div class="li"><span>📡 ${r.name}</span><span class="${r.alive ? 'good' : 'bad'}">${r.alive ? 'ONLINE' : 'DESTROYED'}</span></div>`).join('');
       this.refreshSelection();
+      const ai = document.getElementById('armyinfo'); if (ai) { const en = g.ground.units.filter(u => u.side === 'enemy' && u.alive).length, fr = g.ground.units.filter(u => u.side === 'friend' && u.alive).length; ai.textContent = `Enemy vehicles: ${en} · Army vehicles: ${fr} · destroyed ${g.ground.stats.enemyDestroyed} / lost ${g.ground.stats.friendLost} · gunships airborne ${g.air.count('gunship')[0]} · fighters airborne ${g.air.count('fighter')[0]} (kills ${g.air.stats.kills})`; }
     }
     if (this.tab === 'CITY') {
       $('#facs').innerHTML = g.infra.list.map((f, i) => `<div class="li"><button data-camfac="${i}">📷</button>${['powerplant', 'substation', 'gasfield', 'tankfarm', 'water', 'comms'].includes(f.kind) ? `<button data-engineer="${i}" title="Send engineering convoy">🛠</button>` : ''}<span>${f.name}</span><i class="mini"><b style="width:${f.hp / f.maxHp * 100}%"></b></i><span class="${g.infra.online(f) ? 'good' : 'bad'}">${f.tripped > 0 ? 'TRIPPED' : g.infra.online(f) ? (f.repairing ? 'REPAIR' : 'ONLINE') : 'OFFLINE'}</span></div>`).join('');
-      $('#svc').innerHTML = (['fire', 'ladder', 'police', 'ems', 'dot', 'utility', 'engineer'] as const).map(k => { const [b, t] = g.emergency.unitsBusy(k); return `<div class="li"><span>${{ fire: '🚒 Engines', ladder: '🚒 Ladders', police: '🚓 Police', ems: '🚑 EMS', dot: '🚧 DOT', utility: '🔧 Utility', engineer: '🛠 Engineers' }[k]}</span><span>${b}/${t} deployed</span></div>`; }).join('') + `<div class="li"><span>Avg response</span><span>${g.emergency.avgResponse.toFixed(1)} s</span></div>`;
+      $('#svc').innerHTML = (['fire', 'ladder', 'police', 'ems', 'dot', 'utility', 'engineer'] as const).map(k => { const [b, t] = g.emergency.unitsBusy(k); return `<div class="li"><span>${{ fire: '🚒 Engines', ladder: '🚒 Ladders', police: '🚓 Police', ems: '🚑 EMS', dot: '🚧 DOT', utility: '🔧 Utility', engineer: '🛠 Engineers' }[k]}</span><span>${b}/${t} deployed</span></div>`; }).join('') + (['firehelo', 'airtanker', 'medevac', 'policeheli', 'gunship', 'fighter'] as AirKind[]).map(k => { const [b, t] = g.air.count(k); return `<div class="li"><span>${AIR_LABEL[k]}</span><span>${b}/${t} airborne</span></div>`; }).join('') + `<div class="li"><span>Avg response</span><span>${g.emergency.avgResponse.toFixed(1)} s</span></div>`;
       const inc = g.emergency.activeIncidents.slice(-10).reverse(); $('#incs').innerHTML = inc.length ? inc.map(i => `<div class="li"><span>${i.label}</span><span>${i.units.length ? i.units.map(u => u.kind).join(', ') : 'awaiting units'}</span></div>`).join('') : '<div class="li dim">No active incidents</div>';
     }
     if (this.tab === 'DOT') this.refreshDot();

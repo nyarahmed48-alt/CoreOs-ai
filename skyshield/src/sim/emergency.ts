@@ -40,7 +40,7 @@ export class Emergency {
     const pos = home.pos.clone().setY(0).add(new THREE.Vector3(-home.w * 0.32 + (k % 7) * 7.5, 0, home.d * 0.38 - Math.floor(k / 7) * 10)); model.root.position.copy(pos); g.scene.add(model.root);
     const col = { fire: 0xff2a1a, ladder: 0xff2a1a, police: 0x3a6bff, ems: 0xffffff, dot: 0xffa020, utility: 0xffe040, engineer: 0xffc020 }[kind];
     const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: beaconTex(), color: col, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); beacon.renderOrder = 19; beacon.visible = false; g.scene.add(beacon);
-    this.units.push({ id: this.nextUnit++, kind, model, home, base: home, state: 'idle', path: [], pi: 0, pos, yaw: 0, workT: 0, carrying: 0, dispatchedAt: 0, speed: kind === 'fire' || kind === 'ladder' || kind === 'engineer' ? 20 : 25, beacon, retire: false });
+    this.units.push({ id: this.nextUnit++, kind, model, home, base: home, state: 'idle', path: [], pi: 0, pos, yaw: 0, workT: 0, carrying: 0, dispatchedAt: 0, speed: kind === 'fire' || kind === 'ladder' || kind === 'engineer' ? 30 : 36, beacon, retire: false });
   }
   build() { const f = this.game.settings.fleet; for (const k of Object.keys(f) as ServiceKind[]) this.setFleet(k, f[k], false); }
   /** Change how many vehicles of a kind each station has. Extra idle vehicles leave at once; busy ones retire when back at base. */
@@ -84,6 +84,8 @@ export class Emergency {
     this.game.scene.add(grp); this.closures.set(e.id, grp); e.closedDOT = true; this.pendingClose.delete(e.id);
     this.game.events.emit('roadClosed', e);
   }
+  /** Enemy armour drives through a DOT roadblock. */
+  smash(e: REdge, p: THREE.Vector3) { if (!this.closures.has(e.id)) return; this.removeBarriers(e); this.manualClosed.delete(e.id); this.game.fx.debrisBurst(p.clone().setY(1), 14, 10, 'concrete'); this.game.fx.dustCloud(p.clone().setY(1), 10, 4); this.game.ui.toast(`⚠ Enemy armour smashed through the roadblock on ${e.name}`, 'alert'); }
   private removeBarriers(e: REdge) { const g = this.closures.get(e.id); if (g) this.game.scene.remove(g); this.closures.delete(e.id); e.closedDOT = false; e.dotAssigned = false; this.game.events.emit('roadOpened', e); }
 
   // ---------------- player dispatch
@@ -137,8 +139,31 @@ export class Emergency {
   private route(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] {
     const R = this.game.roads; const a = R.nearestNode(from.x, from.z), b = R.nearestNode(to.x, to.z);
     const nodes = R.path(a, b, true) ?? [a, b]; const pts = nodes.map(n => new THREE.Vector3(R.nodes[n].x, 0, R.nodes[n].z));
-    pts.push(to.clone().setY(0)); return pts;
+    pts.push(this.curbside(to, pts[pts.length - 1])); return pts;
   }
+  /** Where a vehicle actually parks for a job: at the edge of a facility, or at the kerb of the nearest road — never inside a block. */
+  private curbside(to: THREE.Vector3, last: THREE.Vector3): THREE.Vector3 {
+    const g = this.game;
+    for (const f of g.infra.list) if (Math.abs(to.x - f.pos.x) < f.w / 2 + 4 && Math.abs(to.z - f.pos.z) < f.d / 2 + 4) { // facility: stop at its perimeter on the approach side
+      const d = new THREE.Vector3(last.x - f.pos.x, 0, last.z - f.pos.z); const k = Math.min((f.w / 2 + 4) / Math.max(0.01, Math.abs(d.x)), (f.d / 2 + 4) / Math.max(0.01, Math.abs(d.z))); return f.pos.clone().setY(0).addScaledVector(d, Math.min(1, k)); }
+    const { edge, t, dist } = g.roads.nearestEdge(to.x, to.z); if (dist > 90) return to.clone().setY(0);
+    const p = g.roads.edgePoint(edge, t); const side = new THREE.Vector3(to.x - p.x, 0, to.z - p.z); const sl = side.length();
+    if (sl > 0.01) p.addScaledVector(side.divideScalar(sl), Math.min(sl, edge.width / 2 - 2.2)); return p;
+  }
+  /** After a job: go straight to the most urgent nearby job of the same kind instead of driving back to base. */
+  private chain(u: Unit): boolean {
+    const g = this.game; let best: Incident | undefined, bd = 3500;
+    for (const i of this.incidents) { if (i.done || i.type === 'manual' || i.type === 'engineer') continue; const has = i.units.filter(x => x.kind === u.kind || ((x.kind === 'fire' || x.kind === 'ladder') && (u.kind === 'fire' || u.kind === 'ladder'))).length;
+      let need = 0;
+      if ((u.kind === 'fire' || u.kind === 'ladder') && i.type === 'fire') { const f = i.fireId ? g.fx.fireById(i.fireId) : undefined; if (!f) continue; need = this.fireNeed(f); }
+      else if (u.kind === 'ems' && i.type === 'casualty' && i.casualties > 0) need = Math.min(3, Math.ceil(i.casualties / 3));
+      else if (u.kind === 'police' && (i.type === 'collapse' || (i.type === 'casualty' && i.casualties > 2))) need = 1;
+      else if (u.kind === 'dot' && (i.type === 'road' || i.type === 'reopen')) need = 1;
+      else if (u.kind === 'utility' && i.type === 'repair') need = 1;
+      if (has >= need) continue; const d = i.pos.distanceTo(u.pos) * (has === 0 ? 0.6 : 1); if (d < bd) { bd = d; best = i; } }
+    if (!best) return false; this.dispatch(u, best); return true;
+  }
+  private fireNeed(f: { radius: number; gas: boolean; spots: unknown[]; intensity: number }) { return f.gas || f.radius > 12 || f.spots.length > 3 ? 3 : f.intensity > 0.6 ? 2 : 1; }
   private nearestIdle(kinds: ServiceKind[], pos: THREE.Vector3) {
     let best: Unit | undefined, bd = Infinity; for (const u of this.units) { if ((u.state !== 'idle' && u.state !== 'returning') || !kinds.includes(u.kind)) continue; const d = u.pos.distanceTo(pos); if (d < bd) { bd = d; best = u; } } return best;
   }
@@ -150,7 +175,7 @@ export class Emergency {
       for (const inc of [...this.incidents].sort((a, b) => pri(a) - pri(b))) {
         if (inc.done) continue;
         const has = (k: ServiceKind[]) => inc.units.filter(u => k.includes(u.kind)).length;
-        if (inc.type === 'fire') { const f = inc.fireId ? g.fx.fireById(inc.fireId) : undefined; if (!f) { inc.done = true; continue; } const need = f.radius > 12 || f.gas ? 2 : 1; if (has(['fire', 'ladder']) < need) { const u = this.nearestIdle(has(['ladder']) ? ['fire'] : ['ladder', 'fire'], inc.pos); if (u) this.dispatch(u, inc); } }
+        if (inc.type === 'fire') { const f = inc.fireId ? g.fx.fireById(inc.fireId) : undefined; if (!f) { inc.done = true; continue; } const need = this.fireNeed(f); if (has(['fire', 'ladder']) < need) { const u = this.nearestIdle(has(['ladder']) ? ['fire'] : ['ladder', 'fire'], inc.pos); if (u) this.dispatch(u, inc); } }
         if (inc.type === 'collapse') { if (has(['police']) < 1) { const u = this.nearestIdle(['police'], inc.pos); if (u) this.dispatch(u, inc); } if (g.time - inc.created > 90 && !inc.units.some(u => u.state !== 'idle')) inc.done = true; }
         if (inc.type === 'casualty') { if (inc.casualties <= 0) { inc.done = true; continue; } if (has(['ems']) < Math.min(2, Math.ceil(inc.casualties / 3))) { const u = this.nearestIdle(['ems'], inc.pos); if (u) this.dispatch(u, inc); } if (has(['police']) < 1 && inc.casualties > 2) { const u = this.nearestIdle(['police'], inc.pos); if (u) this.dispatch(u, inc); } }
         if ((inc.type === 'road' || inc.type === 'reopen') && has(['dot']) < 1) { const u = this.nearestIdle(['dot'], inc.pos); if (u) this.dispatch(u, inc); }
@@ -158,8 +183,11 @@ export class Emergency {
       }
       this.incidents = this.incidents.filter(i => !i.done || i.units.length);
       // recovery: utility crews to damaged power/water/comms; DOT clears debris
+      // utility crews and engineering convoys deploy automatically to damaged or tripped infrastructure
+      for (const f of g.infra.list) { if (!REPAIRABLE.includes(f.kind) || (f.hp >= f.maxHp * 0.9 && f.tripped <= 0) || this.incidents.some(i => i.facility === f && !i.done)) continue;
+        if (g.settings.autoEngineers && f.hp < f.maxHp * 0.55 && this.units.some(u => u.kind === 'engineer' && (u.state === 'idle' || u.state === 'returning'))) { const msg = this.sendEngineers(f); g.ui.toast(msg, 'info'); }
+        else this.add('repair', f.pos.clone().setY(0), { facility: f, label: `Repair ${f.name}` }); }
       if (g.waves.state === 'RECOVERY') {
-        for (const f of g.infra.list) if (['powerplant', 'substation', 'water', 'comms', 'gasfield'].includes(f.kind) && f.hp < f.maxHp * 0.95 && !f.repairing && !this.incidents.some(i => i.facility === f && !i.done)) this.add('repair', f.pos.clone().setY(0), { facility: f, label: `Repair ${f.name}` });
         for (const e of g.roads.edges) if (e.blocked > 0 && this.closures.has(e.id) && !this.incidents.some(i => i.edge === e && !i.done && i.type === 'reopen')) this.add('reopen', g.roads.edgePoint(e, 0.5), { edge: e, label: `Clear debris ${e.name}` });
       }
     }
@@ -189,7 +217,7 @@ export class Emergency {
     const wy = Math.atan2(d.x, d.z); let dy = wy - u.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.yaw += dy * Math.min(1, dt * 5);
     u.pos.x += Math.sin(u.yaw) * sp; u.pos.z += Math.cos(u.yaw) * sp;
     // drive on the right side of the road
-    const off = 2.4; u.model.root.position.set(u.pos.x - Math.cos(u.yaw) * off * 0, 0.1, u.pos.z);
+    const lane = u.pi < u.path.length - 1 ? 2.8 : 0; u.model.root.position.set(u.pos.x - Math.cos(u.yaw) * lane, 0.1, u.pos.z + Math.sin(u.yaw) * lane);
     u.model.root.rotation.y = u.yaw;
   }
 
@@ -202,7 +230,7 @@ export class Emergency {
     }
     u.state = 'onscene'; u.workT = 0;
     if (u.inc) { this.stats.responses++; this.stats.responseSum += g.time - u.dispatchedAt; }
-    if ((u.kind === 'fire' || u.kind === 'ladder' || u.kind === 'police' || u.kind === 'engineer') && !u.crew) { u.crew = this.crewGroup(u.kind === 'police' ? 0x1c2a44 : u.kind === 'engineer' ? 0xff8a10 : 0xc8a64a); g.scene.add(u.crew); }
+    if ((u.kind === 'fire' || u.kind === 'ladder' || u.kind === 'police' || u.kind === 'engineer' || u.kind === 'utility' || u.kind === 'dot' || u.kind === 'ems') && !u.crew) { u.crew = this.crewGroup(u.kind === 'police' ? 0x1c2a44 : u.kind === 'engineer' || u.kind === 'utility' || u.kind === 'dot' ? 0xff8a10 : u.kind === 'ems' ? 0x2a8a4a : 0xc8a64a); g.scene.add(u.crew); }
     if (u.crew) { u.crew.position.copy(u.pos).add(new THREE.Vector3(Math.cos(u.yaw) * 3.5, 0.1, -Math.sin(u.yaw) * 3.5)); u.crew.rotation.y = u.yaw; }
   }
   private crewGroup(color: number) {
@@ -220,6 +248,11 @@ export class Emergency {
       case 'fire': case 'ladder': {
         const f = inc.fireId ? g.fx.fireById(inc.fireId) : undefined;
         if (!f) { this.release(u); return; }
+        // triage: don't camp on one fire (gas-fed or over-crewed) while other fires burn unattended
+        if (u.workT > 20 && Math.floor(u.workT) % 10 === 0 && Math.floor(u.workT - dt) % 10 !== 0) {
+          const gasFed = f.gas && g.infra.gasPressure > 0.15; const crowded = inc.units.length > this.fireNeed(f);
+          const unattended = this.incidents.filter(i => !i.done && i.type === 'fire' && i !== inc && i.units.length === 0 && i.fireId && g.fx.fireById(i.fireId)).sort((a, b) => a.pos.distanceTo(u.pos) - b.pos.distanceTo(u.pos))[0];
+          if (unattended && (gasFed || crowded || u.workT > 70)) { inc.units = inc.units.filter(x => x !== u); this.dispatch(u, unattended); return; } }
         f.suppress += u.kind === 'ladder' ? 1.4 : 1;
         // hose / aerial monitor water stream (affected by water pressure)
         const nozzle = this.v.copy(u.pos).setY(u.kind === 'ladder' ? 14 : 3);
@@ -247,7 +280,7 @@ export class Emergency {
         }
         break;
       }
-      case 'utility': { const f = inc.facility; if (!f) { this.release(u); return; } f.repairing = true; if (Math.random() < dt * 2) g.fx.sparks(f.pos.clone().setY(4), 4, 6, true); if (f.hp >= f.maxHp * 0.95) { f.repairing = false; f.tripped = 0; this.release(u); g.events.emit('facilityRepaired', f); } break; }
+      case 'utility': { const f = inc.facility; if (!f) { this.release(u); return; } f.repairing = true; f.tripped = 0; if (Math.random() < dt * 2) g.fx.sparks(f.pos.clone().setY(4), 4, 6, true); if (f.hp >= f.maxHp * 0.95) { f.repairing = false; f.tripped = 0; this.release(u); g.events.emit('facilityRepaired', f); } break; }
     }
   }
   /** Manually dispatched unit: does its job on whatever is near the point, then stands by until recalled. */
@@ -269,7 +302,7 @@ export class Emergency {
     if (Math.random() < dt * 3) g.fx.sparks(f.pos.clone().add(new THREE.Vector3(rand(-f.w, f.w) * 0.2, rand(2, 8), rand(-f.d, f.d) * 0.2)), 5, 7, f.kind === 'substation' || f.kind === 'powerplant');
     if (f.hp >= f.maxHp * 0.98) { f.repairing = false; inc.done = true; g.events.emit('facilityRepaired', f); g.ui.toast(`🛠 Engineers restored ${f.name}`, 'good'); this.release(u); }
   }
-  private release(u: Unit) { if (u.inc) { u.inc.units = u.inc.units.filter(x => x !== u); if (!u.inc.units.length && (u.inc.type === 'road' || u.inc.type === 'reopen' || u.inc.type === 'repair' || u.inc.type === 'fire')) u.inc.done = true; } this.goHome(u); }
+  private release(u: Unit) { if (u.inc) { u.inc.units = u.inc.units.filter(x => x !== u); if (!u.inc.units.length && (u.inc.type === 'road' || u.inc.type === 'reopen' || u.inc.type === 'repair' || u.inc.type === 'fire')) u.inc.done = true; } u.inc = undefined; if (u.retire || !this.chain(u)) this.goHome(u); }
   private goHome(u: Unit) { u.inc = undefined; u.state = 'returning'; u.path = this.route(u.pos, u.home.pos.clone().setY(0).add(new THREE.Vector3(0, 0, u.home.d * 0.38))); u.pi = 0; }
 
   get activeIncidents() { return this.incidents.filter(i => !i.done); }

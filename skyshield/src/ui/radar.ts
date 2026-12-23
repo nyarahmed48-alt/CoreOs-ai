@@ -33,6 +33,9 @@ export class RadarScope {
     for (const f of g.fx.fires) { const [x, y] = map(f.pos.x, f.pos.z); c.fillStyle = `rgba(255,${f.gas ? 80 : 140},20,${0.4 + f.intensity * 0.5})`; c.beginPath(); c.arc(x, y, 2 + f.intensity * 3, 0, 7); c.fill(); }
     // responding emergency vehicles
     for (const u of g.emergency.units) { if (u.state === 'idle') continue; const [x, y] = map(u.pos.x, u.pos.z); c.fillStyle = u.kind === 'police' ? '#4a7bff' : u.kind === 'ems' ? '#ffffff' : u.kind === 'dot' || u.kind === 'utility' ? '#ffb020' : '#ff3a2a'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    // armour: enemy red squares, army green squares; friendly aircraft white crosses
+    for (const u of g.ground.units) { if (!u.alive) continue; const [x, y] = map(u.pos.x, u.pos.z); c.fillStyle = u.side === 'enemy' ? '#ff3a2a' : '#3cff8c'; c.fillRect(x - 2.5, y - 2.5, 5, 5); }
+    c.strokeStyle = '#ffffff'; for (const a of g.air.crafts) { if (!a.alive || a.state === 'idle') continue; const [x, y] = map(a.pos.x, a.pos.z); c.beginPath(); c.moveTo(x - 3, y); c.lineTo(x + 3, y); c.moveTo(x, y - 3); c.lineTo(x, y + 3); c.stroke(); }
     // interceptors
     c.fillStyle = '#ffffff'; for (const i of g.defense.interceptors) { const [x, y] = map(i.pos.x, i.pos.z); c.fillRect(x - 1, y - 1, 2, 2); }
     // sweep

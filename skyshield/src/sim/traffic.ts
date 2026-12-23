@@ -29,7 +29,7 @@ export class Traffic {
   }
 
   init() {
-    const R = this.game.roads; const cityEdges = R.edges.filter(e => !R.nodes[e.a].offmap && !R.nodes[e.b].offmap);
+    const R = this.game.roads; const cityEdges = R.edges.filter(e => !R.nodes[e.a].offmap && !R.nodes[e.b].offmap && !e.service);
     for (const car of this.cars) { const e = cityEdges[Math.floor(Math.random() * cityEdges.length)]; this.place(car, e, Math.random() < 0.5 ? 1 : -1, rand(0, e.len)); }
   }
   private lanesPerDir(e: REdge) { return Math.max(1, Math.floor(e.lanes / 2)); }
@@ -86,7 +86,7 @@ export class Traffic {
       const spurs = R.edges.filter(x => R.nodes[x.a].offmap || R.nodes[x.b].offmap); const s = spurs[Math.floor(Math.random() * spurs.length)];
       const fromA = R.nodes[s.a].offmap; this.place(car, s, fromA ? 1 : -1, rand(0, 400)); return;
     }
-    let opts = node.edges.filter(id => id !== e.id);
+    let opts = node.edges.filter(id => id !== e.id && !R.edges[id].service);
     if (reroute) { const ok = opts.filter(id => R.passable(R.edges[id], false)); if (ok.length) opts = ok; else opts = [e.id]; if (ok.length < node.edges.length - 1) this.stats.rerouted += 0.1; }
     // prefer staying off the off-map spurs most of the time
     const offs = opts.filter(id => { const x = R.edges[id]; return R.nodes[R.other(x, nodeId)].offmap; });
@@ -137,6 +137,8 @@ export class Traffic {
       this.game.fx.addFire(p, 0.7, 4); if (Math.random() < 0.4) this.game.after(rand(2, 8), () => this.game.fx.carExplosion(p.clone().setY(0))); }
     for (const b of this.bodies) if (b.instanceColor) b.instanceColor.needsUpdate = true;
   }
+  /** Tracked vehicles flatten cars in their way. */
+  crush(pos: THREE.Vector3, r: number) { for (const car of this.cars) { if (car.state === 'dead') continue; if (Math.hypot(car.x - pos.x, car.z - pos.z) < r) { car.state = 'dead'; car.v = 0; this.bodies[car.type].setColorAt(car.slot, this.c.setRGB(0.12, 0.11, 0.1)); this.stats.destroyed++; this.bodies[car.type].instanceColor!.needsUpdate = true; } } }
   /** DOT tow crews clear wrecks during recovery. */
-  clearWrecks() { const R = this.game.roads; const cityEdges = R.edges.filter(e => !R.nodes[e.a].offmap && !R.nodes[e.b].offmap); for (const car of this.cars) if (car.state === 'dead') { const e = cityEdges[Math.floor(Math.random() * cityEdges.length)]; this.place(car, e, 1, rand(0, e.len)); this.bodies[car.type].setColorAt(car.slot, this.c.setHex(0x8d9296)); } }
+  clearWrecks() { const R = this.game.roads; const cityEdges = R.edges.filter(e => !R.nodes[e.a].offmap && !R.nodes[e.b].offmap && !e.service); for (const car of this.cars) if (car.state === 'dead') { const e = cityEdges[Math.floor(Math.random() * cityEdges.length)]; this.place(car, e, 1, rand(0, e.len)); this.bodies[car.type].setColorAt(car.slot, this.c.setHex(0x8d9296)); } }
 }
