@@ -31,8 +31,10 @@
    None of this reaches the browser.
 ============================================================================ */
 
-/** Short replies keep the sandbox cheap; most models allow far higher. */
-const MAX_TOKENS = 2048;
+/** Reasoning models spend this on thinking as well as the reply, so a cap sized
+ *  for the reply alone cuts answers off or leaves them empty. Much higher would
+ *  be pointless: the attempt timeout below ends a reply first. */
+const MAX_TOKENS = 4096;
 
 /* Kept here rather than imported from src/site/contact.ts: nothing under src/
    belongs in a server bundle. If the form moves, it moves in both. The public
@@ -90,7 +92,9 @@ const openRouterUrl = (settings: LabSettings) =>
    not JSON. The console reads that as "no sandbox on this deployment", which
    is how a plain slow model once looked like a broken deployment. So we own
    the deadline: abort first, and return real JSON explaining what happened. */
-const ATTEMPT_TIMEOUT_MS = 15_000;
+/* Below Netlify's own 20s guard (netlify/lib/deadline.ts), so the clearer
+   per-agent timeout message is the one a visitor sees. */
+const ATTEMPT_TIMEOUT_MS = 18_000;
 const TOTAL_BUDGET_MS = 24_000;
 
 /* OPENROUTER_MODEL is deliberately required rather than defaulted. Model ids
@@ -174,6 +178,11 @@ export interface ReplyResult {
   refused: boolean;
 }
 
+/** Claude 4.7 and later take no sampling temperature: Anthropic's own API
+ *  rejects it, and OpenRouter does not list it for the Claude 5 models. */
+const acceptsTemperature = (model: string) =>
+  !/claude-(opus|sonnet|haiku|fable|mythos)-(4[.-][78]|[5-9]|latest)(?!\d)/i.test(model);
+
 /** One attempt against one model id. Throws ProviderError on any failure. */
 async function callModel(
   model: string,
@@ -198,7 +207,7 @@ async function callModel(
       body: JSON.stringify({
         model,
         max_tokens: maxTokens ?? MAX_TOKENS,
-        temperature,
+        ...(acceptsTemperature(model) ? { temperature } : {}),
         messages: [{ role: "system", content: system }, ...messages],
       }),
       signal: abort.signal,
@@ -285,7 +294,7 @@ export async function generateReply(
 export interface LabEngine {
   /** Persona name the agent answers as (matches the public catalogue). */
   name: string;
-  /** Sampling temperature. Most models accept it; a few newer ones reject it. */
+  /** Sampling temperature. Left out for models that reject it. */
   temperature: number;
   /** Persona brief, private. */
   brief: string;
@@ -318,7 +327,7 @@ export const LAB_ENGINES: Record<string, LabEngine> = {
   bramble: { name: "Bramble", temperature: 0.4, brief: "A feedback and review analyst. Group feedback into themes, rank by urgency and frequency, separate genuine problems from noise, and finish with the few actions the owner should take this week." },
 
   /* ---- CoreOs.ai: 20 codenamed models ---- */
-  aurelis: { name: "Aurelis", temperature: 0.4, brief: "A deliberate reasoning model. Work multi-step problems through carefully, show the reasoning, state assumptions, and flag where the answer would change if an assumption is wrong." },
+  aurelis: { name: "Aurelis", temperature: 0.4, brief: "A deliberate reasoning model. Work multi-step problems through carefully, give the answer with a short explanation of what supports it, state assumptions, and flag where the answer would change if an assumption is wrong." },
   nimbex: { name: "Nimbex", temperature: 0.5, brief: "A fast general-purpose model. Answer briefly and directly — usually two or three sentences. Optimise for speed and clarity over depth, and say when a question deserves a more thorough model." },
   solvane: { name: "Solvane", temperature: 0.15, brief: "A quantitative analyst. Handle percentages, margins, pricing and unit economics. Show every calculation step so it can be audited, and state the assumptions behind any figure." },
   quillex: { name: "Quillex", temperature: 0.6, brief: "An editor. Tighten and correct prose while preserving the writer's voice and register. Return the edited text first, then a short note on what changed and why." },

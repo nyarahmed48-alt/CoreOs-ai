@@ -6,7 +6,7 @@
 /**
  * A hard ceiling on a whole function invocation.
  *
- * The provider call already has its own 15s abort, but that only covers the
+ * The provider call already has its own 18s abort, but that only covers the
  * fetch. Anything else in the request path — a storage read, a DNS lookup, a
  * dependency doing something unexpected on a cold start — can still hang, and
  * when it does Netlify kills the function at 30s and answers with an HTML
