@@ -1,0 +1,3957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Torque Lab</title>
+<meta name="claude:search" content="A realistic 3D engineering workshop game that runs in the browser. Walk the camera round a detailed workshop, inspect an engine block, crankshaft, pistons and tools, and operate the hoist, engine stand, vice, door and drawers. Works with mouse, keyboard or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#dfe3e1">
+<meta name="description" content="Torque Lab is a 3D engineering workshop you can explore and operate in the browser.">
+<style>
+:root{
+  --paper:#f2f4f2; --paper-2:#e2e7e4; --rule:#b9c2be; --ink:#17212b; --ink-2:#4b5963;
+  --blue:#1f3d99; --blue-2:#dbe2f5; --red:#a32c20; --amber:#d99b12;
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --font:Bahnschrift,"DIN Alternate","Roboto Condensed","Avenir Next Condensed","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#c9d0cd;color:var(--ink);font:16px/1.45 var(--font);-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p,dl,dd,fieldset{margin:0;padding:0;border:0}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--rule);border-radius:4px;background:var(--paper);cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--ink-2)}
+button:active{background:var(--paper-2)}
+button.primary,button[aria-pressed=true],button[aria-current=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button.danger{color:var(--red);border-color:var(--red)}
+button.danger.armed{background:var(--red);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.icon{width:44px;padding:0;display:grid;place-items:center;border-color:transparent;background:none;flex:none}
+.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#view:focus-visible{box-shadow:inset 0 0 0 3px var(--blue)}
+#view.over{cursor:pointer}#view.drag{cursor:grabbing}
+#leader{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke-linejoin:round;opacity:0;transition:opacity .2s}
+#leader.on{opacity:1}
+#leader .halo{stroke:#fff;stroke-width:4.5;opacity:.8}
+#leader .line{stroke:var(--blue);stroke-width:1.75}
+#leader .dot{fill:var(--blue)}
+
+#top{position:fixed;top:calc(10px + var(--st));left:calc(14px + var(--sl));right:calc(12px + var(--sr));display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+#top h1{font-size:20px;font-weight:700;line-height:44px;padding:0 14px;background:var(--ink);color:#fff;border-radius:4px;pointer-events:none}
+.tools{display:flex;gap:8px;align-items:center}
+#fps{font-size:14px;font-variant-numeric:tabular-nums;background:var(--paper);padding:0 10px;line-height:44px;border-radius:4px;white-space:nowrap}
+
+#views{position:fixed;left:calc(14px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none;padding:3px}
+#views::-webkit-scrollbar{display:none}
+#views button{flex:none;pointer-events:auto}
+
+#sheet{position:fixed;right:calc(12px + var(--sr));top:calc(66px + var(--st));width:min(340px,42vw);max-height:calc(100% - 144px - var(--st) - var(--sb));background:var(--paper);border-radius:6px;border-top:4px solid var(--blue);display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(18,28,36,.28)}
+#sheet .head{display:flex;align-items:flex-start;padding:10px 6px 8px 18px;gap:2px}
+#sheet .title{flex:1;padding-top:6px}
+#sheet h2{font-size:22px;line-height:1.15;font-weight:700;text-wrap:balance}
+#sheet-kind{color:var(--ink-2);font-size:15px;margin-top:2px}
+#sheet-fold svg{transition:transform .2s}
+#sheet.folded #sheet-fold svg{transform:rotate(180deg)}
+#sheet.folded #sheet-body{display:none}
+#sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:2px 18px 18px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#sheet-text{margin:4px 0 14px}
+#sheet-facts{border-top:1px solid var(--rule);margin-bottom:16px}
+#sheet-facts div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px}
+#sheet-facts dt{color:var(--ink-2)}#sheet-facts dd{text-align:right;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{flex:1 1 auto}
+#sheet-controls{display:grid;gap:4px}
+#sheet-controls:not(:empty){padding:4px 0 12px}
+.ctl{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.ctl output{font-variant-numeric:tabular-nums}
+.ctl.slide{display:block;padding-top:6px}
+.ctl.slide .lab{display:flex;justify-content:space-between}
+.ctl .pair{display:flex;gap:8px}.ctl .pair button{min-width:84px;touch-action:none}
+.ctl .pair button.held{background:var(--amber);border-color:var(--amber)}
+.ctl>button.wide{flex:1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--rule)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--rule)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:28px;margin-top:-12px;border-radius:4px;background:var(--blue);border:0}
+input[type=range]::-moz-range-thumb{width:24px;height:28px;border-radius:4px;background:var(--blue);border:0}
+.switch{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;gap:12px}
+.switch input{position:absolute;right:0;width:52px;height:44px;margin:0;opacity:0;cursor:pointer}
+.switch i{flex:none;width:48px;height:26px;border-radius:13px;background:#7a868c;position:relative;transition:background .15s}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked+i{background:var(--blue)}.switch input:checked+i::after{transform:translateX(22px)}
+.switch input:focus-visible+i{outline:3px solid var(--blue);outline-offset:2px}
+
+#menu{position:fixed;min-width:200px;max-width:270px;background:var(--paper);border-radius:6px;border-top:4px solid var(--blue);box-shadow:0 10px 30px rgba(18,28,36,.32);padding:6px;display:grid;max-height:min(420px,80vh);overflow-y:auto}
+#menu p{padding:6px 12px 8px;font-weight:700;border-bottom:1px solid var(--rule);margin-bottom:4px}
+#menu button{border:0;text-align:left;background:none}
+#menu button:hover,#menu button:focus-visible{background:var(--blue-2)}
+#notice{position:fixed;left:50%;top:calc(66px + var(--st));transform:translate(-50%,-8px);background:var(--ink);color:#fff;border-radius:4px;padding:10px 16px;max-width:min(420px,calc(100vw - 32px));opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;text-align:center}
+#notice.on{opacity:1;transform:translate(-50%,0)}
+
+dialog{border:0;border-top:4px solid var(--blue);border-radius:6px;background:var(--paper);color:var(--ink);padding:14px 22px calc(22px + var(--sb));width:min(460px,calc(100vw - 24px));max-height:min(720px,calc(100dvh - 24px));overflow-y:auto;overscroll-behavior:contain;box-shadow:0 18px 60px rgba(18,28,36,.45)}
+dialog::backdrop{background:rgba(23,33,43,.42)}
+dialog h2{font-size:24px;line-height:1.2}dialog h3{font-size:18px;margin-bottom:6px}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dlg-head .icon{margin-right:-12px}
+#help{width:min(900px,calc(100vw - 24px))}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px 34px}
+.keys{display:grid;grid-template-columns:1.15fr 1fr;gap:0 12px}
+.keys dt,.keys dd{padding:7px 0;border-top:1px solid var(--rule)}.keys dt{color:var(--ink-2)}
+kbd{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 6px}
+legend{padding:0;margin-bottom:6px}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.seg label{position:relative}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:44px;border:1px solid var(--rule);border-radius:4px}
+.seg input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+#quality-note,#save-note{font-size:15px;color:var(--ink-2);margin:8px 0 10px}
+#set-rows{border-top:1px solid var(--rule);padding-top:6px}
+
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:#c9d0cd;transition:opacity .5s;z-index:9}
+#boot.done{opacity:0;pointer-events:none}
+#boot .card{width:min(380px,calc(100vw - 48px))}
+#boot .brand{font-size:40px;line-height:1.05;font-weight:700;margin-bottom:18px;text-wrap:balance}
+#boot .bar{height:6px;background:#a9b4af;overflow:hidden}#boot .bar i{display:block;height:100%;width:4%;background:var(--blue);transition:width .25s}
+#boot-msg{margin-top:12px;min-height:3em}
+#boot.failed .bar{display:none}#boot.failed .brand{font-size:30px}
+.noscript{position:fixed;inset:auto 24px 24px;z-index:10;background:var(--paper);padding:16px;border-radius:4px}
+
+@media (orientation:portrait) and (max-width:700px){
+  #sheet{left:calc(8px + var(--sl));right:calc(8px + var(--sr));top:auto;bottom:calc(70px + var(--sb));width:auto;max-height:42dvh}
+  #sheet .head{padding-left:16px}#sheet-body{padding:0 16px 16px}
+  #views{left:0;right:0;padding:3px calc(12px + var(--sr)) 3px calc(12px + var(--sl))}
+  #top h1{font-size:18px;padding:0 12px}
+  .tools button{padding:0 12px}
+}
+@media (max-height:480px){
+  #sheet{top:calc(60px + var(--st));max-height:calc(100% - 126px - var(--st) - var(--sb));width:min(320px,44vw)}
+  #top{top:calc(8px + var(--st))}#views{bottom:calc(6px + var(--sb))}
+  #boot-msg{min-height:0}
+}
+@media (max-width:480px){.seg{grid-template-columns:auto auto 1.35fr auto auto}.seg span{padding:0 8px}}
+@media (max-width:360px){.seg{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:380px){#top h1{padding:0 9px}.tools{gap:5px}.tools button{padding:0 9px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#boot-actions:not(:empty){margin-top:18px}
+
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of the workshop. Use the arrow keys to orbit, plus and minus to zoom, and the bracket keys to step through items."></canvas>
+<svg id="leader" aria-hidden="true"><path class="halo"/><path class="line"/><circle class="halo" r="7"/><circle class="line" r="7"/><circle class="dot" r="2"/></svg>
+
+<header id="top">
+  <h1>Torque Lab</h1>
+  <div class="tools">
+    <output id="fps" hidden></output>
+    <button type="button" id="btn-help">Controls</button>
+    <button type="button" id="btn-settings">Settings</button>
+  </div>
+</header>
+
+<aside id="sheet" aria-labelledby="sheet-name" hidden>
+  <div class="head">
+    <div class="title"><h2 id="sheet-name"></h2><p id="sheet-kind"></p></div>
+    <button type="button" id="sheet-fold" class="icon" aria-expanded="true" aria-controls="sheet-body" aria-label="Collapse panel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5"/></svg></button>
+    <button type="button" id="sheet-close" class="icon" aria-label="Close panel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+  </div>
+  <div id="sheet-body">
+    <div id="sheet-controls"></div>
+    <p id="sheet-text"></p>
+    <dl id="sheet-facts"></dl>
+    <div class="row" id="sheet-actions"></div>
+  </div>
+</aside>
+
+<nav id="views" aria-label="Workshop areas"></nav>
+
+<div id="menu" role="menu" hidden></div>
+<div id="notice" role="status" aria-live="polite"></div>
+
+<dialog id="settings" aria-labelledby="set-title">
+  <div class="dlg-head"><h2 id="set-title">Settings</h2><button type="button" class="icon" data-close aria-label="Close settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <fieldset id="quality"><legend>Graphics quality</legend><div class="seg"></div><p id="quality-note"></p></fieldset>
+  <div id="set-rows"></div>
+  <p id="save-note"></p>
+  <div class="row" id="set-actions"></div>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <div class="dlg-head"><h2 id="help-title">Controls</h2><button type="button" class="icon" data-close aria-label="Close controls"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <div class="cols">
+    <section><h3>Touch</h3><dl class="keys">
+      <dt>One finger</dt><dd>Orbit</dd><dt>Pinch</dt><dd>Zoom</dd><dt>Two fingers</dt><dd>Pan</dd><dt>Tap</dt><dd>Select a part</dd><dt>Double tap</dt><dd>Look closer</dd><dt>Press and hold</dt><dd>Options</dd></dl></section>
+    <section><h3>Mouse</h3><dl class="keys">
+      <dt>Left drag</dt><dd>Orbit</dd><dt>Wheel</dt><dd>Zoom</dd><dt>Right drag, or Shift and drag</dt><dd>Pan</dd><dt>Click</dt><dd>Select a part</dd><dt>Double click</dt><dd>Look closer</dd><dt>Right click</dt><dd>Options</dd></dl></section>
+    <section><h3>Keyboard</h3><dl class="keys">
+      <dt><kbd>Arrows</kbd></dt><dd>Orbit</dd><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Pan</dd><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next item</dd><dt><kbd>F</kbd></dt><dd>Look closer</dd><dt><kbd>H</kbd></dt><dd>Hide the selected item</dd><dt><kbd>Shift</kbd> <kbd>H</kbd></dt><dd>Show everything</dd><dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Workshop areas</dd><dt><kbd>Esc</kbd></dt><dd>Deselect</dd></dl></section>
+  </div>
+</dialog>
+
+<div id="boot" role="status"><div class="card"><p class="brand">Torque Lab</p><div class="bar"><i></i></div><p id="boot-msg">Loading the 3D engine</p><div id="boot-actions"></div></div></div>
+<noscript><p class="noscript">Torque Lab needs JavaScript. Turn it on in your browser settings and reload the page.</p></noscript>
+
+<script>
+/* Boot: chooses a CDN for three.js, and explains any failure in plain words. */
+(function () {
+  var VERSION = '0.180.0';
+  var CDNS = ['https://cdn.jsdelivr.net/npm/three@' + VERSION, 'https://unpkg.com/three@' + VERSION];
+  var i = 0;
+  try { i = Number(sessionStorage.getItem('torquelab.cdn')) || 0; } catch (e) {}
+  var base = CDNS[i % CDNS.length];
+  var map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({ imports: { three: base + '/build/three.module.js', 'three/addons/': base + '/examples/jsm/' } });
+  document.head.appendChild(map);
+  window.TL_FAIL = function (title, text, again) {
+    var b = document.getElementById('boot');
+    b.hidden = false; b.classList.add('failed');
+    b.setAttribute('role', 'alert');
+    b.querySelector('.brand').textContent = title;
+    document.getElementById('boot-msg').textContent = text;
+    var a = document.getElementById('boot-actions');
+    a.textContent = '';
+    var t = document.createElement('button');
+    t.type = 'button'; t.className = 'primary'; t.textContent = 'Try again';
+    t.onclick = function () { if (again) again(); location.reload(); };
+    a.appendChild(t);
+  };
+  window.TL_CDN_FAIL = function () {
+    var kept = false;
+    try { sessionStorage.setItem('torquelab.cdn', String(i + 1)); kept = true; } catch (e) {}
+    if (kept && i === 0) { location.reload(); return; }
+    window.TL_FAIL('The 3D engine did not load', 'Torque Lab downloads three.js when it starts, and neither source answered. Check your connection, then try again.', function () { try { sessionStorage.removeItem('torquelab.cdn'); } catch (e) {} });
+  };
+})();
+</script>
+<script type="module" onerror="TL_CDN_FAIL()">
+// src/main.js
+import * as THREE13 from "three";
+
+// src/core/materials.js
+import * as THREE2 from "three";
+
+// src/core/textures.js
+import * as THREE from "three";
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = a + 1831565813 >>> 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function valueNoise(n, cx, cy, seed) {
+  const r = rng(seed);
+  const g = new Float32Array(cx * cy).map(() => r());
+  const out = new Float32Array(n * n);
+  const s = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < n; y++) {
+    const fy = y / n * cy, y0 = Math.floor(fy), ty = s(fy - y0);
+    const a = y0 % cy * cx, b = (y0 + 1) % cy * cx;
+    for (let x = 0; x < n; x++) {
+      const fx = x / n * cx, x0 = Math.floor(fx), tx = s(fx - x0);
+      const i = x0 % cx, j = (x0 + 1) % cx;
+      const top = g[a + i] + (g[a + j] - g[a + i]) * tx;
+      const bot = g[b + i] + (g[b + j] - g[b + i]) * tx;
+      out[y * n + x] = top + (bot - top) * ty;
+    }
+  }
+  return out;
+}
+function fbm(n, cx, cy, octaves, seed, gain = 0.5) {
+  const out = new Float32Array(n * n);
+  let amp = 1, sum = 0;
+  for (let o = 0; o < octaves; o++) {
+    const k = 1 << o;
+    if (cx * k > n || cy * k > n) break;
+    const v = valueNoise(n, cx * k, cy * k, seed + o * 101);
+    for (let i = 0; i < out.length; i++) out[i] += v[i] * amp;
+    sum += amp;
+    amp *= gain;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= sum;
+  return out;
+}
+function pack(n, fn, srgb) {
+  const d = new Uint8Array(n * n * 4);
+  const c = [0, 0, 0];
+  for (let i = 0; i < n * n; i++) {
+    fn(i, c, i % n, i / n | 0);
+    d[i * 4] = Math.max(0, Math.min(255, c[0] * 255));
+    d[i * 4 + 1] = Math.max(0, Math.min(255, c[1] * 255));
+    d[i * 4 + 2] = Math.max(0, Math.min(255, c[2] * 255));
+    d[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+function normalFrom(h, n, strength) {
+  return pack(n, (i, c, x, y) => {
+    const l = h[y * n + (x + n - 1) % n], r = h[y * n + (x + 1) % n];
+    const d = h[(y + n - 1) % n * n + x], u = h[(y + 1) % n * n + x];
+    const nx = (l - r) * strength, ny = (d - u) * strength;
+    const k = 1 / Math.hypot(nx, ny, 1);
+    c[0] = nx * k * 0.5 + 0.5;
+    c[1] = ny * k * 0.5 + 0.5;
+    c[2] = k * 0.5 + 0.5;
+  });
+}
+var rough = (n, fn) => pack(n, (i, c, x, y) => {
+  c[0] = 1;
+  c[1] = fn(i, x, y);
+  c[2] = 1;
+});
+function makeTextures() {
+  const T = {};
+  {
+    const n = 1024, big = fbm(n, 5, 5, 6, 11, 0.55), fine = fbm(n, 90, 90, 3, 27), wear = fbm(n, 9, 4, 5, 53);
+    T.floorMap = pack(n, (i, c) => {
+      const m = 0.6 + (big[i] - 0.5) * 0.2 + (fine[i] - 0.5) * 0.07;
+      const stain = Math.max(0, wear[i] - 0.6) * 0.55;
+      c[0] = m * 1 - stain;
+      c[1] = m * 0.995 - stain;
+      c[2] = m * 0.965 - stain * 0.95;
+    }, true);
+    T.floorRough = rough(n, (i) => 0.24 + big[i] * 0.26 + Math.max(0, wear[i] - 0.52) * 0.8 + (fine[i] - 0.5) * 0.14);
+    T.floorNormal = normalFrom(big.map((v, i) => v * 3 + fine[i] * 0.6), n, 0.7);
+  }
+  {
+    const n = 512, grain = fbm(n, 60, 60, 3, 71), h = new Float32Array(n * n);
+    const mortar = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) {
+      const row = Math.floor(y / n * 4), fy = y / n * 4 - row;
+      for (let x = 0; x < n; x++) {
+        const u = x / n * 2 + row % 2 * 0.5, fx = u - Math.floor(u);
+        const e = Math.min(Math.min(fx, 1 - fx) * 2.05, Math.min(fy, 1 - fy));
+        const m = Math.max(0, 1 - e / 0.035);
+        mortar[y * n + x] = m;
+        h[y * n + x] = -m * m * 5 + grain[y * n + x] * 1.5;
+      }
+    }
+    T.blockNormal = normalFrom(h, n, 0.55);
+    T.blockMap = pack(n, (i, c) => {
+      const v = 0.95 + (grain[i] - 0.5) * 0.06 - mortar[i] * 0.1;
+      c[0] = c[1] = c[2] = v;
+    }, true);
+  }
+  {
+    const n = 512, a = valueNoise(n, 4, 256, 5), b = valueNoise(n, 9, 512, 6), cl = fbm(n, 4, 4, 4, 8);
+    const h = a.map((v, i) => v * 0.6 + b[i] * 0.8);
+    T.brushNormal = normalFrom(h, n, 0.55);
+    T.brushRough = rough(n, (i) => 0.62 + (h[i] - 0.7) * 0.42 + (cl[i] - 0.5) * 0.35);
+  }
+  {
+    const n = 256, r = rng(17), a = Array.from({ length: n }, () => r()), b = Array.from({ length: n }, () => r()), h = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] = Math.max(a[(y * 2 + x) % n], b[(y * 2 - x + n) % n]);
+    T.honeNormal = normalFrom(h, n, 0.35);
+    T.honeNormal.repeat.set(5, 3);
+  }
+  {
+    const n = 512, f = fbm(n, 70, 70, 3, 31, 0.7), l = fbm(n, 6, 6, 4, 32);
+    T.castNormal = normalFrom(f.map((v, i) => v * 2.6 + l[i]), n, 0.85);
+    T.castMap = pack(n, (i, c) => {
+      const v = 0.8 + (l[i] - 0.5) * 0.42 + (f[i] - 0.5) * 0.22;
+      c[0] = v;
+      c[1] = v * 0.985;
+      c[2] = v * 0.965;
+    }, true);
+    T.castRough = rough(n, (i) => 0.78 + (f[i] - 0.5) * 0.3 + (l[i] - 0.5) * 0.3);
+  }
+  {
+    const n = 512, p = fbm(n, 40, 40, 2, 41), s = fbm(n, 5, 7, 5, 42);
+    T.paintNormal = normalFrom(p, n, 0.5);
+    T.paintRough = rough(n, (i) => 0.8 + (s[i] - 0.5) * 0.75);
+  }
+  {
+    const n = 1024, r = rng(9), grain = fbm(n, 6, 150, 3, 61, 0.6), fig = fbm(n, 5, 22, 4, 62), strips = 14;
+    const tone = Array.from({ length: strips * 4 }, () => 0.86 + r() * 0.2);
+    const cut = Array.from({ length: strips }, () => r());
+    const joint = new Float32Array(n * n);
+    T.woodMap = pack(n, (i, c, x, y) => {
+      const f = y / n * strips, s = Math.floor(f), u = (x / n + cut[s]) % 1;
+      const seg = u < 0.45 ? 0 : 1;
+      const v = tone[s * 4 + seg] * (0.8 + grain[i] * 0.22 + (fig[i] - 0.5) * 0.24);
+      const e = Math.min(f - s, 1 - (f - s)), k = e < 0.03 ? 0.62 : 1;
+      joint[i] = k;
+      c[0] = 0.8 * v * k;
+      c[1] = 0.615 * v * k;
+      c[2] = 0.405 * v * k;
+    }, true);
+    T.woodRough = rough(n, (i) => 0.42 + grain[i] * 0.3 + (1 - joint[i]) * 0.5);
+    T.woodNormal = normalFrom(grain.map((v, i) => v * 0.8 + joint[i] * 1.6), n, 0.7);
+  }
+  {
+    const n = 64, h = new Float32Array(n * n);
+    const hole2 = (x, y) => Math.max(0, Math.min(1, (13 - Math.hypot(x - 31.5, y - 31.5)) / 1.5));
+    for (let i = 0; i < h.length; i++) h[i] = -hole2(i % n, i / n | 0) * 2;
+    T.pegMap = pack(n, (i, c, x, y) => {
+      const v = 1 - hole2(x, y) * 0.93;
+      c[0] = c[1] = c[2] = v;
+    }, true);
+    T.pegNormal = normalFrom(h, n, 0.8);
+  }
+  {
+    const n = 128, h = new Float32Array(n * n), g = fbm(n, 30, 30, 2, 91);
+    for (let i = 0; i < h.length; i++) {
+      const x = i % n, y = i / n | 0, d = Math.hypot(x % 64 - 31.5, y % 64 - 31.5);
+      h[i] = Math.max(0, Math.min(1, (20 - d) / 4)) * 2.5 + g[i] * 0.6;
+    }
+    T.studNormal = normalFrom(h, n, 0.8);
+  }
+  {
+    const n = 128;
+    const d = new Uint8Array(n * n * 4);
+    for (let i = 0; i < n * n; i++) {
+      const x = Math.abs((i % n + 0.5) / n * 2 - 1), y = Math.abs(((i / n | 0) + 0.5) / n * 2 - 1);
+      const f = (t2) => {
+        const k = Math.max(0, Math.min(1, (1 - t2) / 0.42));
+        return k * k * (3 - 2 * k);
+      };
+      d[i * 4 + 3] = 255 * f(x) * f(y);
+    }
+    const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    T.contact = t;
+  }
+  return T;
+}
+function canvasTexture(w, h, draw) {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const g = cv.getContext("2d");
+  draw(g, w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.redraw = (fn) => {
+    fn(g, w, h);
+    t.needsUpdate = true;
+  };
+  return t;
+}
+
+// src/core/materials.js
+var MAT = null;
+var TEX = null;
+function makeMaterials() {
+  const T = TEX = makeTextures();
+  const std = (o, tile = 0.5) => {
+    const { ns, ...rest } = o;
+    const m = new THREE2.MeshStandardMaterial(rest);
+    if (ns !== void 0) m.normalScale.set(ns, ns);
+    m.userData.tile = tile;
+    return m;
+  };
+  const paint = (color, roughness = 0.5) => std({ color, roughness, metalness: 0, normalMap: T.paintNormal, ns: 0.25, roughnessMap: T.paintRough }, 0.35);
+  MAT = {
+    // Metals
+    steel: std({ color: 12830665, metalness: 1, roughness: 0.46, roughnessMap: T.brushRough, normalMap: T.brushNormal, ns: 0.35 }, 0.3),
+    machined: std({ color: 14080474, metalness: 1, roughness: 0.27, roughnessMap: T.brushRough, normalMap: T.brushNormal, ns: 0.16 }, 0.12),
+    ground: std({ color: 14672611, metalness: 1, roughness: 0.52, roughnessMap: T.brushRough, normalMap: T.brushNormal, ns: 0.12 }, 0.12),
+    honed: std({ color: 13225423, metalness: 1, roughness: 0.3, normalMap: T.honeNormal, ns: 0.5 }, 0),
+    chrome: std({ color: 15133162, metalness: 1, roughness: 0.1 }),
+    blackOxide: std({ color: 3422010, metalness: 0.85, roughness: 0.44, normalMap: T.castNormal, ns: 0.12 }, 0.1),
+    castIron: std({ color: 8685450, metalness: 0.72, roughness: 0.74, map: T.castMap, roughnessMap: T.castRough, normalMap: T.castNormal, ns: 0.75 }, 0.14),
+    castAlu: std({ color: 13028043, metalness: 0.92, roughness: 0.62, map: T.castMap, roughnessMap: T.castRough, normalMap: T.castNormal, ns: 0.5 }, 0.12),
+    galv: std({ color: 11844284, metalness: 0.9, roughness: 0.62, roughnessMap: T.brushRough }, 1.1),
+    copper: std({ color: 14256735, metalness: 1, roughness: 0.28, roughnessMap: T.brushRough }, 0.1),
+    brass: std({ color: 13871962, metalness: 1, roughness: 0.26, roughnessMap: T.brushRough }, 0.1),
+    // Non-metals
+    rubber: std({ color: 1908255, roughness: 0.86, normalMap: T.castNormal, ns: 0.25 }, 0.1),
+    mat: std({ color: 2500906, roughness: 0.82, normalMap: T.studNormal, ns: 0.9 }, 0.06),
+    plastic: std({ color: 2303528, roughness: 0.52, normalMap: T.castNormal, ns: 0.12 }, 0.06),
+    plasticRed: std({ color: 11020319, roughness: 0.38 }),
+    plasticAmber: std({ color: 14721052, roughness: 0.42 }),
+    plasticBlue: std({ color: 2378140, roughness: 0.42 }),
+    plasticGrey: std({ color: 11120817, roughness: 0.5 }),
+    foam: std({ color: 2829615, roughness: 0.96, normalMap: T.castNormal, ns: 0.4 }, 0.05),
+    wood: std({ color: 16777215, roughness: 0.78, map: T.woodMap, roughnessMap: T.woodRough, normalMap: T.woodNormal, ns: 0.35 }, 0.75),
+    ash: std({ color: 14729364, roughness: 0.55, map: T.woodMap }, 0.3),
+    // Paints
+    green: paint(6258025, 0.46),
+    // machine-tool reseda
+    greenDark: paint(3887429, 0.5),
+    graphite: paint(3356989, 0.42),
+    white: paint(15001574, 0.5),
+    yellow: paint(14853907, 0.42),
+    red: paint(10889760, 0.36),
+    // Room
+    floor: std({ color: 16777215, roughness: 1, map: T.floorMap, roughnessMap: T.floorRough, normalMap: T.floorNormal, ns: 0.22 }, 4.2),
+    wall: std({ color: 15330279, roughness: 0.72, map: T.blockMap, normalMap: T.blockNormal, ns: 0.7 }, 0.9),
+    dado: std({ color: 8229764, roughness: 0.42, map: T.blockMap, normalMap: T.blockNormal, ns: 0.6 }, 0.9),
+    ceiling: std({ color: 12830918, roughness: 0.8 }),
+    peg: std({ color: 4871771, metalness: 0.25, roughness: 0.5, map: T.pegMap, normalMap: T.pegNormal, ns: 0.6 }, 0.025),
+    linePaint: std({ color: 14723102, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    joint: std({ color: 4934729, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    contact: new THREE2.MeshBasicMaterial({ color: 0, map: null, alphaMap: null, transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }),
+    container: std({ color: 6062230, roughness: 0.62, metalness: 0.1, map: T.castMap }, 2.2),
+    glass: std({ color: 12570831, metalness: 0, roughness: 0.06, transparent: true, opacity: 0.22, depthWrite: false }),
+    // Emitters: intensity is driven by the light switches
+    tube: new THREE2.MeshStandardMaterial({ color: 16777215, emissive: 16054527, emissiveIntensity: 7 }),
+    benchTube: new THREE2.MeshStandardMaterial({ color: 16777215, emissive: 16773594, emissiveIntensity: 7 }),
+    daylight: new THREE2.MeshStandardMaterial({ color: 0, emissive: 13623534, emissiveIntensity: 1.6 }),
+    led: new THREE2.MeshStandardMaterial({ color: 1118481, emissive: 3788906, emissiveIntensity: 2.2 })
+  };
+  MAT.contact.map = T.contact;
+  for (const [k, m] of Object.entries(MAT)) m.name = k;
+  return MAT;
+}
+function setAnisotropy(a) {
+  for (const t of Object.values(TEX)) {
+    if (t.anisotropy !== a) {
+      t.anisotropy = a;
+      t.needsUpdate = true;
+    }
+  }
+}
+
+// src/core/camera.js
+import * as THREE3 from "three";
+var clamp = THREE3.MathUtils.clamp;
+var ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+var TAU = Math.PI * 2;
+var CameraRig = class {
+  constructor() {
+    this.camera = new THREE3.PerspectiveCamera(40, 1, 0.04, 60);
+    this.now = { t: new THREE3.Vector3(0, 1, 0), th: 0.5, ph: 1.3, r: 5 };
+    this.goal = { t: this.now.t.clone(), th: 0.5, ph: 1.3, r: 5 };
+    this.room = new THREE3.Box3(new THREE3.Vector3(-5.8, 0.12, -3.85), new THREE3.Vector3(5.75, 3.95, 4.25));
+    this.reach = new THREE3.Box3(new THREE3.Vector3(-5.7, 0.05, -3.9), new THREE3.Vector3(5.8, 3.9, 4.1));
+    this.inset = { l: 0, r: 0, t: 0, b: 0 };
+    this.insetNow = { l: 0, r: 0, t: 0, b: 0 };
+    this.fly = null;
+    this.speed = 1;
+    this.cinematic = true;
+    this.w = this.h = 1;
+    this.moved = true;
+  }
+  resize(w, h) {
+    this.w = w;
+    this.h = h;
+    const c = this.camera;
+    c.aspect = w / h;
+    const v = 40 * Math.PI / 180, wantH = 2 * Math.atan(Math.tan(v / 2) * 1.05);
+    const need = 2 * Math.atan(Math.tan(wantH / 2) / c.aspect);
+    c.fov = clamp(Math.max(v, need) * 180 / Math.PI, 40, 62);
+    this.moved = true;
+  }
+  setInset(i) {
+    Object.assign(this.inset, i);
+    this.moved = true;
+  }
+  // Distance that fits a given half-height and half-width inside the part of the screen the UI leaves free.
+  fitDistance(radius, wide = radius) {
+    const tv = Math.tan(this.camera.fov * Math.PI / 360);
+    const free = { w: Math.max(80, this.w - this.inset.l - this.inset.r), h: Math.max(80, this.h - this.inset.t - this.inset.b) };
+    const ty = tv * free.h / this.h, tx = tv * free.w / this.h;
+    return Math.max(radius / Math.sin(Math.atan(ty)), wide / Math.sin(Math.atan(tx)));
+  }
+  orbit(dx, dy) {
+    this.stopFly();
+    const k = 52e-4 * this.speed;
+    this.goal.th -= dx * k;
+    this.goal.ph = clamp(this.goal.ph - dy * k, 0.12, 1.72);
+    this.moved = true;
+  }
+  pan(dx, dy) {
+    this.stopFly();
+    const k = 2 * Math.tan(this.camera.fov * Math.PI / 360) * this.goal.r / this.h;
+    const right = new THREE3.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+    const up = new THREE3.Vector3().setFromMatrixColumn(this.camera.matrix, 1);
+    this.goal.t.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+    this.reach.clampPoint(this.goal.t, this.goal.t);
+    this.moved = true;
+  }
+  zoom(f) {
+    this.stopFly();
+    this.goal.r = clamp(this.goal.r * f, 0.16, 9);
+    this.moved = true;
+  }
+  stopFly() {
+    if (!this.fly) return;
+    this.fly = null;
+    this.goal.t.copy(this.now.t);
+    this.goal.th = this.now.th;
+    this.goal.ph = this.now.ph;
+    this.goal.r = this.now.r;
+  }
+  flyTo(to, time = 1.25) {
+    const n = this.now;
+    let dth = (to.th - n.th) % TAU;
+    if (dth > Math.PI) dth -= TAU;
+    if (dth < -Math.PI) dth += TAU;
+    const b = { t: to.t.clone(), th: n.th + dth, ph: to.ph, r: to.r };
+    const a = { t: n.t.clone(), th: n.th, ph: n.ph, r: Math.min(n.r, this.limit(n.t, n.th, n.ph)) };
+    const travel = a.t.distanceTo(b.t);
+    this.fly = { a, b, k: 0, dur: this.cinematic ? time + Math.min(0.7, travel * 0.12) : 1e-3, lift: Math.min(0.35, travel * 0.09) };
+    this.moved = true;
+  }
+  dir(th, ph) {
+    return new THREE3.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th));
+  }
+  // Longest allowed distance from the target before the camera would leave the room.
+  limit(t, th, ph) {
+    const d = this.dir(th, ph);
+    let far = 99;
+    for (const ax of ["x", "y", "z"]) {
+      if (d[ax] > 1e-5) far = Math.min(far, (this.room.max[ax] - t[ax]) / d[ax]);
+      else if (d[ax] < -1e-5) far = Math.min(far, (this.room.min[ax] - t[ax]) / d[ax]);
+    }
+    return Math.max(0.1, far);
+  }
+  update(dt) {
+    const n = this.now, g = this.goal;
+    let active = false;
+    if (this.fly) {
+      const f = this.fly;
+      f.k = Math.min(1, f.k + dt / f.dur);
+      const e = ease(f.k), arc = Math.sin(Math.PI * e);
+      n.t.lerpVectors(f.a.t, f.b.t, e);
+      n.th = f.a.th + (f.b.th - f.a.th) * e;
+      n.ph = f.a.ph + (f.b.ph - f.a.ph) * e;
+      n.r = Math.exp(Math.log(f.a.r) * (1 - e) + Math.log(f.b.r) * e) * (1 + f.lift * arc);
+      g.t.copy(n.t);
+      g.th = n.th;
+      g.ph = n.ph;
+      g.r = n.r;
+      if (f.k >= 1) this.fly = null;
+      active = true;
+    } else {
+      const k = 1 - Math.exp(-dt * 13);
+      const d = n.t.distanceTo(g.t) + Math.abs(n.th - g.th) + Math.abs(n.ph - g.ph) + Math.abs(n.r - g.r) / Math.max(0.3, n.r);
+      if (d > 2e-4) {
+        n.t.lerp(g.t, k);
+        n.th += (g.th - n.th) * k;
+        n.ph += (g.ph - n.ph) * k;
+        n.r += (g.r - n.r) * k;
+        active = true;
+      }
+    }
+    const ki = 1 - Math.exp(-dt * 9);
+    for (const s of ["l", "r", "t", "b"]) {
+      const d = this.inset[s] - this.insetNow[s];
+      if (Math.abs(d) > 0.3) {
+        this.insetNow[s] += d * ki;
+        active = true;
+      } else this.insetNow[s] = this.inset[s];
+    }
+    if (active || this.moved) this.apply();
+    const m = active || this.moved;
+    this.moved = false;
+    return m;
+  }
+  apply() {
+    const n = this.now, c = this.camera;
+    const r = Math.min(n.r, this.limit(n.t, n.th, n.ph));
+    if (!this.fly && this.goal.r > r + 0.02 && n.r > r) this.goal.r = Math.max(r, 0.16);
+    const d = this.dir(n.th, n.ph);
+    c.position.copy(n.t).addScaledVector(d, r);
+    this.room.clampPoint(c.position, c.position);
+    c.lookAt(c.position.x - d.x, c.position.y - d.y, c.position.z - d.z);
+    const i = this.insetNow, ox = (i.r - i.l) / 2, oy = (i.b - i.t) / 2;
+    c.setViewOffset(this.w, this.h, ox, oy, this.w, this.h);
+    c.updateMatrixWorld();
+  }
+  save() {
+    const g = this.fly ? this.fly.b : this.goal;
+    return { t: g.t.toArray().map((v) => +v.toFixed(3)), th: +g.th.toFixed(3), ph: +g.ph.toFixed(3), r: +g.r.toFixed(3) };
+  }
+};
+
+// src/core/input.js
+var TAP_MOVE = 9;
+var HOLD_MS = 460;
+var DOUBLE_MS = 320;
+function attachInput(el2, rig, on) {
+  const pts = /* @__PURE__ */ new Map();
+  let start = null, hold = 0, gesture = null, lastTap = null, multi = false;
+  const cancelHold = () => {
+    clearTimeout(hold);
+    hold = 0;
+  };
+  const pair = () => {
+    const [a, b] = [...pts.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  el2.addEventListener("pointerdown", (e) => {
+    el2.setPointerCapture?.(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    on.touch?.(e.pointerType);
+    if (pts.size === 1) {
+      multi = false;
+      start = { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey, type: e.pointerType, moved: false, held: false };
+      if (e.button === 0) {
+        hold = setTimeout(() => {
+          if (start && !start.moved && pts.size === 1) {
+            start.held = true;
+            on.options(start.x, start.y, start.type);
+          }
+        }, HOLD_MS);
+      }
+    } else {
+      cancelHold();
+      multi = true;
+      gesture = pts.size === 2 ? pair() : null;
+    }
+  });
+  el2.addEventListener("pointermove", (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) {
+      if (e.pointerType === "mouse") on.hover(e.clientX, e.clientY);
+      return;
+    }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (pts.size === 2 && gesture) {
+      const g = pair();
+      rig.pan(g.x - gesture.x, g.y - gesture.y);
+      if (g.d !== gesture.d) rig.zoom(gesture.d / g.d);
+      gesture = g;
+      return;
+    }
+    if (pts.size !== 1 || !start || start.held) return;
+    if (!start.moved) {
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < TAP_MOVE) return;
+      start.moved = true;
+      cancelHold();
+      on.dragStart();
+    }
+    if (start.button === 0 && !start.shift) rig.orbit(dx, dy);
+    else rig.pan(dx, dy);
+  });
+  const up = (e, cancelled) => {
+    if (!pts.delete(e.pointerId)) return;
+    cancelHold();
+    if (pts.size === 1) {
+      gesture = null;
+      const [p] = [...pts.values()];
+      start = { x: p.x, y: p.y, button: 0, shift: false, type: e.pointerType, moved: true, held: false };
+      return;
+    }
+    if (pts.size > 1) {
+      gesture = pts.size === 2 ? pair() : null;
+      return;
+    }
+    if (!cancelled && start && !start.moved && !start.held && !multi) {
+      if (start.button === 2) on.options(e.clientX, e.clientY, start.type);
+      else if (start.button === 0) {
+        const t = performance.now();
+        const twice = lastTap && t - lastTap.t < DOUBLE_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 26;
+        lastTap = twice ? null : { t, x: e.clientX, y: e.clientY };
+        (twice ? on.doubleTap : on.tap)(e.clientX, e.clientY, start.type);
+      }
+    }
+    start = null;
+    gesture = null;
+  };
+  el2.addEventListener("pointerup", (e) => up(e, false));
+  el2.addEventListener("pointercancel", (e) => up(e, true));
+  el2.addEventListener("contextmenu", (e) => e.preventDefault());
+  el2.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 300 : 1;
+    rig.zoom(Math.exp(Math.max(-240, Math.min(240, e.deltaY * unit)) * (e.ctrlKey ? 8e-3 : 13e-4)));
+  }, { passive: false });
+  for (const n of ["gesturestart", "gesturechange"]) el2.addEventListener(n, (e) => e.preventDefault());
+}
+
+// src/core/renderer.js
+import * as THREE6 from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+// src/core/outline.js
+import * as THREE5 from "three";
+import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+
+// src/core/select.js
+import * as THREE4 from "three";
+function ownMeshes(group, fn, root = true) {
+  if (!root && group.userData.itemId) return;
+  if (group.isMesh && !group.userData.noPick) fn(group);
+  for (const c of [...group.children]) ownMeshes(c, fn, false);
+}
+var _b = new THREE4.Box3();
+function itemBox(group) {
+  const box2 = new THREE4.Box3();
+  group.updateWorldMatrix(true, true);
+  ownMeshes(group, (m) => {
+    if (m.isInstancedMesh) {
+      m.computeBoundingBox();
+      _b.copy(m.boundingBox);
+    } else {
+      m.geometry.boundingBox || m.geometry.computeBoundingBox();
+      _b.copy(m.geometry.boundingBox);
+    }
+    box2.union(_b.applyMatrix4(m.matrixWorld));
+  });
+  return box2;
+}
+function surfacePoint(group, near) {
+  const mid = near ? near.clone() : itemBox(group).getCenter(new THREE4.Vector3()), best = mid.clone(), v = new THREE4.Vector3(), w = new THREE4.Matrix4(), im = new THREE4.Matrix4();
+  let d = Infinity;
+  ownMeshes(group, (m) => {
+    const p = m.geometry.attributes.position, n = m.isInstancedMesh ? m.count : 1, step = Math.max(1, Math.floor(p.count * n / 6e3));
+    for (let i = 0; i < n; i++) {
+      if (m.isInstancedMesh) {
+        m.getMatrixAt(i, im);
+        w.multiplyMatrices(m.matrixWorld, im);
+      } else w.copy(m.matrixWorld);
+      for (let k = 0; k < p.count; k += step) {
+        v.fromBufferAttribute(p, k).applyMatrix4(w);
+        const q = v.distanceToSquared(mid);
+        if (q < d) {
+          d = q;
+          best.copy(v);
+        }
+      }
+    }
+  });
+  return best;
+}
+var LAYER = { select: 5, hover: 6 };
+var Highlighter = class {
+  constructor(layer) {
+    this.layer = layer;
+    this.group = null;
+  }
+  set(group) {
+    if (group === this.group) return;
+    if (this.group) ownMeshes(this.group, (m) => m.layers.disable(this.layer));
+    this.group = group;
+    if (group) ownMeshes(group, (m) => m.layers.enable(this.layer));
+  }
+};
+var RING = [[0, 0]];
+for (const [r, n] of [[13, 6], [24, 8]]) for (let i = 0; i < n; i++) RING.push([Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
+var Picker = class {
+  constructor(scene, camera, items) {
+    Object.assign(this, { scene, camera, items });
+    this.ray = new THREE4.Raycaster();
+    this.ray.near = 0.03;
+    this.ray.far = 30;
+  }
+  cast(px, py, w, h) {
+    this.ray.setFromCamera(new THREE4.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camera);
+    const hits = this.ray.intersectObjects(this.scene.children, true);
+    for (const hit of hits) {
+      if (hit.object.userData.noPick || hit.object.material?.name === "glass") continue;
+      let o = hit.object, id = null, seen = true;
+      for (; o; o = o.parent) {
+        if (!o.visible) {
+          seen = false;
+          break;
+        }
+        if (!id && o.userData.itemId) id = o.userData.itemId;
+      }
+      if (seen) return { id, dist: hit.distance, point: hit.point };
+    }
+    return null;
+  }
+  // Fingers get a wide search area: small parts near the touch win over the large thing behind them.
+  pick(px, py, w, h, touch) {
+    const first = this.cast(px, py, w, h), it = first?.id && this.items.get(first.id);
+    if (!touch || it && !it.big) return first?.id ? first : null;
+    let near = null;
+    for (const [dx, dy] of RING.slice(1)) {
+      const c = this.cast(px + dx, py + dy, w, h);
+      if (!c?.id || c.id === first?.id) continue;
+      if (this.items.get(c.id).big && it) continue;
+      if (this.items.get(c.id).small || !it) {
+        near = c;
+        break;
+      }
+    }
+    return near || (first?.id ? first : null);
+  }
+};
+
+// src/core/outline.js
+var Outline = class {
+  constructor(renderer) {
+    this.r = renderer;
+    this.rt = new THREE5.WebGLRenderTarget(4, 4, { depthBuffer: false, samples: 0 });
+    const flat = (color) => new THREE5.MeshBasicMaterial({ color, side: THREE5.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+    this.red = flat(new THREE5.Color(1, 0, 0));
+    this.green = flat(new THREE5.Color(0, 1, 0));
+    this.quad = new FullScreenQuad(new THREE5.ShaderMaterial({
+      uniforms: { tMask: { value: this.rt.texture }, uPx: { value: new THREE5.Vector2() }, uW: { value: 2 } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: `uniform sampler2D tMask; uniform vec2 uPx; uniform float uW; varying vec2 vUv;
+        vec2 ring(float r){ vec2 m = vec2(0.0); for (int i = 0; i < 12; i++) { float a = float(i) * 0.5235988; m += texture2D(tMask, vUv + vec2(cos(a), sin(a)) * uPx * r).rg; } return m / 12.0; }
+        void main(){
+          vec2 here = texture2D(tMask, vUv).rg, inner = ring(uW), outer = ring(uW * 2.1);
+          vec2 out1 = 1.0 - here;
+          float line = smoothstep(0.02, 0.32, inner.r) * out1.r, halo = smoothstep(0.02, 0.30, outer.r) * out1.r;
+          float hov = smoothstep(0.02, 0.32, inner.g) * out1.g;
+          vec3 c = mix(vec3(1.0), vec3(0.122, 0.267, 0.85), max(line, hov));
+          float a = max(max(line, halo * 0.75), hov * 0.7);
+          a = max(a, here.r * 0.05);
+          gl_FragColor = vec4(here.r > 0.5 ? vec3(0.122, 0.267, 0.85) : c, a);
+        }`,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    }));
+  }
+  resize(w, h, pr) {
+    const W = Math.max(2, Math.floor(w * pr)), H = Math.max(2, Math.floor(h * pr));
+    this.rt.setSize(W, H);
+    this.quad.material.uniforms.uPx.value.set(1 / W, 1 / H);
+    this.quad.material.uniforms.uW.value = Math.max(1.3, 2.1 * pr);
+  }
+  render(scene, camera, selected, hovered) {
+    if (!selected && !hovered) return;
+    const r = this.r, bg = scene.background, mask = camera.layers.mask, auto = r.autoClear, col = new THREE5.Color(), al = r.getClearAlpha();
+    r.getClearColor(col);
+    scene.background = null;
+    r.autoClear = false;
+    r.setRenderTarget(this.rt);
+    r.setClearColor(0, 0);
+    r.clear();
+    for (const [on, layer, mat] of [[hovered, LAYER.hover, this.green], [selected, LAYER.select, this.red]]) {
+      if (!on) continue;
+      camera.layers.set(layer);
+      scene.overrideMaterial = mat;
+      r.render(scene, camera);
+    }
+    scene.overrideMaterial = null;
+    camera.layers.mask = mask;
+    scene.background = bg;
+    r.setRenderTarget(null);
+    r.setClearColor(col, al);
+    this.quad.render(r);
+    r.autoClear = auto;
+  }
+};
+
+// src/core/renderer.js
+var LEVELS = {
+  low: { pr: 1, shadow: 1024, sun: false, post: false, msaa: 0, bloom: false, ao: 0, aniso: 2 },
+  medium: { pr: 1.35, shadow: 1024, sun: true, post: true, msaa: 2, bloom: true, ao: 0, aniso: 4 },
+  high: { pr: 1.6, shadow: 2048, sun: true, post: true, msaa: 4, bloom: true, ao: 12, aniso: 8 },
+  ultra: { pr: 2, shadow: 4096, sun: true, post: true, msaa: 4, bloom: true, ao: 20, aniso: 16 }
+};
+var ORDER = ["low", "medium", "high", "ultra"];
+var View = class {
+  constructor(canvas2, scene, camera) {
+    this.scene = scene;
+    this.camera = camera;
+    const r = this.r = new THREE6.WebGLRenderer({ canvas: canvas2, antialias: true, powerPreference: "high-performance", stencil: false });
+    r.toneMapping = THREE6.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.06;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE6.PCFShadowMap;
+    r.shadowMap.autoUpdate = false;
+    r.info.autoReset = false;
+    this.maxAniso = r.capabilities.getMaxAnisotropy();
+    this.composer = null;
+    this.env = null;
+    this.outline = new Outline(this.r);
+    this.lights = {};
+    this.w = this.h = 1;
+    this.mode = "auto";
+    this.level = "medium";
+    this.scale = 1;
+    this.stat = { ms: 16, fps: 0, sum: 0, n: 0, settle: 0, good: 0, raised: false, capped: false };
+  }
+  phone() {
+    return matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900;
+  }
+  setMode(mode) {
+    this.mode = LEVELS[mode] || mode === "auto" ? mode : "auto";
+    this.scale = 1;
+    Object.assign(this.stat, { sum: 0, n: 0, settle: 0, good: 0, raised: false, capped: false });
+    this.apply(this.mode === "auto" ? this.phone() ? "medium" : "high" : this.mode);
+  }
+  apply(level) {
+    this.level = level;
+    const q = LEVELS[level], L = this.lights;
+    setAnisotropy(Math.min(q.aniso, this.maxAniso));
+    if (L.key && L.key.shadow.mapSize.x !== q.shadow) {
+      L.key.shadow.mapSize.set(q.shadow, q.shadow);
+      L.key.shadow.map?.dispose();
+      L.key.shadow.map = null;
+    }
+    if (L.sun) L.sun.castShadow = q.sun;
+    this.r.shadowMap.needsUpdate = true;
+    this.disposeComposer();
+    if (q.post) {
+      const rt = new THREE6.WebGLRenderTarget(4, 4, { type: THREE6.HalfFloatType, samples: q.msaa });
+      const c = this.composer = new EffectComposer(this.r, rt);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      if (q.ao) {
+        const ao = new GTAOPass(this.scene, this.camera, 4, 4);
+        ao.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.4, thickness: 1.2, distanceFallOff: 1, scale: 1.15, samples: q.ao, screenSpaceRadius: false });
+        ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.5, rings: 2, samples: 12 });
+        ao.blendIntensity = 0.95;
+        c.addPass(ao);
+      }
+      if (q.bloom) c.addPass(new UnrealBloomPass(new THREE6.Vector2(4, 4), 0.16, 0.55, 1.6));
+      c.addPass(new OutputPass());
+    }
+    this.resize(this.w, this.h);
+  }
+  disposeComposer() {
+    if (!this.composer) return;
+    for (const p of this.composer.passes) p.dispose?.();
+    this.composer.dispose();
+    this.composer = null;
+  }
+  resize(w, h) {
+    this.w = w;
+    this.h = h;
+    let pr = Math.min(window.devicePixelRatio || 1, LEVELS[this.level].pr) * this.scale;
+    const maxPx = { low: 13e5, medium: 23e5, high: 42e5, ultra: 84e5 }[this.level];
+    pr = Math.min(pr, Math.sqrt(maxPx / Math.max(1, w * h)));
+    this.r.setPixelRatio(pr);
+    this.r.setSize(w, h, false);
+    if (this.composer) {
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(w, h);
+    }
+    this.outline.resize(w, h, pr);
+  }
+  // Photograph the real room into a prefiltered reflection map, so every metal
+  // surface mirrors the actual workshop. Re-run when the lighting changes.
+  bakeEnvironment(hide, passes = 1) {
+    const pm = new THREE6.PMREMGenerator(this.r);
+    const was = hide.map((o) => o.visible);
+    hide.forEach((o) => o.visible = false);
+    const tm = this.r.toneMapping;
+    this.r.toneMapping = THREE6.NoToneMapping;
+    this.r.shadowMap.needsUpdate = true;
+    for (let i = 0; i < passes; i++) {
+      const rt = pm.fromScene(this.scene, 0, 0.1, 40, { size: 256, position: new THREE6.Vector3(0.3, 1.55, 1) });
+      this.scene.environment = rt.texture;
+      this.env?.dispose();
+      this.env = rt;
+    }
+    this.r.toneMapping = tm;
+    hide.forEach((o, i) => o.visible = was[i]);
+    this.r.shadowMap.needsUpdate = true;
+    pm.dispose();
+  }
+  render(selected, hovered) {
+    this.r.info.reset();
+    if (this.composer) this.composer.render();
+    else this.r.render(this.scene, this.camera);
+    this.outline.render(this.scene, this.camera, selected, hovered);
+  }
+  // Feed the time between consecutive drawn frames. Steps quality down when the
+  // device cannot keep up, and tries one level higher once when it clearly can.
+  sample(dt) {
+    const s = this.stat;
+    s.ms += (dt * 1e3 - s.ms) * 0.08;
+    s.sum += dt;
+    s.n++;
+    if (s.sum < 1.2 || s.n < 8) return null;
+    const fps = s.fps = s.n / s.sum;
+    s.sum = 0;
+    s.n = 0;
+    if (this.mode !== "auto") return null;
+    if (s.settle++ < 1) return null;
+    const floor = this.phone() ? 31 : 46, i = ORDER.indexOf(this.level);
+    if (fps < floor) {
+      s.good = 0;
+      if (s.raised) s.capped = true;
+      if (i > 0) {
+        this.apply(ORDER[i - 1]);
+        s.settle = 0;
+        return this.level;
+      }
+      if (this.scale > 0.62) {
+        this.scale *= 0.85;
+        this.resize(this.w, this.h);
+        s.settle = 0;
+      }
+    } else if (fps > 56 && !s.capped && !s.raised && i < 3 && !(this.phone() && i >= 2)) {
+      if (++s.good >= 5) {
+        s.raised = true;
+        s.good = 0;
+        s.settle = 0;
+        this.apply(ORDER[i + 1]);
+        return this.level;
+      }
+    }
+    return null;
+  }
+};
+
+// src/core/sim.js
+var STEP = 1 / 120;
+var G = 9.81;
+var Drive = class {
+  constructor(x, vmax, amax, min = -Infinity, max = Infinity) {
+    Object.assign(this, { x, p: x, v: 0, target: x, vmax, amax, min, max });
+  }
+  set(t) {
+    this.target = Math.max(this.min, Math.min(this.max, t));
+  }
+  jump(t) {
+    this.set(t);
+    this.x = this.p = this.target;
+    this.v = 0;
+  }
+  step(dt) {
+    this.p = this.x;
+    const e = this.target - this.x;
+    if (Math.abs(e) < 1e-5 && Math.abs(this.v) < this.amax * dt * 1.5) {
+      this.x = this.target;
+      this.v = 0;
+      return;
+    }
+    const want = Math.sign(e) * Math.min(this.vmax, Math.sqrt(2 * this.amax * 0.9 * Math.abs(e)));
+    const dv = Math.max(-this.amax * dt, Math.min(this.amax * dt, want - this.v));
+    this.v += dv;
+    let nx = this.x + this.v * dt;
+    if ((this.target - nx) * e < 0 && Math.abs(this.v) < this.amax * dt * 3) {
+      nx = this.target;
+      this.v = 0;
+    }
+    this.x = nx;
+  }
+  at(a) {
+    return this.p + (this.x - this.p) * a;
+  }
+  get moving() {
+    return this.x !== this.p || this.v !== 0 || this.x !== this.target;
+  }
+};
+var Hoist = class {
+  constructor() {
+    this.trolley = new Drive(-1.6, 0.45, 0.7, -3.6, 1.9);
+    this.chain = new Drive(1.05, 0.28, 0.9, 0.45, 2.85);
+    this.th = this.pth = 0;
+    this.w = 0;
+  }
+  step(dt) {
+    const v0 = this.trolley.v;
+    this.trolley.step(dt);
+    this.chain.step(dt);
+    const a = (this.trolley.v - v0) / dt, L = this.chain.x + 0.12;
+    this.pth = this.th;
+    const acc = (-G * Math.sin(this.th) - a * Math.cos(this.th) - 2 * this.chain.v * this.w) / L - 0.35 * this.w;
+    this.w += acc * dt;
+    this.th += this.w * dt;
+    if (!this.trolley.moving && Math.abs(this.th) < 4e-4 && Math.abs(this.w) < 12e-4) {
+      this.th = this.w = 0;
+    }
+  }
+  angle(a) {
+    return this.pth + (this.th - this.pth) * a;
+  }
+  get moving() {
+    return this.trolley.moving || this.chain.moving || this.th !== 0 || this.pth !== 0;
+  }
+};
+var Iron = class {
+  constructor() {
+    this.on = false;
+    this.set = 350;
+    this.T = 21;
+    this.power = 0;
+  }
+  step(dt) {
+    const e = this.set - this.T;
+    this.power = this.on ? Math.max(0, Math.min(70, e * 4 + (this.set - 21) * 0.045)) : 0;
+    this.T += (this.power - (this.T - 21) * 0.045) / 5.2 * dt;
+  }
+  get moving() {
+    return this.on ? Math.abs(this.set - this.T) > 0.6 : this.T > 21.6;
+  }
+};
+
+// src/core/store.js
+var KEY = "torquelab.v1";
+var store = {
+  ok: true,
+  data: {},
+  erased: false,
+  load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const d = raw ? JSON.parse(raw) : {};
+      this.data = d && typeof d === "object" && !Array.isArray(d) ? d : {};
+      localStorage.setItem(KEY + ".probe", "1");
+      localStorage.removeItem(KEY + ".probe");
+    } catch {
+      this.ok = false;
+    }
+    return this.data;
+  },
+  save(data) {
+    if (this.erased) return false;
+    this.data = data;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+      this.ok = true;
+    } catch {
+      this.ok = false;
+    }
+    return this.ok;
+  },
+  erase() {
+    this.erased = true;
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+    }
+  }
+};
+var num = (v, lo, hi, d) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
+
+// src/world/workshop.js
+import * as THREE12 from "three";
+
+// src/core/geo.js
+import * as THREE7 from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+var PI = Math.PI;
+var V = (x = 0, y = 0, z = 0) => new THREE7.Vector3(x, y, z);
+var box = (w, h, d) => new THREE7.BoxGeometry(w, h, d);
+function rbox(w, h, d, r = 4e-3) {
+  return new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w * 0.49, h * 0.49, d * 0.49));
+}
+var cyl = (r, h, seg = 24, r2 = r) => new THREE7.CylinderGeometry(r, r2, h, seg);
+var tubeWall = (r, h, seg = 32) => new THREE7.CylinderGeometry(r, r, h, seg, 1, true);
+var torus = (R, r, seg = 40, tube = 10, arc = PI * 2) => new THREE7.TorusGeometry(R, r, tube, seg, arc);
+function pipe(points, r, radial = 10, steps = 0, closed = false) {
+  const c = new THREE7.CatmullRomCurve3(points.map((p) => V(...p)), closed, "centripetal");
+  return new THREE7.TubeGeometry(c, steps || points.length * 8, r, radial, closed);
+}
+function turned(profile, seg = 32) {
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let k = 0; k < profile.length - 1; k++) {
+    const [r0, y0] = profile[k], [r1, y1] = profile[k + 1];
+    const dr = r1 - r0, dy = y1 - y0, L = Math.hypot(dr, dy);
+    if (L < 1e-7) continue;
+    const nr = dy / L, ny = -dr / L, base = pos.length / 3;
+    for (let i = 0; i <= seg; i++) {
+      const a = i / seg * PI * 2, c = Math.cos(a), s = Math.sin(a);
+      pos.push(r0 * s, y0, r0 * c, r1 * s, y1, r1 * c);
+      nor.push(nr * s, ny, nr * c, nr * s, ny, nr * c);
+      uv.push(i / seg, 0, i / seg, 1);
+    }
+    for (let i = 0; i < seg; i++) {
+      const a = base + i * 2;
+      if (r0 > 1e-7) idx.push(a, a + 2, a + 1);
+      if (r1 > 1e-7) idx.push(a + 1, a + 2, a + 3);
+    }
+  }
+  const g = new THREE7.BufferGeometry();
+  g.setAttribute("position", new THREE7.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE7.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE7.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+function ext(shape, depth, bevel = 0, curve = 12) {
+  const g = new THREE7.ExtrudeGeometry(shape, {
+    depth: depth - bevel * 2,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelOffset: -bevel,
+    bevelSegments: 2,
+    curveSegments: curve
+  });
+  g.translate(0, 0, -depth / 2 + bevel);
+  return g;
+}
+function poly(points, holes = []) {
+  const s = new THREE7.Shape(points.map(([x, y]) => new THREE7.Vector2(x, y)));
+  for (const h of holes) s.holes.push(h);
+  return s;
+}
+function hole(x, y, r) {
+  const p = new THREE7.Path();
+  p.absarc(x, y, r, 0, PI * 2, true);
+  return p;
+}
+function roundRect(w, h, r, cx = 0, cy = 0) {
+  const s = new THREE7.Shape(), x = cx - w / 2, y = cy - h / 2;
+  s.moveTo(x + r, y).lineTo(x + w - r, y).absarc(x + w - r, y + r, r, -PI / 2, 0).lineTo(x + w, y + h - r).absarc(x + w - r, y + h - r, r, 0, PI / 2).lineTo(x + r, y + h).absarc(x + r, y + h - r, r, PI / 2, PI).lineTo(x, y + r).absarc(x + r, y + r, r, PI, PI * 1.5);
+  return s;
+}
+function boxUV(g, tile) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) {
+      u = p.getX(i);
+      v = p.getZ(i);
+    } else if (ax >= az) {
+      u = p.getZ(i);
+      v = p.getY(i);
+    } else {
+      u = p.getX(i);
+      v = p.getY(i);
+    }
+    uv[i * 2] = u / tile;
+    uv[i * 2 + 1] = v / tile;
+  }
+  g.setAttribute("uv", new THREE7.BufferAttribute(uv, 2));
+}
+var FAST = null;
+function fasteners() {
+  if (FAST) return FAST;
+  const flange = turned([[0, 0.02], [0.72, 0.02], [0.72, 0.1], [0.6, 0.16], [0, 0.16]].map(([r, y]) => [r, y]), 20);
+  const head = new THREE7.CylinderGeometry(0.577, 0.577, 0.62, 6);
+  head.translate(0, 0.42, 0);
+  const crown = new THREE7.CylinderGeometry(0.44, 0.52, 0.06, 18);
+  crown.translate(0, 0.76, 0);
+  const strip = (g) => {
+    const h = g.index ? g : g;
+    return h;
+  };
+  FAST = {
+    hex: mergeGeometries([strip(flange), strip(head), strip(crown)]),
+    cap: turned([[0.75, 0], [0.75, 0.88], [0.68, 0.95], [0.4, 0.95], [0.34, 0.4], [0, 0.4]], 18),
+    rivet: turned([[0.5, 0], [0.46, 0.16], [0.3, 0.27], [0, 0.31]], 12)
+  };
+  return FAST;
+}
+var _m = new THREE7.Matrix4();
+var _e = new THREE7.Euler();
+var _q = new THREE7.Quaternion();
+var _p = V();
+var _s = V(1, 1, 1);
+var _up = V(0, 1, 0);
+var Builder = class {
+  constructor() {
+    this.parts = /* @__PURE__ */ new Map();
+    this.fast = /* @__PURE__ */ new Map();
+  }
+  add(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(1, 1, 1));
+    return this.addM(geo, mat, _m);
+  }
+  addM(geo, mat, matrix) {
+    const m = typeof mat === "string" ? MAT[mat] : mat;
+    if (!m) throw new Error("Unknown material " + mat);
+    geo.applyMatrix4(matrix);
+    if (m.userData.tile) boxUV(geo, m.userData.tile);
+    if (!geo.index) {
+      const n = geo.attributes.position.count, a = new Uint32Array(n);
+      for (let i = 0; i < n; i++) a[i] = i;
+      geo.setIndex(new THREE7.BufferAttribute(a, 1));
+    }
+    if (!this.parts.has(m)) this.parts.set(m, []);
+    this.parts.get(m).push(geo);
+    return this;
+  }
+  // Bar of rectangular or round section between two points.
+  beam(a, b, w, h, mat) {
+    const A = V(...a), B = V(...b), d = B.clone().sub(A), L = d.length();
+    const q = new THREE7.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize());
+    return this.addM(rbox(w, L, h, 3e-3), mat, new THREE7.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1)));
+  }
+  rod(a, b, r, mat, seg = 14) {
+    const A = V(...a), B = V(...b), d = B.clone().sub(A), L = d.length();
+    const q = new THREE7.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize());
+    return this.addM(cyl(r, L, seg), mat, new THREE7.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1)));
+  }
+  // Instanced fastener. dir is the direction the head points; size is across flats in metres.
+  bolt(type, x, y, z, dir, size, mat = "steel", spin = 0) {
+    const key = type + "|" + mat;
+    if (!this.fast.has(key)) this.fast.set(key, []);
+    const q = new THREE7.Quaternion().setFromUnitVectors(_up, V(...dir).normalize());
+    if (spin) q.multiply(new THREE7.Quaternion().setFromAxisAngle(_up, spin));
+    this.fast.get(key).push(new THREE7.Matrix4().compose(V(x, y, z), q, V(size, size, size)));
+    return this;
+  }
+  build(into = new THREE7.Group(), shadow = true) {
+    for (const [mat, list] of this.parts) {
+      const g = list.length > 1 ? mergeGeometries(list) : list[0];
+      if (!g) throw new Error("Merge failed for " + mat.name);
+      if (list.length > 1) list.forEach((x) => x.dispose());
+      const mesh = new THREE7.Mesh(g, mat);
+      const flat = mat.transparent;
+      mesh.castShadow = shadow && !flat;
+      mesh.receiveShadow = !flat;
+      into.add(mesh);
+    }
+    for (const [key, list] of this.fast) {
+      const [type, mat] = key.split("|");
+      const im = new THREE7.InstancedMesh(fasteners()[type], MAT[mat], list.length);
+      list.forEach((m, i) => im.setMatrixAt(i, m));
+      im.castShadow = shadow;
+      im.receiveShadow = true;
+      im.computeBoundingSphere();
+      im.computeBoundingBox();
+      into.add(im);
+    }
+    this.parts.clear();
+    this.fast.clear();
+    return into;
+  }
+};
+function contactPatch(w, d, x = 0, z = 0, y = 25e-4) {
+  const m = new THREE7.Mesh(new THREE7.PlaneGeometry(w, d), MAT.contact);
+  m.rotation.x = -PI / 2;
+  m.position.set(x, y, z);
+  m.renderOrder = 1;
+  m.userData.noPick = true;
+  return m;
+}
+
+// src/world/room.js
+import * as THREE8 from "three";
+var ROOM = { x0: -6, x1: 6, z0: -4, z1: 4.5, h: 4.3 };
+var DOOR = { z: 0.25, w: 3.3, h: 3 };
+function buildRoom(scene) {
+  const { x0, x1, z0, z1, h } = ROOM, W = x1 - x0, D = z1 - z0, cz = (z0 + z1) / 2;
+  const room = new THREE8.Group();
+  room.name = "room";
+  scene.add(room);
+  const b = new Builder();
+  b.add(box(W, 0.1, D), "floor", 0, -0.05, cz);
+  const band = 1.12, wall = (w, d, x, z) => {
+    b.add(box(w, h - band, d), "wall", x, band + (h - band) / 2, z);
+    b.add(box(w, band, d), "dado", x, band / 2, z);
+  };
+  wall(W + 0.4, 0.2, 0, z0 - 0.1);
+  wall(W + 0.4, 0.2, 0, z1 + 0.1);
+  wall(0.2, D, x0 - 0.1, cz);
+  const dz0 = DOOR.z - DOOR.w / 2, dz1 = DOOR.z + DOOR.w / 2;
+  wall(0.2, dz0 - z0, x1 + 0.1, (dz0 + z0) / 2);
+  wall(0.2, z1 - dz1, x1 + 0.1, (z1 + dz1) / 2);
+  b.add(box(0.2, h - DOOR.h, DOOR.w), "wall", x1 + 0.1, (h + DOOR.h) / 2, DOOR.z);
+  for (const z of [dz0, dz1]) b.add(box(0.24, DOOR.h, 0.05), "graphite", x1 + 0.1, DOOR.h / 2, z);
+  b.add(box(0.24, 0.05, DOOR.w), "graphite", x1 + 0.1, DOOR.h, DOOR.z);
+  b.add(box(W, 0.1, 0.015), "graphite", 0, 0.05, z0 + 75e-4);
+  b.add(box(0.015, 0.1, D), "graphite", x0 + 75e-4, 0.05, cz);
+  b.add(box(W, 0.02, 0.012), "graphite", 0, band, z0 + 6e-3);
+  b.add(box(0.012, 0.02, D), "graphite", x0 + 6e-3, band, cz);
+  for (const x of [-3, 0, 3]) b.add(box(8e-3, 1e-3, D), "joint", x, 6e-4, cz);
+  for (const z of [-1.4, 1.6]) b.add(box(W, 1e-3, 8e-3), "joint", 0, 6e-4, z);
+  const bay = (x, z, w, d) => {
+    const t = 0.05, y2 = 14e-4;
+    b.add(box(w, 1e-3, t), "linePaint", x, y2, z - d / 2);
+    b.add(box(w, 1e-3, t), "linePaint", x, y2, z + d / 2);
+    b.add(box(t, 1e-3, d), "linePaint", x - w / 2, y2, z);
+    b.add(box(t, 1e-3, d), "linePaint", x + w / 2, y2, z);
+  };
+  bay(0, 0.05, 2.7, 1.9);
+  bay(3.3, 0.25, 2.2, 2.3);
+  b.build(room);
+  const roof = new Builder();
+  roof.add(box(W + 0.4, 0.05, D + 0.4), "ceiling", 0, h + 0.09, cz);
+  for (let i = 0; i < 40; i++) roof.add(box(0.12, 0.04, D), "ceiling", x0 + 0.15 + i * 0.3, h + 0.05, cz);
+  for (const z of [-2.7, -0.9, 0.9, 2.7]) {
+    roof.add(box(W, 0.012, 0.11), "graphite", 0, h - 0.2, z);
+    roof.add(box(W, 0.012, 0.11), "graphite", 0, h + 0.02, z);
+    roof.add(box(W, 0.22, 0.01), "graphite", 0, h - 0.09, z);
+  }
+  const dz = -3.35, dy = 3.72;
+  roof.add(cyl(0.17, W - 0.02, 36), "galv", 0, dy, dz, 0, 0, PI / 2);
+  for (let i = 0; i < 44; i++) roof.add(turned([[0.17, -6e-3], [0.1755, -2e-3], [0.1755, 2e-3], [0.17, 6e-3]], 36), "galv", x0 + 0.16 + i * 0.27, dy, dz, 0, 0, PI / 2 + 0.05);
+  for (const x of [-3.4, 0.2, 3.8]) {
+    roof.add(rbox(0.42, 0.16, 0.2, 0.01), "galv", x, dy - 0.19, dz);
+    for (let i = 0; i < 6; i++) roof.add(box(0.38, 4e-3, 0.022), "graphite", x, dy - 0.272, dz - 0.075 + i * 0.03);
+    for (const s2 of [-0.5, 0.5]) roof.add(cyl(3e-3, 0.4, 6), "steel", x + s2, dy + 0.36, dz);
+  }
+  roof.add(box(W, 4e-3, 0.22), "galv", 0, 3.62, 3.4);
+  for (const s2 of [-1, 1]) roof.add(box(W, 0.05, 4e-3), "galv", 0, 3.645, 3.4 + 0.11 * s2);
+  [["rubber", 0.012, -0.07], ["plasticGrey", 0.01, -0.03], ["rubber", 0.014, 0.01], ["plasticRed", 7e-3, 0.045], ["plasticBlue", 9e-3, 0.075]].forEach(([m, r, z]) => roof.add(cyl(r, W, 10), m, 0, 3.622 + r, 3.4 + z, 0, 0, PI / 2));
+  const roofG = roof.build(new THREE8.Group(), false);
+  room.add(roofG);
+  const s = new Builder();
+  const cz2 = z0 + 0.03;
+  s.rod([-3.2, 2.62, cz2], [5.6, 2.62, cz2], 0.0125, "galv");
+  for (const x of [1.75, 3.05]) {
+    s.rod([x, 2.62, cz2], [x, 1.42, cz2], 0.0125, "galv");
+    s.add(rbox(0.15, 0.09, 0.05, 6e-3), "galv", x, 1.38, z0 + 0.025);
+    for (const o of [-0.036, 0.036]) {
+      s.add(rbox(0.05, 0.05, 4e-3, 2e-3), "white", x + o, 1.375, z0 + 0.052);
+      for (const q of [[0, 0.012], [-9e-3, -9e-3], [9e-3, -9e-3]]) s.add(box(5e-3, 8e-3, 1e-3), "rubber", x + o + q[0], 1.375 + q[1], z0 + 0.0545);
+    }
+  }
+  s.add(rbox(0.42, 0.6, 0.13, 8e-3), "white", 5.25, 1.72, z0 + 0.065);
+  s.add(rbox(0.36, 0.5, 0.01, 4e-3), "plasticGrey", 5.25, 1.72, z0 + 0.133);
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) {
+    s.add(rbox(0.027, 0.075, 0.018, 3e-3), "white", 5.13 + i * 0.0295, 1.83 - r * 0.19, z0 + 0.145);
+    s.add(rbox(0.012, 0.024, 0.016, 3e-3), i === 0 ? "plasticRed" : "plastic", 5.13 + i * 0.0295, 1.838 - r * 0.19, z0 + 0.158);
+  }
+  s.rod([5.25, 2.02, cz2], [5.25, 2.62, cz2], 0.016, "galv");
+  s.rod([-5.93, 2.9, -3.2], [-5.93, 2.9, 3.4], 0.014, "plasticBlue");
+  s.rod([-5.93, 2.9, 1.1], [-5.93, 1.35, 1.1], 0.011, "plasticBlue");
+  s.add(cyl(0.028, 0.1, 20), "graphite", -5.9, 1.32, 1.1);
+  s.add(cyl(0.024, 0.07, 20), "glass", -5.9, 1.235, 1.1);
+  s.add(cyl(0.024, 0.018, 24), "white", -5.865, 1.34, 1.1, 0, 0, PI / 2);
+  const win = (x, y2, z, w, hh, ry) => {
+    const M4 = new THREE8.Matrix4().makeRotationY(ry).setPosition(x, y2, z);
+    const put = (g, m, px, py, pz) => s.addM(g, m, M4.clone().multiply(new THREE8.Matrix4().makeTranslation(px, py, pz)));
+    put(box(w, hh, 0.01), "daylight", 0, 0, 4e-3);
+    for (const q of [-1, 1]) {
+      put(rbox(0.05, hh + 0.05, 0.06, 4e-3), "graphite", q * w / 2, 0, 0.02);
+      put(rbox(w + 0.05, 0.05, 0.06, 4e-3), "graphite", 0, q * hh / 2, 0.02);
+    }
+    for (let i = 1; i < 4; i++) put(rbox(0.028, hh, 0.045, 3e-3), "graphite", -w / 2 + w * i / 4, 0, 0.02);
+  };
+  win(x0, 3.05, 0.4, 3.2, 0.72, PI / 2);
+  win(-2.6, 2.95, z1, 3.4, 0.8, PI);
+  win(2.6, 2.95, z1, 3.4, 0.8, PI);
+  s.build(room);
+  const stencil = (txt, w, hh, x, y2, z, rx, ry, color, size, op = 0.9) => {
+    const t = canvasTexture(1024, Math.round(1024 * hh / w), (g, cw, ch) => {
+      g.clearRect(0, 0, cw, ch);
+      g.fillStyle = color;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 ${size}px Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
+      const fit = Math.min(1, cw * 0.96 / g.measureText(txt).width);
+      g.translate(cw / 2, ch / 2 + size * 0.04);
+      g.scale(fit, fit);
+      g.fillText(txt, 0, 0);
+    });
+    const m = new THREE8.Mesh(new THREE8.PlaneGeometry(w, hh), new THREE8.MeshStandardMaterial({ map: t, transparent: true, opacity: op, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    m.position.set(x, y2, z);
+    m.rotation.set(rx, ry, 0);
+    m.receiveShadow = true;
+    m.renderOrder = 2;
+    room.add(m);
+  };
+  stencil("1", 0.4, 0.4, 1.1, 3e-3, 0.76, -PI / 2, 0, "#d79f1c", 880, 0.85);
+  stencil("2", 0.4, 0.4, 4.15, 3e-3, 1.15, -PI / 2, 0, "#d79f1c", 880, 0.85);
+  stencil("TORQUE LAB", 2.3, 0.42, 3.75, 3.18, z0 + 4e-3, 0, 0, "#33433a", 176, 0.95);
+  const yard = new THREE8.Group();
+  room.add(yard);
+  const sky = canvasTexture(1024, 432, (g, w2, h2) => {
+    const q = g.createLinearGradient(0, 0, 0, h2);
+    q.addColorStop(0, "#5f93c4");
+    q.addColorStop(0.5, "#a9c9de");
+    q.addColorStop(0.74, "#dfe6e3");
+    g.fillStyle = q;
+    g.fillRect(0, 0, w2, h2);
+    const r = rng(5);
+    for (const [base, amp, c] of [[0.67, 13, "#a3b5b2"], [0.695, 17, "#7f968c"]]) {
+      g.fillStyle = c;
+      for (let i = 0; i < 900; i++) {
+        const x = r() * w2, q2 = 3 + r() * 6, up = r() * r() * amp + 4 * Math.sin(x * 0.03 + base * 90);
+        g.beginPath();
+        g.arc(x, h2 * base - up, q2, 0, 7);
+        g.fill();
+      }
+      g.fillRect(0, h2 * base, w2, h2);
+    }
+    g.fillStyle = "#8b979b";
+    g.beginPath();
+    g.moveTo(560, 312);
+    g.lineTo(560, 262);
+    g.lineTo(640, 238);
+    g.lineTo(720, 262);
+    g.lineTo(720, 312);
+    g.fill();
+  });
+  const skyM = new THREE8.Mesh(new THREE8.PlaneGeometry(26, 11), new THREE8.MeshBasicMaterial({ map: sky, color: 14211288 }));
+  skyM.position.set(15.5, 4.2, DOOR.z);
+  skyM.rotation.y = -PI / 2;
+  yard.add(skyM);
+  const y = new Builder();
+  y.add(box(9.4, 0.08, 26), "floor", 10.85, -0.06, DOOR.z);
+  y.add(box(0.12, 2, 26), "galv", 15.2, 1, DOOR.z);
+  for (let i = 0; i < 26; i++) y.add(box(0.05, 2, 0.12), "greenDark", 15.12, 1, DOOR.z - 12.5 + i);
+  const cx = 13.7, kz = DOOR.z - 3;
+  y.add(rbox(2.36, 2.5, 6, 0.03), "container", cx, 1.27, kz);
+  for (let i = 0; i < 21; i++) y.add(rbox(0.1, 2.26, 0.14, 0.03), "container", cx - 1.19, 1.27, kz - 2.78 + i * 0.278);
+  for (const yy of [0.08, 2.46]) y.add(rbox(0.14, 0.16, 6.04, 0.01), "container", cx - 1.17, yy, kz);
+  for (const zz of [-3, 3]) for (const yy of [0.09, 2.45]) y.add(rbox(0.18, 0.18, 0.18, 0.02), "graphite", cx - 1.16, yy, kz + zz);
+  for (const xx of [-0.75, -0.3, 0.3, 0.75]) {
+    y.add(cyl(0.02, 2.4, 12), "galv", cx + xx, 1.27, kz + 3.05);
+    y.add(rbox(0.26, 0.03, 0.03, 5e-3), "galv", cx + xx + 0.1, 1.05, kz + 3.07);
+  }
+  y.build(yard, false);
+  return { room, yard };
+}
+function buildFixtures(scene) {
+  const g = new THREE8.Group();
+  scene.add(g);
+  const b = new Builder(), y = 3.42;
+  const spots = [];
+  for (const x of [-3.7, 0, 3.7]) for (const z of [-1.75, 1.75]) {
+    spots.push([x, z]);
+    b.add(ext(poly([[-0.09, 0], [0.09, 0], [0.055, 0.06], [-0.055, 0.06]]), 1.75, 3e-3), "white", x, y, z, 0, PI / 2);
+    b.add(ext(roundRect(0.12, 0.014, 6e-3), 1.68), "tube", x, y - 4e-3, z, 0, PI / 2);
+    for (const e of [-0.7, 0.7]) b.rod([x + e, y + 0.06, z], [x + e, ROOM.h, z], 18e-4, "steel", 6);
+    b.add(pipe([[x + 0.8, y + 0.06, z], [x + 0.82, y + 0.4, z], [x + 0.8, ROOM.h, z]], 4e-3, 6), "rubber");
+  }
+  b.build(g, false);
+  return { group: g, spots };
+}
+
+// src/world/furniture.js
+import * as THREE9 from "three";
+function buildWorkbench(W = 4.2, D = 0.75, H = 0.92) {
+  const b = new Builder(), leg = 0.06;
+  b.add(rbox(W, 0.055, D, 6e-3), "wood", 0, H - 0.0275, 0);
+  const xs = [-W / 2 + 0.08, -0.7, 0.7, W / 2 - 0.08];
+  for (const x of xs) {
+    for (const z of [-D / 2 + 0.07, D / 2 - 0.07]) {
+      b.add(rbox(leg, H - 0.055, leg, 5e-3), "green", x, (H - 0.055) / 2, z);
+      b.add(rbox(0.1, 8e-3, 0.1, 2e-3), "green", x, 4e-3, z);
+      b.bolt("hex", x + 0.035, 8e-3, z + 0.035, [0, 1, 0], 0.016, "steel");
+    }
+    b.add(rbox(leg * 0.9, 0.05, D - 0.18, 4e-3), "green", x, H - 0.085, 0);
+    b.add(rbox(leg * 0.9, 0.05, D - 0.18, 4e-3), "green", x, 0.2, 0);
+  }
+  for (const z of [-D / 2 + 0.07, D / 2 - 0.07]) b.add(rbox(W - 0.16, 0.06, 0.03, 4e-3), "green", 0, H - 0.09, z);
+  b.add(rbox(W - 0.14, 0.03, D - 0.12, 4e-3), "galv", 0, 0.24, 0);
+  b.add(rbox(W, 0.09, 0.02, 3e-3), "wood", 0, H + 0.045, -D / 2 + 0.01);
+  b.add(rbox(0.62, 0.4, D - 0.1, 6e-3), "green", 1.03, 0.66, 0);
+  for (let i = 0; i < 3; i++) {
+    b.add(rbox(0.57, 0.118, 0.014, 4e-3), "green", 1.03, 0.535 + i * 0.127, D / 2 - 0.046);
+    b.add(rbox(0.2, 0.014, 0.022, 4e-3), "steel", 1.03, 0.57 + i * 0.127, D / 2 - 0.032);
+  }
+  const r = rng(4);
+  const crate = (x, w, h, d, m) => {
+    b.add(rbox(w, 0.012, d, 3e-3), m, x, 0.262, 0);
+    for (const s of [-1, 1]) {
+      b.add(rbox(w, h, 0.01, 3e-3), m, x, 0.256 + h / 2, s * d / 2);
+      b.add(rbox(0.01, h, d, 3e-3), m, x + s * w / 2, 0.256 + h / 2, 0);
+    }
+  };
+  crate(-1.62, 0.46, 0.2, 0.42, "plastic");
+  crate(-1.08, 0.46, 0.2, 0.42, "plastic");
+  for (let i = 0; i < 7; i++) b.add(turned([[0.02, 0], [0.032 + r() * 0.012, 0], [0.034, 0.03], [0.018, 0.034], [0.016, 0.06], [0, 0.06]], 20), i % 2 ? "steel" : "castIron", -1.76 + i % 4 * 0.09, 0.27, -0.1 + Math.floor(i / 4) * 0.13);
+  for (let i = 0; i < 4; i++) b.add(torus(0.05 + r() * 0.02, 8e-3, 28, 8), "rubber", -1.2 + i % 2 * 0.15, 0.285 + i * 0.012, -0.08 + (i >> 1) * 0.15, PI / 2);
+  oilCan(b, -0.38, 0.255, 0.05, "plasticRed");
+  oilCan(b, -0.12, 0.255, -0.04, "graphite");
+  oilCan(b, 0.14, 0.255, 0.06, "plasticAmber");
+  const g = b.build();
+  g.add(contactPatch(W + 0.35, D + 0.45));
+  return g;
+}
+function oilCan(b, x, y, z, m) {
+  b.add(rbox(0.19, 0.24, 0.12, 0.018), m, x, y + 0.12, z);
+  b.add(cyl(0.022, 0.03, 20), "plastic", x + 0.055, y + 0.253, z);
+  b.add(pipe([[x - 0.075, y + 0.235, z], [x - 0.07, y + 0.272, z], [x + 0, y + 0.272, z], [x + 0.012, y + 0.235, z]], 9e-3, 8), m);
+  b.add(rbox(0.13, 0.12, 2e-3, 1e-3), "white", x, y + 0.11, z + 0.0605);
+}
+function buildToolPanel(W = 4.2, H = 1.12) {
+  const b = new Builder();
+  b.add(rbox(W, H, 0.012, 3e-3), "peg", 0, 0, 0.022);
+  for (const s of [-1, 1]) {
+    b.add(rbox(0.03, H + 0.03, 0.045, 4e-3), "steel", s * W / 2, 0, 0.018);
+    b.add(rbox(W + 0.03, 0.03, 0.045, 4e-3), "steel", 0, s * H / 2, 0.018);
+  }
+  for (const x of [-W / 6, W / 6]) b.add(rbox(0.012, H, 4e-3, 1e-3), "steel", x, 0, 0.029);
+  for (const x of [-2, -0.75, 0.75, 2]) for (const y of [-0.5, 0.5]) b.bolt("cap", x, y, 0.028, [0, 0, 1], 0.01, "blackOxide");
+  return b.build();
+}
+function buildBenchLight(W = 3.6) {
+  const b = new Builder();
+  b.add(ext(poly([[-0.05, 0], [0.05, 0], [0.035, 0.045], [-0.035, 0.045]]), W, 2e-3), "white", 0, 0, 0, 0, PI / 2);
+  b.add(box(W - 0.06, 8e-3, 0.065), "benchTube", 0, -3e-3, 0);
+  for (const x of [-W / 2 + 0.3, W / 2 - 0.3]) {
+    b.add(rbox(0.03, 0.02, 0.34, 3e-3), "graphite", x, 0.055, -0.15);
+    b.add(rbox(0.05, 0.1, 0.012, 3e-3), "graphite", x, 0.03, -0.325);
+  }
+  return b.build(new THREE9.Group(), false);
+}
+function buildVice() {
+  const root = new THREE9.Group(), fixed = new Builder(), slide = new Builder(), screw = new Builder();
+  const jw = 0.13;
+  fixed.add(turned([[0, 0], [0.085, 0], [0.088, 4e-3], [0.088, 0.014], [0.066, 0.024], [0.058, 0.045], [0, 0.045]], 40), "greenDark");
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * PI * 2 + 0.5;
+    fixed.bolt("hex", Math.cos(a) * 0.077, 0.014, Math.sin(a) * 0.077, [0, 1, 0], 0.014, "steel");
+  }
+  fixed.add(rbox(0.088, 0.066, 0.2, 0.012), "greenDark", 0, 0.078, -0.015);
+  fixed.add(rbox(jw, 0.062, 0.052, 8e-3), "greenDark", 0, 0.135, -0.034);
+  fixed.add(rbox(0.105, 0.012, 0.075, 4e-3), "steel", 0, 0.15, -0.085);
+  fixed.add(rbox(jw, 0.03, 9e-3, 1e-3), "machined", 0, 0.15, -35e-4);
+  slide.add(rbox(0.054, 0.044, 0.24, 5e-3), "machined", 0, 0.082, -0.03);
+  slide.add(rbox(0.092, 0.075, 0.046, 0.01), "greenDark", 0, 0.092, 0.036);
+  slide.add(rbox(jw, 0.058, 0.038, 8e-3), "greenDark", 0, 0.137, 0.03);
+  slide.add(rbox(jw, 0.03, 9e-3, 1e-3), "machined", 0, 0.15, 65e-4);
+  for (const s of [-1, 1]) {
+    slide.bolt("cap", 0.042 * s, 0.15, 0.049, [0, 0, 1], 8e-3, "blackOxide");
+  }
+  screw.add(turned([[0, 0], [0.019, 0], [0.021, 4e-3], [0.021, 0.03], [0.016, 0.034], [0, 0.034]], 28), "machined", 0, 0, 0.06, PI / 2);
+  screw.add(cyl(65e-4, 0.23, 16), "chrome", 0, 0, 0.079, 0, 0, PI / 2);
+  for (const s of [-1, 1]) screw.add(cyl(0.0105, 0.016, 18), "chrome", 0.112 * s, 0, 0.079, 0, 0, PI / 2);
+  fixed.build(root);
+  const jaw = slide.build(new THREE9.Group()), sc = screw.build(new THREE9.Group());
+  sc.position.y = 0.084;
+  jaw.add(sc);
+  root.add(jaw);
+  return { group: root, jaw, screw: sc };
+}
+function buildToolChest() {
+  const root = new THREE9.Group(), b = new Builder(), W = 1.18, D = 0.5, y0 = 0.15;
+  const heights = [0.085, 0.085, 0.105, 0.125, 0.165, 0.215], gap = 8e-3;
+  const H = heights.reduce((a, h) => a + h + gap, 0) + 0.03, top = y0 + H;
+  b.add(rbox(W, 0.022, D, 3e-3), "graphite", 0, y0 + 0.011, 0);
+  b.add(rbox(W, H, 0.016, 3e-3), "graphite", 0, y0 + H / 2, -D / 2 + 8e-3);
+  for (const s of [-1, 1]) b.add(rbox(0.024, H, D, 4e-3), "graphite", s * (W / 2 - 0.012), y0 + H / 2, 0);
+  b.add(rbox(W, 0.016, D, 3e-3), "graphite", 0, top - 8e-3, 0);
+  b.add(rbox(W + 0.03, 0.032, D + 0.03, 6e-3), "wood", 0, top + 0.016, 0);
+  b.add(pipe([[-W / 2 - 4e-3, top - 0.1, 0.17], [-W / 2 - 0.07, top - 0.1, 0.17], [-W / 2 - 0.07, top - 0.1, -0.17], [-W / 2 - 4e-3, top - 0.1, -0.17]], 0.011, 12, 40), "chrome");
+  for (const x of [-W / 2 + 0.11, W / 2 - 0.11]) for (const z of [-0.16, 0.16]) {
+    b.add(cyl(0.062, 0.034, 28), "rubber", x, 0.062, z, 0, 0, PI / 2);
+    b.add(cyl(0.036, 0.036, 24), "plasticGrey", x, 0.062, z, 0, 0, PI / 2);
+    for (const s of [-1, 1]) b.add(rbox(4e-3, 0.09, 0.05, 1e-3), "galv", x + 0.024 * s, 0.092, z);
+    b.add(rbox(0.09, 8e-3, 0.09, 2e-3), "galv", x, 0.143, z);
+  }
+  b.build(root);
+  const drawers = [];
+  let y = top - 0.016 - gap;
+  heights.forEach((h, i) => {
+    y -= h;
+    const d = new Builder(), w = W - 0.062, dd = D - 0.04, th = h - 0.012;
+    d.add(rbox(W - 0.054, h, 0.018, 4e-3), "red", 0, h / 2, D / 2 - 4e-3);
+    d.add(rbox(W - 0.054, 0.016, 0.02, 5e-3), "steel", 0, h - 0.01, D / 2 + 0.012);
+    d.add(box(w, 3e-3, dd), "galv", 0, 6e-3, -0.01);
+    for (const s of [-1, 1]) d.add(box(3e-3, th * 0.8, dd), "galv", s * w / 2, th * 0.4, -0.01);
+    d.add(box(w, th * 0.8, 3e-3), "galv", 0, th * 0.4, -dd / 2 - 0.01);
+    d.add(rbox(w - 0.01, 0.022, dd - 0.01, 2e-3), "foam", 0, 0.018, -0.01);
+    fillDrawer(d, i, w, dd);
+    const g = d.build();
+    g.position.y = y;
+    root.add(g);
+    drawers.push(g);
+    y -= gap;
+  });
+  root.add(contactPatch(W + 0.3, D + 0.35));
+  return { group: root, drawers, top: top + 0.032 };
+}
+function fillDrawer(d, i, w, dd) {
+  const y = 0.029, x0 = -w / 2 + 0.06;
+  if (i === 0) for (let k = 0; k < 14; k++) {
+    const l = 0.12 + k * 0.012, x = x0 + k * 0.073;
+    d.add(cyl(22e-4 + k * 3e-4, l, 6), k % 2 ? "blackOxide" : "chrome", x, y + 3e-3, 0.14 - l / 2, PI / 2);
+    d.add(turned([[0, 0], [7e-3, 1e-3], [9e-3, 0.02], [7e-3, 0.07], [0, 0.071]], 14), k % 2 ? "plasticAmber" : "plasticRed", x, y + 4e-3, 0.135, PI / 2);
+  }
+  if (i === 1) for (let r = 0; r < 3; r++) for (let k = 0; k < 16; k++) {
+    const s = 8e-3 + k * 11e-4, rr = s * 0.72;
+    d.add(turned([[rr * 0.7, 0], [rr, 0], [rr, 0.018 + r * 4e-3], [rr * 0.85, 0.02 + r * 4e-3], [rr * 0.72, 0.02 + r * 4e-3], [rr * 0.7, 0.01], [0, 0.01]], 18), r === 2 ? "blackOxide" : "chrome", x0 + k * 0.065, y, 0.14 - r * 0.12);
+  }
+  if (i === 2) for (let k = 0; k < 9; k++) {
+    const x = x0 + 0.03 + k * 0.115;
+    for (const s of [-1, 1]) {
+      d.add(pipe([[x, y + 8e-3, -0.03], [x + 0.014 * s, y + 8e-3, 0.02], [x + 0.02 * s, y + 8e-3, 0.14]], 72e-4, 8), ["plasticRed", "plasticBlue", "plasticAmber"][k % 3]);
+      d.add(rbox(8e-3, 9e-3, 0.055, 2e-3), "steel", x + 45e-4 * s, y + 7e-3, -0.066, 0, 0.06 * s);
+    }
+    d.add(cyl(0.011, 0.013, 18), "steel", x, y + 7e-3, -0.032);
+  }
+  if (i === 3) for (let k = 0; k < 6; k++) {
+    for (let r = 0; r < 2; r++) {
+      const x = x0 + 0.05 + k * 0.17, z = 0.09 - r * 0.18, R = 0.036 + k * 4e-3;
+      d.add(turned([[R * 0.86, 0], [R, 0], [R, 0.018], [R * 0.86, 0.018]], 30), "chrome", x, y, z);
+      d.add(turned([[R * 0.5, 0], [R * 0.62, 0], [R * 0.62, 0.018], [R * 0.5, 0.018]], 30), "chrome", x, y, z);
+      d.add(turned([[R * 0.62, 0.015], [R * 0.86, 0.015]].reverse(), 30), r ? "rubber" : "brass", x, y, z);
+    }
+  }
+  if (i >= 4) {
+    const m = i === 4 ? 0.075 : 0.12;
+    for (let k = 0; k < 5; k++) {
+      const x = x0 + 0.08 + k * 0.205;
+      d.add(rbox(0.17, m, 0.3, 4e-3), ["ash", "plasticGrey", "plasticBlue", "ash", "graphite"][(k + i) % 5], x, y + m / 2, 0);
+      d.add(rbox(0.1, 1e-3, 0.06, 4e-4), "white", x, y + m + 5e-4, 0.06);
+    }
+  }
+}
+function buildShelving(W = 1.9, D = 0.5, H = 2) {
+  const b = new Builder(), r = rng(21);
+  for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) b.add(rbox(0.045, H, 0.045, 3e-3), "greenDark", x, H / 2, z);
+  const ys = [0.18, 0.72, 1.24, 1.76];
+  for (const y of ys) {
+    b.add(rbox(W + 0.03, 0.035, D + 0.03, 4e-3), "galv", 0, y, 0);
+  }
+  const bin = (x, y, z, m, w = 0.17, h = 0.13, d = 0.28) => {
+    b.add(ext(poly([[-d / 2, 0], [d / 2, 0], [d / 2, h * 0.5], [d / 2 - 0.05, h], [-d / 2, h]]), w, 4e-3), m, x, y, z, 0, -PI / 2);
+    b.add(rbox(w - 0.02, 4e-3, d - 0.09, 1e-3), "plastic", x, y + h + 5e-4, z - 0.03);
+    b.add(rbox(w * 0.6, 0.028, 2e-3, 6e-4), "white", x, y + 0.035, z + d / 2 + 1e-3);
+  };
+  for (let i = 0; i < 9; i++) bin(-W / 2 + 0.14 + i * 0.202, ys[2] + 0.018, 0.08, i % 3 === 2 ? "plasticAmber" : "plasticBlue");
+  for (let i = 0; i < 9; i++) bin(-W / 2 + 0.14 + i * 0.202, ys[2] + 0.152, 0.06, i % 4 === 1 ? "plasticRed" : "plasticBlue");
+  for (let i = 0; i < 5; i++) oilCan(b, -W / 2 + 0.16 + i * 0.215, ys[1] + 0.018, 0.06, ["plasticRed", "plasticRed", "graphite", "plasticAmber", "graphite"][i]);
+  for (let i = 0; i < 3; i++) b.add(torus(0.1 + i * 0.012, 9e-3, 40, 8), "rubber", 0.38, ys[1] + 0.03 + i * 0.02, 0, PI / 2);
+  for (let i = 0; i < 2; i++) b.add(rbox(0.26, 0.16, 0.34, 4e-3), "ash", 0.7, ys[1] + 0.098 + i * 0.162, 0, 0, (r() - 0.5) * 0.14);
+  for (let i = 0; i < 4; i++) {
+    b.add(turned([[0.075, 0], [0.14, 0], [0.14, 0.022], [0.075, 0.022]], 44), "machined", -0.68, ys[0] + 0.018 + i * 0.045, 0);
+    b.add(turned([[0.03, 0], [0.08, 0], [0.08, 0.04], [0.03, 0.04]], 32), "castIron", -0.68, ys[0] + 0.018 + i * 0.045, 0);
+  }
+  for (const s of [-1, 1]) b.add(cyl(0.15, 0.012, 40), "ash", -0.2 + 0.09 * s, ys[0] + 0.168, 0, 0, 0, PI / 2);
+  for (let i = 0; i < 12; i++) b.add(torus(0.118, 75e-4, 40, 8), "copper", -0.2 - 0.077 + i * 0.014, ys[0] + 0.168, 0, 0, PI / 2);
+  b.add(rbox(0.52, 0.3, 0.4, 0.012), "plastic", 0.45, ys[0] + 0.168, 0);
+  b.add(rbox(0.54, 0.03, 0.42, 8e-3), "plasticAmber", 0.45, ys[0] + 0.33, 0);
+  [[-0.62, 0.36, 0.22], [-0.2, 0.32, 0.28], [0.25, 0.42, 0.18], [0.68, 0.3, 0.24]].forEach(([x, w, h]) => b.add(rbox(w, h, 0.36, 4e-3), "ash", x, ys[3] + 0.018 + h / 2, 0, 0, (r() - 0.5) * 0.12));
+  const g = b.build();
+  g.add(contactPatch(W + 0.3, D + 0.4));
+  return g;
+}
+function buildCompressor() {
+  const b = new Builder(), y = 0.42;
+  const end = (s) => b.add(turned([[0.19, 0], [0.186, 0.03], [0.165, 0.062], [0.12, 0.088], [0.06, 0.099], [0, 0.101]], 40), "green", 0.46 * s, y, 0, 0, 0, -PI / 2 * s);
+  b.add(tubeWall(0.19, 0.92, 40), "green", 0, y, 0, 0, 0, PI / 2);
+  end(1);
+  end(-1);
+  for (const x of [-0.46, 0.46]) b.add(torus(0.19, 4e-3, 40, 8), "green", x, y, 0, 0, PI / 2);
+  for (const s of [-1, 1]) {
+    b.add(rbox(0.05, 0.24, 0.04, 4e-3), "graphite", 0.36, 0.13, 0.13 * s);
+    b.add(cyl(0.03, 0.02, 20), "rubber", 0.36, 0.01, 0.13 * s);
+  }
+  for (const s of [-1, 1]) {
+    b.add(cyl(0.11, 0.05, 32), "rubber", -0.36, 0.11, 0.2 * s, PI / 2);
+    b.add(cyl(0.06, 0.055, 24), "galv", -0.36, 0.11, 0.2 * s, PI / 2);
+  }
+  b.rod([-0.36, 0.11, -0.2], [-0.36, 0.11, 0.2], 0.012, "steel");
+  b.add(rbox(0.82, 0.012, 0.28, 3e-3), "graphite", 0, 0.625, 0);
+  b.add(rbox(0.2, 0.17, 0.18, 0.02), "castIron", -0.22, 0.715, 0);
+  for (const s of [-1, 1]) {
+    const tilt = 0.55 * s, m = new THREE9.Matrix4().makeTranslation(-0.22, 0.76, 0).multiply(new THREE9.Matrix4().makeRotationZ(-tilt));
+    const at = (g2, mat, yy) => b.addM(g2, mat, m.clone().multiply(new THREE9.Matrix4().makeTranslation(0, yy, 0)));
+    at(cyl(0.045, 0.16, 28), "castIron", 0.1);
+    for (let i = 0; i < 9; i++) at(rbox(0.13, 4e-3, 0.13, 15e-4), "castAlu", 0.05 + i * 0.013);
+    at(rbox(0.12, 0.035, 0.12, 6e-3), "castAlu", 0.185);
+    for (const px of [-1, 1]) for (const pz of [-1, 1]) at(cyl(7e-3, 0.01, 6), "steel", 0.206);
+  }
+  b.add(pipe([[-0.36, 0.93, 0], [-0.22, 1, 0.03], [-0.07, 0.93, 0], [0.02, 0.8, 0.05], [0.04, 0.62, 0.06]], 0.01, 10), "copper");
+  b.add(cyl(0.085, 0.24, 36), "graphite", 0.24, 0.735, -0.02, PI / 2);
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * PI * 2;
+    b.add(box(4e-3, 0.014, 0.2), "graphite", 0.24 + Math.cos(a) * 0.09, 0.735 + Math.sin(a) * 0.09, -0.02, 0, 0, a - PI / 2);
+  }
+  b.add(rbox(0.09, 0.05, 0.11, 6e-3), "graphite", 0.24, 0.84, -0.02);
+  const guard = roundRect(0.72, 0.26, 0.125);
+  b.add(ext(guard, 0.05, 4e-3, 20), "yellow", 0.01, 0.755, 0.145);
+  for (let i = -6; i <= 6; i++) b.add(rbox(0.012, 0.15, 3e-3, 1e-3), "rubber", 0.01 + i * 0.04, 0.755, 0.1705);
+  b.rod([0.4, 0.6, 0.09], [0.4, 0.73, 0.09], 8e-3, "brass");
+  b.add(turned([[0, 0], [0.036, 0], [0.038, 4e-3], [0.038, 0.018], [0.034, 0.018], [0.034, 0.014], [0, 0.014]], 30), "chrome", 0.4, 0.76, 0.082, PI / 2);
+  const g = b.build();
+  const face = canvasTexture(256, 256, (c) => {
+    c.fillStyle = "#f2f3ee";
+    c.fillRect(0, 0, 256, 256);
+    c.translate(128, 128);
+    c.strokeStyle = "#1c2226";
+    c.lineWidth = 5;
+    for (let i = 0; i <= 12; i++) {
+      const a2 = PI * 0.75 + i / 12 * PI * 1.5;
+      c.beginPath();
+      c.moveTo(Math.cos(a2) * 112, Math.sin(a2) * 112);
+      c.lineTo(Math.cos(a2) * (i % 2 ? 98 : 88), Math.sin(a2) * (i % 2 ? 98 : 88));
+      c.stroke();
+    }
+    c.fillStyle = "#1c2226";
+    c.font = "600 34px Arial";
+    c.textAlign = "center";
+    c.fillText("bar", 0, 66);
+    c.strokeStyle = "#b3372b";
+    c.lineWidth = 8;
+    const a = PI * 0.75 + 8 / 12 * PI * 1.5;
+    c.beginPath();
+    c.moveTo(Math.cos(a) * -22, Math.sin(a) * -22);
+    c.lineTo(Math.cos(a) * 92, Math.sin(a) * 92);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 12, 0, 7);
+    c.fill();
+  });
+  const f = new THREE9.Mesh(new THREE9.CircleGeometry(0.034, 28), new THREE9.MeshStandardMaterial({ map: face, roughness: 0.35 }));
+  f.position.set(0.4, 0.76, 0.0962);
+  g.add(f);
+  g.add(contactPatch(1.5, 0.75));
+  return g;
+}
+function buildDrums() {
+  const b = new Builder();
+  const drum = (x, z, m) => {
+    b.add(turned([[0, 0.012], [0.27, 0.012], [0.285, 0], [0.292, 6e-3], [0.286, 0.02], [0.286, 0.28], [0.296, 0.292], [0.296, 0.308], [0.286, 0.32], [0.286, 0.57], [0.296, 0.582], [0.296, 0.598], [0.286, 0.61], [0.286, 0.865], [0.293, 0.875], [0.293, 0.886], [0.28, 0.886], [0.276, 0.87], [0, 0.87]], 48), m, x, 0, z);
+    b.add(cyl(0.035, 0.012, 24), "steel", x + 0.17, 0.876, z);
+    b.add(cyl(0.018, 0.012, 20), "steel", x - 0.17, 0.876, z);
+  };
+  drum(-0.31, 0, "plasticBlue");
+  drum(0.31, 0.04, "graphite");
+  b.add(cyl(0.022, 0.3, 20), "galv", -0.48, 1.02, 0);
+  b.add(cyl(0.034, 0.07, 24), "red", -0.48, 1.19, 0);
+  b.add(pipe([[-0.48, 1.16, 0], [-0.44, 1.18, 0.08], [-0.43, 1.12, 0.17], [-0.43, 1.02, 0.18]], 0.012, 10), "galv");
+  b.rod([-0.48, 1.22, 0], [-0.64, 1.34, 0], 8e-3, "steel");
+  b.add(cyl(0.014, 0.09, 16), "plastic", -0.665, 1.358, 0, 0, 0, 0.93);
+  const g = b.build();
+  g.add(contactPatch(0.85, 0.85, -0.31, 0));
+  g.add(contactPatch(0.85, 0.85, 0.31, 0.04));
+  return g;
+}
+function buildElectronicsBench(W = 2.3, D = 0.78, H = 0.9) {
+  const b = new Builder();
+  b.add(rbox(W, 0.035, D, 5e-3), "white", 0, H - 0.0175, 0);
+  b.add(rbox(1.35, 4e-3, 0.56, 15e-4), "plasticBlue", -0.1, H + 2e-3, 0.08);
+  for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) for (const z of [-D / 2 + 0.05, D / 2 - 0.08]) b.add(rbox(0.05, H - 0.035, 0.05, 4e-3), "plasticGrey", x, (H - 0.035) / 2, z);
+  for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) {
+    b.add(rbox(0.04, 0.04, D - 0.16, 4e-3), "plasticGrey", x, H - 0.06, 0);
+    b.add(rbox(0.04, 1, 0.04, 4e-3), "plasticGrey", x, H + 0.5, -D / 2 + 0.05);
+  }
+  b.add(rbox(W - 0.1, 0.04, 0.04, 4e-3), "plasticGrey", 0, 0.28, -D / 2 + 0.05);
+  b.add(rbox(W, 0.025, 0.28, 4e-3), "white", 0, H + 0.62, -D / 2 + 0.16);
+  b.add(rbox(1.5, 0.06, 0.045, 6e-3), "galv", 0, H + 0.13, -D / 2 + 0.05);
+  for (let i = 0; i < 9; i++) {
+    b.add(rbox(0.05, 0.05, 4e-3, 2e-3), "white", -0.64 + i * 0.16, H + 0.13, -D / 2 + 0.075);
+    for (const q of [[0, 0.012], [-9e-3, -9e-3], [9e-3, -9e-3]]) b.add(box(5e-3, 8e-3, 1e-3), "rubber", -0.64 + i * 0.16 + q[0], H + 0.13 + q[1], -D / 2 + 0.0775);
+  }
+  const cx = 0.62, cy = H + 0.635;
+  b.add(rbox(0.92, 0.4, 0.17, 5e-3), "graphite", cx, cy + 0.2, -D / 2 + 0.13);
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 10; c++) {
+    const x = cx - 0.405 + c * 0.09, y = cy + 0.035 + r * 0.055;
+    b.add(rbox(0.082, 0.047, 0.01, 2e-3), r > 4 ? "plasticAmber" : (r + c) % 5 === 0 ? "plasticRed" : "plasticBlue", x, y, -D / 2 + 0.219);
+    b.add(rbox(0.022, 8e-3, 0.012, 2e-3), "white", x, y - 8e-3, -D / 2 + 0.227);
+  }
+  ["plasticRed", "rubber", "plasticBlue", "plasticAmber", "greenDark"].forEach((m, i) => {
+    const x = -0.95 + i * 0.16;
+    for (const s of [-1, 1]) b.add(cyl(0.062, 5e-3, 30), "plasticGrey", x + 0.028 * s, cy + 0.062, -D / 2 + 0.16, 0, 0, PI / 2);
+    b.add(cyl(0.047, 0.052, 30), m, x, cy + 0.062, -D / 2 + 0.16, 0, 0, PI / 2);
+  });
+  b.add(rbox(0.44, 0.58, 0.6, 6e-3), "plasticGrey", 0.8, 0.33, 0.02);
+  for (let i = 0; i < 4; i++) {
+    b.add(rbox(0.41, 0.125, 0.012, 4e-3), "white", 0.8, 0.115 + i * 0.136, 0.325);
+    b.add(rbox(0.14, 0.01, 0.018, 3e-3), "steel", 0.8, 0.15 + i * 0.136, 0.337);
+  }
+  const g = b.build();
+  g.add(contactPatch(W + 0.3, D + 0.4));
+  return g;
+}
+function buildStool() {
+  const b = new Builder();
+  b.add(turned([[0, 0.6], [0.16, 0.6], [0.175, 0.612], [0.175, 0.645], [0.16, 0.662], [0, 0.668]], 40), "rubber");
+  b.add(cyl(0.024, 0.3, 24), "chrome", 0, 0.46, 0);
+  b.add(cyl(0.034, 0.22, 24), "blackOxide", 0, 0.25, 0);
+  b.add(torus(0.17, 0.01, 48, 10), "chrome", 0, 0.27, 0, PI / 2);
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * PI * 2, c = Math.cos(a), s = Math.sin(a);
+    b.rod([0, 0.13, 0], [c * 0.27, 0.075, s * 0.27], 0.017, "blackOxide");
+    b.rod([c * 0.03, 0.27, s * 0.03], [c * 0.165, 0.27, s * 0.165], 6e-3, "chrome");
+    b.add(cyl(0.028, 0.032, 20), "rubber", c * 0.27, 0.028, s * 0.27, PI / 2, a);
+    b.add(cyl(8e-3, 0.05, 12), "steel", c * 0.27, 0.058, s * 0.27);
+  }
+  const g = b.build();
+  g.add(contactPatch(0.75, 0.75));
+  return g;
+}
+function buildExtinguisher() {
+  const b = new Builder();
+  b.add(turned([[0, 0], [0.074, 0], [0.08, 8e-3], [0.08, 0.36], [0.072, 0.405], [0.045, 0.435], [0.022, 0.445], [0.022, 0.47], [0, 0.47]], 40), "red");
+  b.add(rbox(0.09, 0.13, 2e-3, 1e-3), "white", 0, 0.22, 0.0805);
+  b.add(cyl(0.018, 0.04, 20), "brass", 0, 0.485, 0);
+  for (const s of [0, 1]) b.add(rbox(0.022, 7e-3, 0.12, 3e-3), s ? "blackOxide" : "steel", 0, 0.505 + s * 0.026, 0.035, -0.1 - s * 0.16);
+  b.add(cyl(0.017, 0.012, 22), "chrome", 0.026, 0.485, 0, 0, 0, PI / 2);
+  b.add(pipe([[-0.02, 0.485, 0], [-0.09, 0.47, 0.03], [-0.112, 0.32, 0.05], [-0.1, 0.17, 0.04]], 95e-4, 10), "rubber");
+  b.add(turned([[9e-3, 0], [0.019, -0.1], [0.017, -0.1], [8e-3, 0]].reverse(), 22), "plastic", -0.1, 0.17, 0.04);
+  b.add(rbox(0.05, 0.3, 0.012, 3e-3), "galv", 0, 0.26, -0.088);
+  b.add(torus(0.082, 4e-3, 36, 8), "galv", 0, 0.3, 0, PI / 2);
+  return b.build();
+}
+function buildClock() {
+  const g = new THREE9.Group(), b = new Builder();
+  b.add(turned([[0, 0], [0.165, 0], [0.17, 6e-3], [0.17, 0.036], [0.158, 0.04], [0.156, 0.028]], 56), "blackOxide", 0, 0, 0, PI / 2);
+  b.build(g);
+  const t = canvasTexture(512, 512, (c) => {
+    c.fillStyle = "#f4f5f1";
+    c.fillRect(0, 0, 512, 512);
+    c.translate(256, 256);
+    c.fillStyle = "#18212a";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    for (let i = 0; i < 60; i++) {
+      c.save();
+      c.rotate(i / 60 * PI * 2);
+      c.fillRect(i % 5 ? -2 : -5, -238, i % 5 ? 4 : 10, i % 5 ? 14 : 30);
+      c.restore();
+    }
+    c.font = '700 54px Bahnschrift, "DIN Alternate", Arial, sans-serif';
+    for (let i = 1; i <= 12; i++) {
+      const a = i / 12 * PI * 2;
+      c.fillText(String(i), Math.sin(a) * 172, -Math.cos(a) * 172);
+    }
+  });
+  const face = new THREE9.Mesh(new THREE9.CircleGeometry(0.157, 48), new THREE9.MeshStandardMaterial({ map: t, roughness: 0.5 }));
+  face.position.z = 0.029;
+  g.add(face);
+  const hand = (w, l, z, m) => {
+    const h = new THREE9.Group(), q = new Builder();
+    q.add(box(w, l, 2e-3), m, 0, l / 2 - 0.02, 0);
+    q.build(h, false);
+    h.position.z = z;
+    g.add(h);
+    return h;
+  };
+  const hands = [hand(0.01, 0.1, 0.032, "rubber"), hand(7e-3, 0.145, 0.035, "rubber"), hand(3e-3, 0.155, 0.038, "plasticRed")];
+  return { group: g, hands };
+}
+function buildEngineStand() {
+  const root = new THREE9.Group(), b = new Builder(), Y = 1, px = -0.55;
+  b.add(rbox(1.24, 0.075, 0.075, 6e-3), "red", -0.02, 0.135, 0);
+  b.add(rbox(0.085, 0.075, 0.84, 6e-3), "red", px - 0.05, 0.135, 0);
+  b.add(rbox(0.075, 0.07, 0.46, 6e-3), "red", 0.56, 0.135, 0);
+  for (const [x, z] of [[px - 0.05, 0.37], [px - 0.05, -0.37], [0.56, 0.19], [0.56, -0.19]]) {
+    b.add(cyl(0.048, 0.03, 30), "rubber", x, 0.048, z, PI / 2);
+    b.add(cyl(0.026, 0.034, 24), "steel", x, 0.048, z, PI / 2);
+    for (const s of [-1, 1]) b.add(rbox(0.045, 0.062, 4e-3, 1e-3), "steel", x, 0.068, z + 0.021 * s);
+    b.add(rbox(0.07, 6e-3, 0.07, 1e-3), "steel", x, 0.0975, z);
+    for (const s of [-1, 1]) b.bolt("hex", x + 0.025 * s, 0.1725, z, [0, 1, 0], 0.012, "steel");
+  }
+  b.add(rbox(0.085, Y - 0.1, 0.085, 6e-3), "red", px - 0.05, 0.17 + (Y - 0.24) / 2, 0);
+  b.add(ext(poly([[0, 0], [0.24, 0], [0, 0.3]]), 0.01, 2e-3), "red", px - 0.01, 0.172, 0);
+  b.add(cyl(0.052, 0.2, 36), "red", px - 0.02, Y, 0, 0, 0, PI / 2);
+  for (const s of [-1, 1]) b.add(torus(0.052, 5e-3, 36, 8), "red", px - 0.02 + s * 0.098, Y, 0, 0, PI / 2);
+  b.add(rbox(0.09, 0.13, 0.13, 0.012), "graphite", px - 0.16, Y, 0);
+  b.add(cyl(0.04, 0.012, 28), "machined", px - 0.21, Y, 0, 0, 0, PI / 2);
+  for (const [y, z] of [[0.045, 0.045], [-0.045, 0.045], [0.045, -0.045], [-0.045, -0.045]]) b.bolt("cap", px - 0.205, Y + y, z, [-1, 0, 0], 0.01, "steel");
+  b.add(cyl(0.012, 0.06, 18), "steel", px - 0.16, Y + 0.045, 0.09, PI / 2);
+  b.add(rbox(0.62, 6e-3, 0.46, 2e-3), "galv", 0.02, 0.012, 0);
+  for (const s of [-1, 1]) {
+    b.add(rbox(0.62, 0.035, 6e-3, 2e-3), "galv", 0.02, 0.026, 0.23 * s);
+    b.add(rbox(6e-3, 0.035, 0.46, 2e-3), "galv", 0.02 + 0.31 * s, 0.026, 0);
+  }
+  b.build(root);
+  const h = new Builder();
+  h.add(rbox(0.018, 0.13, 0.01, 3e-3), "steel", 0, 0.055, 0);
+  h.add(cyl(0.013, 0.02, 18), "steel", 0, 0, 0, PI / 2);
+  h.add(turned([[0, 0], [0.012, 2e-3], [0.015, 0.03], [0.012, 0.075], [0, 0.077]], 20), "plastic", 0, 0.11, 6e-3, PI / 2);
+  const handle = h.build();
+  handle.position.set(px - 0.16, Y + 0.045, 0.122);
+  root.add(handle);
+  const head = new THREE9.Group();
+  head.position.set(0, Y, 0);
+  root.add(head);
+  const r = new Builder();
+  r.add(cyl(0.04, 0.1, 32), "machined", px + 0.05, 0, 0, 0, 0, PI / 2);
+  const plate = roundRect(0.26, 0.26, 0.03);
+  plate.holes.push(hole(0, 0, 0.02));
+  for (const a of [0.785, 2.356, 3.927, 5.498]) plate.holes.push(hole(Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0.012));
+  r.add(ext(plate, 0.018, 2e-3, 20), "red", px + 0.105, 0, 0, 0, PI / 2);
+  for (const [y, z] of [[0.115, 0.075], [0.115, -0.075], [-0.085, 0.125], [-0.085, -0.125]]) {
+    const y0 = y * 0.75, z0 = z * 0.75;
+    r.rod([px + 0.112, y0, z0], [-0.336, y, z], 0.016, "steel", 20);
+    r.bolt("hex", px + 0.114, y0, z0 * 1, [-1, 0, 0], 0.024, "steel");
+    r.add(cyl(0.021, 0.022, 24), "steel", -0.336, y, z, 0, 0, PI / 2);
+    r.bolt("hex", -0.312, y, z, [1, 0, 0], 0.014, "steel", y);
+  }
+  r.build(head);
+  root.add(contactPatch(1, 0.62, 0.02, 0));
+  root.add(contactPatch(1.5, 0.3, 0, 0));
+  root.add(contactPatch(0.3, 1, px - 0.05, 0));
+  return { group: root, head, handle, mount: { x: -0.096, y: -0.07 } };
+}
+function buildCrane(y = 3.55) {
+  const root = new THREE9.Group(), b = new Builder(), L = 11.9;
+  for (const s of [-1, 1]) b.add(rbox(L, 0.012, 0.12, 3e-3), "yellow", 0, y + 0.094 * s, 0);
+  b.add(box(L, 0.18, 8e-3), "yellow", 0, y, 0);
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.add(box(8e-3, 0.176, 0.052), "yellow", -5.6 + i * 1.4, y, 0.03 * s);
+  for (const s of [-1, 1]) {
+    b.add(rbox(0.02, 0.36, 0.26, 4e-3), "graphite", 5.985 * s, y - 0.05, 0);
+    for (const yy of [-0.17, 0.08]) for (const z of [-0.1, 0.1]) b.bolt("hex", 5.973 * s, y + yy, z, [-s, 0, 0], 0.024, "steel");
+    b.add(rbox(0.05, 0.14, 0.1, 6e-3), "rubber", s > 0 ? 2.45 : -4.15, y - 0.03, 0);
+  }
+  b.build(root);
+  const plate = canvasTexture(512, 96, (g, w, h) => {
+    g.fillStyle = "#e2a713";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#17212b";
+    g.font = '700 70px Bahnschrift, "DIN Alternate", Arial, sans-serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("SWL 1000 kg", w / 2, h / 2 + 4);
+  });
+  const sign = new THREE9.Mesh(new THREE9.PlaneGeometry(0.62, 0.115), new THREE9.MeshStandardMaterial({ map: plate, roughness: 0.45 }));
+  sign.position.set(0.75, y, 0.0585);
+  root.add(sign);
+  const trolley = new THREE9.Group();
+  trolley.position.y = y;
+  root.add(trolley);
+  const t = new Builder();
+  for (const s of [-1, 1]) {
+    t.add(rbox(0.26, 0.19, 0.012, 4e-3), "graphite", 0, -0.075, 0.078 * s);
+    for (const x of [-0.08, 0.08]) {
+      t.add(cyl(0.034, 0.022, 28), "machined", x, -0.052, 0.05 * s, PI / 2);
+      t.bolt("hex", x, -0.052, 0.084 * s, [0, 0, s], 0.018, "steel");
+    }
+  }
+  t.rod([0, -0.145, -0.085], [0, -0.145, 0.085], 0.012, "steel");
+  t.add(rbox(0.05, 0.07, 0.05, 6e-3), "steel", 0, -0.165, 0);
+  t.add(rbox(0.2, 0.17, 0.17, 0.02), "yellow", 0, -0.275, 0);
+  t.add(cyl(0.078, 0.17, 32), "graphite", 0.175, -0.275, 0, 0, 0, PI / 2);
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * PI * 2;
+    t.add(box(0.15, 0.012, 4e-3), "graphite", 0.175, -0.275 + Math.sin(a) * 0.082, Math.cos(a) * 0.082, -a + PI / 2);
+  }
+  t.add(rbox(0.09, 0.14, 0.14, 0.012), "graphite", -0.14, -0.275, 0);
+  t.add(turned([[0, 0], [0.05, 0], [0.062, 0.1], [0.055, 0.1]], 26), "plastic", 0.05, -0.47, -0.02);
+  t.add(pipe([[-0.14, -0.34, 0.04], [-0.15, -0.8, 0.05], [-0.14, -1.35, 0.05]], 7e-3, 8, 30), "rubber");
+  t.add(rbox(0.055, 0.17, 0.045, 0.012), "plasticAmber", -0.14, -1.43, 0.05);
+  for (let i = 0; i < 4; i++) t.add(cyl(0.011, 0.012, 18), i === 0 ? "plasticRed" : "plastic", -0.14, -1.375 - i * 0.033, 0.075, PI / 2);
+  t.build(trolley);
+  const swing = new THREE9.Group();
+  swing.position.y = -0.36;
+  trolley.add(swing);
+  return { group: root, trolley, swing };
+}
+function buildHook() {
+  const b = new Builder();
+  b.add(rbox(0.066, 0.085, 0.046, 0.01), "yellow", 0, 0, 0);
+  for (const s of [-1, 1]) b.bolt("cap", 0, 0, 0.0225 * s, [0, 0, s], 0.022, "steel");
+  b.add(cyl(0.014, 0.04, 20), "steel", 0, -0.058, 0);
+  const pts = [[0, -0.072, 0], [4e-3, -0.092, 0]];
+  for (let i = 0; i <= 10; i++) {
+    const a = 1.15 - i / 10 * 4.35;
+    pts.push([Math.cos(a) * 0.036 - 2e-3, -0.138 + Math.sin(a) * 0.036, 0]);
+  }
+  b.add(pipe(pts, 0.0105, 14, 60), "steel");
+  b.add(rbox(6e-3, 0.055, 0.014, 2e-3), "steel", -0.022, -0.108, 0, 0, 0, -0.42);
+  return b.build();
+}
+
+// src/world/tools.js
+import * as THREE10 from "three";
+function spanner(b, s, x, top, z) {
+  const L = s * 9.2 + 0.055, t = s * 0.36, y0 = top - s * 0.85;
+  const ring = new THREE10.Shape();
+  ring.absarc(0, 0, s * 0.84, 0, PI * 2, false);
+  const p = new THREE10.Path();
+  for (let i = 0; i <= 24; i++) {
+    const a = -(i / 24) * PI * 2, r = s * (i % 2 ? 0.53 : 0.585);
+    p[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ring.holes.push(p);
+  b.add(ext(ring, t * 1.35, t * 0.18, 20), "chrome", x, y0, z);
+  const y1 = y0 - L + s, w = s * 0.62;
+  b.add(ext(poly([[-w / 2, y0 - s * 0.78], [-w * 0.62, y1 + s * 0.8], [w * 0.62, y1 + s * 0.8], [w / 2, y0 - s * 0.78]]), t * 0.8, t * 0.22), "chrome", x, 0, z);
+  const R = s * 1.06, a0 = Math.asin(s / 2 / R), jaw = new THREE10.Shape();
+  jaw.absarc(0, 0, R, a0, PI * 2 - a0, false).lineTo(-s * 0.12, -s / 2).lineTo(-s * 0.42, 0).lineTo(-s * 0.12, s / 2).closePath();
+  b.add(ext(jaw, t * 1.1, t * 0.18, 18), "chrome", x, y1, z, 0, 0, -PI / 2 + 0.26);
+  b.add(cyl(28e-4, 0.03, 10), "blackOxide", x, y0 + s * 0.42, z - 6e-3, PI / 2);
+}
+function buildSpanners() {
+  const b = new Builder();
+  [8, 10, 11, 12, 13, 14, 16, 17, 19, 22, 24].forEach((mm, i) => spanner(b, mm / 1e3, -0.3 + i * 0.054 + i * i * 9e-4, 0, 0));
+  return b.build();
+}
+function buildSockets() {
+  const b = new Builder();
+  b.add(rbox(0.52, 0.022, 0.012, 2e-3), "plasticRed", 0, 0, -4e-3);
+  [8, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 24].forEach((mm, i) => {
+    const s = mm / 1e3, r = Math.max(95e-4, s * 0.7), x = -0.235 + i * 0.0405 + i * i * 3e-4;
+    b.add(turned([[9e-3, 0], [r, 0], [r, 0.016], [r * 0.95, 0.018], [r, 0.02], [r, 0.036], [r * 0.93, 0.038], [s * 0.56, 0.038], [s * 0.54, 0.024], [0, 0.024]], 26), "chrome", x, 0, 2e-3, PI / 2);
+    b.add(cyl(s * 0.56, 6e-4, 6), "blackOxide", x, 0, 0.027, PI / 2);
+  });
+  const y = -0.085;
+  b.add(ext(new THREE10.Shape().absarc(0, 0, 0.0215, 0, PI * 2, false), 0.022, 3e-3, 24), "chrome", -0.13, y, 4e-3);
+  b.add(cyl(0.012, 4e-3, 24), "blackOxide", -0.13, y, 0.016, PI / 2);
+  b.add(rbox(0.0127, 0.0127, 0.014, 15e-4), "machined", -0.13, y, 0.021);
+  b.add(rbox(0.09, 0.013, 0.011, 3e-3), "chrome", -0.07, y, 4e-3);
+  b.add(turned([[0, 0], [0.011, 1e-3], [0.0145, 0.012], [0.0125, 0.05], [0.0145, 0.1], [0.01, 0.113], [0, 0.114]], 24), "rubber", -0.028, y, 4e-3, 0, 0, -PI / 2);
+  for (const [x, l] of [[0.13, 0.07], [0.205, 0.045]]) {
+    b.add(cyl(65e-4, l, 18), "chrome", x, y, 4e-3, 0, 0, PI / 2);
+    b.add(cyl(0.0105, 0.022, 20), "chrome", x - l / 2 - 8e-3, y, 4e-3, 0, 0, PI / 2);
+    b.add(box(0.011, 0.0125, 0.0125), "machined", x + l / 2 + 4e-3, y, 4e-3);
+  }
+  return b.build();
+}
+function buildTorqueWrench() {
+  const b = new Builder(), h = (a) => [0, 0, 0, 0, 0, -PI / 2].map((v, i) => v + (a[i] || 0));
+  b.add(turned([[0, 0], [95e-4, 0], [95e-4, 0.3], [0, 0.3]], 24), "chrome", ...h([-0.17]));
+  b.add(turned([[0, 0], [0.013, 0], [0.0155, 6e-3], [0.0155, 0.118], [0.0135, 0.126], [0, 0.126]], 24), "blackOxide", ...h([0.125]));
+  for (let i = 0; i < 15; i++) b.add(torus(0.0155, 11e-4, 24, 6), "rubber", 0.138 + i * 72e-4, 0, 0, 0, PI / 2);
+  b.add(cyl(0.012, 0.014, 20), "plasticRed", 0.259, 0, 0, 0, 0, PI / 2);
+  b.add(rbox(0.052, 8e-3, 4e-3, 1e-3), "white", 0.082, 0, 85e-4);
+  for (let i = 0; i < 9; i++) b.add(box(7e-4, i % 2 ? 3e-3 : 55e-4, 2e-4), "rubber", 0.06 + i * 55e-4, 0, 0.0107);
+  b.add(cyl(0.0135, 0.016, 24), "machined", 0.117, 0, 0, 0, 0, PI / 2);
+  b.add(ext(new THREE10.Shape().absarc(0, 0, 0.022, 0, PI * 2, false), 0.024, 3e-3, 24), "chrome", -0.198, 0, 0);
+  b.add(rbox(0.032, 0.017, 0.016, 3e-3), "chrome", -0.17, 0, 0);
+  b.add(cyl(0.013, 3e-3, 24), "blackOxide", -0.198, 0, 0.0125, PI / 2);
+  b.add(rbox(0.0127, 0.0127, 0.016, 15e-4), "machined", -0.198, 0, 0.02);
+  for (const x of [-0.12, 0.17]) b.add(pipe([[x, 0.012, -0.012], [x, -0.014, -0.01], [x, -0.016, 0.012], [x, -4e-3, 0.018]], 25e-4, 8), "steel");
+  return b.build();
+}
+function buildScrewdrivers() {
+  const b = new Builder();
+  b.add(rbox(0.36, 0.014, 0.036, 3e-3), "steel", 0, 0, 0.012);
+  [[32e-4, 0.09, "r"], [4e-3, 0.11, "r"], [5e-3, 0.13, "r"], [36e-4, 0.1, "a"], [45e-4, 0.12, "a"], [55e-4, 0.15, "a"]].forEach(([r, l, k], i) => {
+    const x = -0.145 + i * 0.058, z = 0.014, s = 0.8 + r * 60, mat = k === "r" ? "plasticRed" : "plasticAmber";
+    b.add(turned([[0, 0], [85e-4 * s, 2e-3], [0.0125 * s, 0.018], [0.0108 * s, 0.034], [0.0142 * s, 0.062], [0.0142 * s, 0.092], [9e-3 * s, 0.104], [0, 0.106]], 10), mat, x, 8e-3, z);
+    b.add(cyl(85e-4 * s, 8e-3, 20), "rubber", x, 0.012, z);
+    b.add(cyl(r, l, 14), "chrome", x, 4e-3 - l / 2, z);
+    if (k === "r") b.add(rbox(r * 3.2, 0.014, r * 0.7, 4e-4), "blackOxide", x, -l - 1e-3, z);
+    else b.add(cyl(r, 0.012, 4, r * 0.25), "blackOxide", x, -l - 1e-3, z);
+  });
+  return b.build();
+}
+function buildHammers() {
+  const b = new Builder();
+  const shaft = (x, l, mat = "ash") => b.add(turned([[0, 0], [0.0135, 3e-3], [0.016, 0.05], [0.0125, l * 0.55], [0.01, l - 0.05], [0.011, l], [0, l]], 18), mat, x, -l, 4e-3);
+  shaft(-0.13, 0.31);
+  b.add(turned([[0, 0], [0.0145, 0], [0.0155, 2e-3], [0.0155, 0.018], [0.0115, 0.026], [0.0125, 0.05], [0.0115, 0.062], [0.0142, 0.074], [0.0142, 0.082], [0.0118, 0.092], [6e-3, 0.098], [0, 0.099]], 28), "steel", -0.182, -4e-3, 4e-3, 0, 0, -PI / 2);
+  shaft(0, 0.29);
+  b.add(cyl(0.0165, 0.05, 28), "blackOxide", 0, -4e-3, 4e-3, 0, 0, PI / 2);
+  for (const s of [-1, 1]) b.add(cyl(0.0185, 0.028, 28), "copper", 0.037 * s, -4e-3, 4e-3, 0, 0, PI / 2);
+  shaft(0.145, 0.3);
+  b.add(turned([[0, 0], [0.027, 0], [0.03, 4e-3], [0.026, 0.045], [0.03, 0.086], [0.027, 0.09], [0, 0.09]], 30), "rubber", 0.1, -4e-3, 4e-3, 0, 0, -PI / 2);
+  for (const x of [-0.13, 0, 0.145]) for (const s of [-1, 1]) b.add(cyl(3e-3, 0.05, 10), "steel", x + 0.02 * s, -0.036, -4e-3, PI / 2);
+  return b.build();
+}
+function buildMultimeter(displayMat, faceMat) {
+  const b = new Builder();
+  b.add(rbox(0.088, 0.03, 0.18, 0.01), "plasticAmber", 0, 0.017, 0);
+  b.add(rbox(0.074, 8e-3, 0.164, 4e-3), "plastic", 0, 0.031, 0);
+  b.add(turned([[0.02, 0], [0.0195, 7e-3], [0.017, 8e-3], [0, 8e-3]], 30), "blackOxide", 0, 0.035, 0.018);
+  b.add(rbox(4e-3, 4e-3, 0.026, 1e-3), "white", 0, 0.0435, 0.018);
+  for (const [x, m] of [[-0.022, "plasticRed"], [0, "rubber"], [0.022, "plasticRed"]]) {
+    b.add(torus(52e-4, 14e-4, 18, 8), m, x, 0.0355, 0.068, PI / 2);
+    b.add(cyl(4e-3, 1e-3, 14), "rubber", x, 0.0353, 0.068);
+  }
+  for (let i = 0; i < 4; i++) b.add(rbox(0.012, 3e-3, 7e-3, 15e-4), "plasticGrey", -0.024 + i * 0.016, 0.036, -0.017);
+  for (const [x, m, d] of [[0, "rubber", 1], [0.022, "plasticRed", -1]]) {
+    b.add(cyl(6e-3, 0.026, 14), m, x, 0.047, 0.068);
+    b.add(pipe([[x, 0.06, 0.068], [x + 0.01, 0.07, 0.085], [x + 0.06, 0.012, 0.115], [0.12, 5e-3, 0.05 * d], [0.15, 5e-3, -0.06], [0.115, 7e-3, -0.1 - 0.03 * d]], 21e-4, 8, 60), m);
+    b.add(cyl(45e-4, 0.085, 12), m, 0.1, 7e-3, -0.125 - 0.03 * d, 0, 0, PI / 2);
+    b.add(cyl(12e-4, 0.018, 8), "chrome", 0.048, 7e-3, -0.125 - 0.03 * d, 0, 0, PI / 2);
+  }
+  const g = b.build();
+  const face = new THREE10.Mesh(new THREE10.PlaneGeometry(0.072, 0.105), faceMat);
+  face.rotation.x = -PI / 2;
+  face.position.set(0, 0.03535, 0.018);
+  g.add(face);
+  const lcd = new THREE10.Mesh(new THREE10.PlaneGeometry(0.058, 0.032), displayMat);
+  lcd.rotation.x = -PI / 2;
+  lcd.position.set(0, 0.0357, -0.052);
+  g.add(lcd);
+  return g;
+}
+function buildSoldering(displayMat) {
+  const b = new Builder();
+  b.add(rbox(0.13, 0.1, 0.15, 8e-3), "graphite", 0, 0.056, 0);
+  b.add(rbox(0.118, 0.086, 4e-3, 3e-3), "plastic", 0, 0.056, 0.0755);
+  b.add(turned([[0.011, 0], [0.0105, 0.012], [9e-3, 0.013], [0, 0.013]], 24), "blackOxide", -0.03, 0.03, 0.0775, PI / 2);
+  b.add(rbox(0.018, 0.012, 6e-3, 2e-3), "plasticRed", 0.036, 0.03, 0.079);
+  for (const x of [-0.05, 0.05]) for (const z of [-0.06, 0.06]) b.add(cyl(8e-3, 8e-3, 12), "rubber", x, 4e-3, z);
+  b.add(rbox(0.1, 0.014, 0.13, 4e-3), "blackOxide", 0.145, 7e-3, 0.01);
+  b.add(rbox(0.07, 0.01, 0.045, 4e-3), "plasticAmber", 0.145, 0.017, 0.045);
+  const coil = [];
+  for (let i = 0; i <= 90; i++) {
+    const a = i / 90 * PI * 2 * 9, r = 0.011 + 5e-3 * (i / 90);
+    coil.push([Math.cos(a) * r, i / 90 * 0.085, Math.sin(a) * r]);
+  }
+  b.add(pipe(coil, 11e-4, 6, 260), "chrome", 0.145, 0.035, -0.035, 0.95, 0, 0);
+  b.add(rbox(0.012, 0.04, 0.012, 2e-3), "steel", 0.145, 0.03, -0.045);
+  const ax = Math.sin(0.95), ay = Math.cos(0.95), at = (d) => [0.145, 0.035 + ay * d, -0.035 + ax * d];
+  b.rod(at(0), at(0.075), 32e-4, "chrome");
+  b.rod(at(-0.018), at(0), 16e-4, "copper");
+  b.rod(at(0.075), at(0.115), 85e-4, "rubber", 20);
+  b.rod(at(0.115), at(0.2), 0.0105, "plasticBlue", 20);
+  const e = at(0.2);
+  b.add(pipe([e, [0.145, e[1] + 0.012, e[2] + 0.02], [0.11, 0.02, e[2] + 0.02], [0.03, 5e-3, 0.13], [-0.03, 0.02, 0.095], [-0.045, 0.03, 0.078]], 32e-4, 8, 60), "rubber");
+  const g = b.build();
+  const lcd = new THREE10.Mesh(new THREE10.PlaneGeometry(0.082, 0.034), displayMat);
+  lcd.position.set(0, 0.074, 0.0778);
+  g.add(lcd);
+  return g;
+}
+function buildPliers() {
+  const b = new Builder();
+  [["plasticRed", 0.05, 0.01], ["plasticBlue", 0.075, 6e-3], ["plasticAmber", 0.036, 0.013]].forEach(([m, nose, w], i) => {
+    const x = -0.1 + i * 0.1;
+    for (const s of [-1, 1]) {
+      b.add(ext(poly([[0, 0], [w * 1.5, 2e-3], [w * 0.55, nose], [4e-4, nose]].map(([a, c]) => [a * s, c])), 0.01, 12e-4), "steel", x + 4e-4 * s, 8e-3, 0);
+      b.add(pipe([[x + 3e-3 * s, 0, 0], [x + 0.013 * s, -0.022, 0], [x + 0.024 * s, -0.06, 0], [x + 0.021 * s, -0.115, 0], [x + 0.025 * s, -0.14, 0]], 68e-4, 10, 40), m);
+    }
+    b.add(cyl(0.0135, 0.013, 26), "steel", x, 0, 0, PI / 2);
+    b.add(cyl(5e-3, 0.015, 18), "machined", x, 0, 0, PI / 2);
+  });
+  return b.build();
+}
+function buildAdjustables() {
+  const b = new Builder();
+  [0.8, 1, 1.25].forEach((k, i) => {
+    const x = -0.1 + i * 0.105, S = (p) => p.map(([a, c]) => [a * k, c * k]);
+    b.add(ext(poly(S([[-0.01, -0.03], [-0.0125, -0.165], [0.0125, -0.165], [0.01, -0.03]])), 7e-3 * k, 15e-4), "chrome", x, 0, 0);
+    b.add(cyl(0.0125 * k, 9e-3 * k, 26), "chrome", x, -0.165 * k, 0, PI / 2);
+    b.add(cyl(5e-3 * k, 94e-4 * k, 18), "blackOxide", x, -0.165 * k, 0, PI / 2);
+    b.add(ext(poly(S([[-0.012, -0.034], [0.012, -0.034], [0.027, -0.012], [0.027, -2e-3], [-4e-3, -2e-3], [-4e-3, 0.03], [-0.012, 0.03], [-0.021, 0.01], [-0.021, -0.012]])), 0.013 * k, 15e-4), "chrome", x, 0, 0);
+    b.add(ext(poly(S([[0.013, 0], [0.024, 0], [0.022, 0.026], [0.013, 0.028]])), 0.011 * k, 1e-3), "steel", x, 0, 0);
+    for (let j = 0; j < 5; j++) b.add(cyl(52e-4 * k, 14e-4 * k, 16), "steel", x + (6e-3 + j * 26e-4) * k, -0.013 * k, 35e-4 * k, 0, 0, PI / 2);
+  });
+  return b.build();
+}
+function buildHacksaw() {
+  const b = new Builder();
+  b.add(pipe([[-0.165, -0.06, 0], [-0.165, 0.028, 0], [-0.15, 0.045, 0], [0.11, 0.045, 0], [0.135, 0.03, 0], [0.15, -0.03, 0]], 65e-4, 12, 90), "chrome");
+  b.add(rbox(0.318, 0.0125, 1e-3, 3e-4), "blackOxide", -8e-3, -0.062, 4e-3);
+  b.add(rbox(0.318, 2e-3, 16e-4, 3e-4), "steel", -8e-3, -0.0685, 4e-3);
+  for (const x of [-0.163, 0.147]) {
+    b.add(rbox(0.018, 0.022, 0.012, 3e-3), "steel", x, -0.06, 0);
+    b.add(cyl(3e-3, 0.012, 10), "chrome", x, -0.062, 6e-3, PI / 2);
+  }
+  const s = new THREE10.Shape();
+  s.moveTo(0.142, 0.03).lineTo(0.172, 0.024).bezierCurveTo(0.205, 0, 0.215, -0.07, 0.2, -0.105).lineTo(0.168, -0.098).lineTo(0.15, -0.04).closePath();
+  s.holes.push(hole(0.18, -0.03, 0.012));
+  b.add(ext(s, 0.026, 5e-3, 16), "plasticRed", 0, 0, 0);
+  return b.build();
+}
+function buildClamps() {
+  const b = new Builder();
+  [0.75, 1, 1.3].forEach((k, i) => {
+    const x = -0.19 + i * 0.155 + i * i * 0.012, c = new THREE10.Shape();
+    c.moveTo(-0.03 * k, 0).lineTo(0.04 * k, 0).lineTo(0.04 * k, -0.012 * k).lineTo(-0.014 * k, -0.017 * k).lineTo(-0.014 * k, -0.088 * k).lineTo(0.018 * k, -0.09 * k).lineTo(0.04 * k, -0.088 * k).lineTo(0.04 * k, -0.106 * k).lineTo(-0.024 * k, -0.106 * k).lineTo(-0.032 * k, -0.096 * k).closePath();
+    b.add(ext(c, 0.012 * k, 25e-4), "plasticBlue", x, 0, 0);
+    b.add(cyl(48e-4 * k, 0.09 * k, 16), "steel", x + 0.03 * k, -0.098 * k, 0);
+    for (let j = 0; j < 14; j++) b.add(torus(48e-4 * k, 7e-4 * k, 16, 6), "steel", x + 0.03 * k, (-0.112 - j * 22e-4) * k, 0, PI / 2);
+    b.add(turned([[0, 0], [9e-3 * k, 0], [0.01 * k, 6e-3 * k], [5e-3 * k, 0.01 * k], [0, 0.01 * k]].map((q) => q), 22), "machined", x + 0.03 * k, -0.06 * k, 0);
+    b.add(cyl(26e-4 * k, 0.048 * k, 12), "steel", x + 0.03 * k, -0.138 * k, 0, 0, 0, PI / 2);
+    for (const s of [-1, 1]) b.add(cyl(42e-4 * k, 5e-3 * k, 14), "steel", x + (0.03 + 0.024 * s) * k, -0.138 * k, 0, 0, 0, PI / 2);
+  });
+  return b.build();
+}
+function buildCaliper() {
+  const b = new Builder();
+  b.add(rbox(0.235, 0.016, 35e-4, 6e-4), "machined", 0.02, 0, 0);
+  for (let i = 0; i <= 75; i++) b.add(box(35e-5, i % 5 ? 32e-4 : i % 10 ? 46e-4 : 6e-3, 2e-4), "rubber", -0.052 + i * 2e-3, -5e-3, 19e-4);
+  b.add(ext(poly([[-0.098, 8e-3], [-0.098, -8e-3], [-0.092, -0.048], [-0.0875, -0.05], [-0.0875, 0.022], [-0.09, 0.024], [-0.094, 8e-3]]), 36e-4, 4e-4), "machined", 0, 0, 0);
+  b.add(ext(poly([[-0.0675, 0.022], [-0.065, 0.024], [-0.06, 0.012], [-0.012, 0.012], [-0.012, -0.013], [-0.06, -0.013], [-0.063, -0.048], [-0.0675, -0.05]]), 68e-4, 6e-4), "steel", 0, 0, 0);
+  b.add(rbox(0.036, 45e-4, 4e-4, 1e-4), "white", -0.036, -92e-4, 36e-4);
+  for (let i = 0; i <= 10; i++) b.add(box(3e-4, i % 5 ? 22e-4 : 36e-4, 2e-4), "rubber", -0.052 + i * 32e-4, -85e-4, 39e-4);
+  b.add(cyl(45e-4, 6e-3, 18), "steel", -0.03, 0.0145, 0, 0, 0, 0);
+  b.add(torus(65e-4, 2e-3, 20, 8), "steel", -0.018, -0.0155, 1e-3);
+  return b.build();
+}
+
+// src/world/parts.js
+import * as THREE11 from "three";
+var M = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE11.Matrix4().compose(V(x, y, z), new THREE11.Quaternion().setFromEuler(new THREE11.Euler(rx, ry, rz)), V(1, 1, 1));
+var across = (x, y = 0, z = 0, roll = 0) => M(x, y, z).multiply(new THREE11.Matrix4().makeRotationX(roll)).multiply(new THREE11.Matrix4().makeRotationY(PI / 2));
+function bore(r, h, seg = 40) {
+  const g = tubeWall(r, h, seg), n = g.attributes.normal, i = g.index;
+  for (let k = 0; k < n.count; k++) n.setXYZ(k, -n.getX(k), -n.getY(k), -n.getZ(k));
+  for (let k = 0; k < i.count; k += 3) {
+    const t = i.getX(k);
+    i.setX(k, i.getX(k + 1));
+    i.setX(k + 1, t);
+  }
+  return g;
+}
+var I4 = { bore: 0.086, stroke: 0.086, pitch: 0.096, rod: 0.145, deck: 0.215 };
+function buildBlock() {
+  const b = new Builder(), L = 0.44, xs = [-1.5, -0.5, 0.5, 1.5].map((k) => k * I4.pitch), R = I4.bore / 2;
+  const bores = () => xs.map((x) => hole(x, 0, R + 3e-3));
+  const bank = roundRect(L, 0.172, 0.018);
+  bank.holes.push(...bores());
+  b.add(ext(bank, 0.155, 2e-3, 20), "castIron", 0, 0.1355, 0, PI / 2);
+  const deck = roundRect(L - 4e-3, 0.168, 0.016);
+  deck.holes.push(...xs.map((x) => hole(x, 0, R + 12e-4)));
+  const studs = [-2, -1, 0, 1, 2].flatMap((k) => [[k * I4.pitch, 0.069], [k * I4.pitch, -0.069]]).map(([x, z]) => [x * 0.985, z]);
+  const water = xs.flatMap((x) => [[x - 0.022, 0.058], [x + 0.022, 0.058], [x - 0.022, -0.058], [x + 0.022, -0.058]]);
+  for (const [x, z] of studs) deck.holes.push(hole(x, z, 56e-4));
+  for (const [x, z] of water) deck.holes.push(hole(x, z, 42e-4));
+  b.add(ext(deck, 3e-3, 0, 24), "ground", 0, 0.2135, 0, PI / 2);
+  for (const [x, z] of [...studs, ...water]) b.add(cyl(7e-3, 6e-4, 12), "rubber", x, 0.2128, z);
+  for (const x of xs) {
+    b.add(bore(R, 0.158, 48), "honed", x, 0.1355, 0);
+    b.add(torus(R + 9e-4, 7e-4, 48, 6), "chrome", x, 0.2151, 0, PI / 2);
+  }
+  const wall = (s) => poly([[0.074 * s, 0.075], [0.086 * s, 0.075], [0.088 * s, 0.05], [0.116 * s, 0.01], [0.118 * s, -0.055], [0.106 * s, -0.055], [0.105 * s, 6e-3], [0.076 * s, 0.046]]);
+  for (const s of [-1, 1]) b.addM(ext(wall(s), L, 1e-3), "castIron", across(0));
+  for (const s of [-1, 1]) {
+    b.add(rbox(L, 0.01, 0.024, 2e-3), "castIron", 0, -0.05, 0.117 * s);
+    b.add(box(L - 3e-3, 8e-4, 0.022), "machined", 0, -0.0556, 0.117 * s);
+    for (let k = -4; k <= 4; k++) b.bolt("hex", k * 0.05, -0.045, 0.1225 * s, [0, 1, 0], 8e-3, "blackOxide", k);
+  }
+  const halfTop = new THREE11.Shape();
+  halfTop.moveTo(-0.106, 0).lineTo(-0.031, 0).absarc(0, 0, 0.031, PI, 0, true).lineTo(0.106, 0).lineTo(0.104, 8e-3).lineTo(0.076, 0.048).lineTo(0.076, 0.062).lineTo(-0.076, 0.062).lineTo(-0.076, 0.048).lineTo(-0.104, 8e-3).closePath();
+  const cap = new THREE11.Shape();
+  cap.moveTo(-0.055, -1e-3).lineTo(-0.055, -0.028).lineTo(-0.036, -0.046).lineTo(0.036, -0.046).lineTo(0.055, -0.028).lineTo(0.055, -1e-3).lineTo(0.031, -1e-3).absarc(0, 0, 0.031, 0, -PI, true).closePath();
+  for (let k = -2; k <= 2; k++) {
+    const x = k * I4.pitch * 0.995;
+    b.addM(ext(halfTop, 0.022, 1e-3, 16), "castIron", across(x));
+    b.addM(ext(cap, 0.021, 2e-3, 16), "castIron", across(x));
+    b.add(bore(0.0305, 0.02, 32), "machined", x, 0, 0, 0, 0, PI / 2);
+    for (const s of [-1, 1]) b.bolt("hex", x, -0.029, 0.045 * s, [0, -1, 0], 0.014, "blackOxide", 0.3);
+  }
+  for (const s of [-1, 1]) {
+    for (const x of [-0.096, 0, 0.096]) {
+      b.add(turned([[0.0245, 0], [0.0245, 4e-3], [0.0215, 45e-4], [0.0205, 15e-4], [0, 8e-4]], 30), "steel", x, 0.128, 0.0858 * s, PI / 2 * s);
+      b.add(torus(0.026, 22e-4, 30, 8), "castIron", x, 0.128, 0.0862 * s);
+    }
+    for (const x of [-0.19, -0.144, -0.048, 0.048, 0.144, 0.19]) b.add(rbox(7e-3, 0.12, 0.012, 3e-3), "castIron", x, 0.135, 0.087 * s);
+    b.add(rbox(L - 0.02, 9e-3, 0.012, 3e-3), "castIron", 0, 0.19, 0.087 * s);
+    b.add(rbox(L - 0.02, 9e-3, 0.012, 3e-3), "castIron", 0, 0.078, 0.088 * s);
+    for (const [x, y] of [[-0.03, 0.03], [0.03, 0.03], [0, 0.055]]) {
+      b.add(cyl(0.012, 0.03, 18), "castIron", x + 0.07, y, 0.103 * s, PI / 2);
+      b.add(cyl(95e-4, 0.031, 18), "machined", x + 0.07, y, 0.1032 * s, PI / 2);
+      b.add(cyl(45e-4, 0.0316, 12), "rubber", x + 0.07, y, 0.1032 * s, PI / 2);
+    }
+  }
+  b.add(cyl(0.038, 0.028, 32), "castIron", -0.12, 0.035, 0.108, PI / 2);
+  b.add(cyl(0.035, 2e-3, 32), "machined", -0.12, 0.035, 0.1225, PI / 2);
+  b.add(cyl(0.01, 0.024, 18), "steel", -0.12, 0.035, 0.132, PI / 2);
+  const front = poly([[-0.086, 0.21], [-0.086, 0.06], [-0.116, 0.01], [-0.116, -0.05], [-0.05, -0.05], [0.05, -0.05], [0.116, -0.05], [0.116, 0.01], [0.086, 0.06], [0.086, 0.21]], [hole(0, 0, 0.033), hole(-0.05, 0.1, 0.017)]);
+  b.addM(ext(front, 0.01, 1e-3, 20), "castIron", across(L / 2 + 4e-3));
+  b.addM(ext(poly([[-0.082, 0.206], [-0.082, 0.06], [-0.11, 8e-3], [-0.11, -0.045], [0.11, -0.045], [0.11, 8e-3], [0.082, 0.06], [0.082, 0.206]], [hole(0, 0, 0.035), hole(-0.05, 0.1, 0.019), hole(0, 0.13, 0.03)]), 15e-4, 0, 20), "ground", across(L / 2 + 98e-4));
+  for (const [z, y] of [[-0.072, 0.19], [0.072, 0.19], [-0.072, 0.1], [0.072, 0.1], [-0.1, -0.03], [0.1, -0.03], [-0.095, 0.02], [0.095, 0.02]]) b.bolt("hex", L / 2 + 0.0105, y, z, [1, 0, 0], 0.01, "steel", y * 40);
+  const bell = new THREE11.Shape();
+  bell.moveTo(-0.15, -0.055).lineTo(0.15, -0.055).lineTo(0.158, 0.03).lineTo(0.125, 0.15).lineTo(0.082, 0.206).lineTo(-0.082, 0.206).lineTo(-0.125, 0.15).lineTo(-0.158, 0.03).closePath();
+  bell.holes.push(hole(0, 0, 0.05));
+  b.addM(ext(bell, 0.014, 2e-3, 24), "castIron", across(-L / 2 - 6e-3));
+  return b.build();
+}
+var crankWeb = () => {
+  const s = new THREE11.Shape(), p = 0.03, off = I4.stroke / 2;
+  s.moveTo(p, off).absarc(0, off, p, 0, PI, false).lineTo(-0.036, 4e-3);
+  s.absarc(0, 0, 0.073, PI * 1.1, PI * 1.9, false).lineTo(0.036, 4e-3).closePath();
+  return s;
+};
+function buildCrank() {
+  const b = new Builder(), throws = [0, PI, PI, 0];
+  const main = (x, len) => b.add(turned([[0, -len / 2], [0.0275, -len / 2], [0.0285, -len / 2 + 1e-3], [0.0285, len / 2 - 1e-3], [0.0275, len / 2], [0, len / 2]], 36), "machined", x, 0, 0, 0, 0, PI / 2);
+  for (let k = -2; k <= 2; k++) main(k * I4.pitch, 0.034);
+  throws.forEach((a, i) => {
+    const x = (i - 1.5) * I4.pitch, r = I4.stroke / 2;
+    b.add(cyl(0.0235, 0.03, 36), "machined", x, r * Math.cos(a), r * Math.sin(a), 0, 0, PI / 2);
+    for (const s of [-1, 1]) {
+      b.addM(ext(crankWeb(), 0.017, 2e-3, 20), "blackOxide", across(x + s * 0.0225, 0, 0, a));
+      b.add(cyl(25e-4, 4e-4, 10), "rubber", x, (r + 0.0236) * Math.cos(a), (r + 0.0236) * Math.sin(a), a);
+    }
+  });
+  b.add(turned([[0, 0], [0.024, 0], [0.024, 0.02], [0.019, 0.022], [0.019, 0.072], [0.0175, 0.074], [0, 0.074]], 32), "machined", 0.208, 0, 0, 0, 0, -PI / 2);
+  b.add(box(0.03, 5e-3, 6e-3), "blackOxide", 0.255, 0.0185, 0);
+  b.add(cyl(0.04, 0.014, 40), "machined", -0.215, 0, 0, 0, 0, PI / 2);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * PI * 2;
+    b.add(cyl(45e-4, 6e-4, 12), "rubber", -0.2224, 0.03 * Math.cos(a), 0.03 * Math.sin(a), 0, 0, PI / 2);
+  }
+  return b.build();
+}
+function addPistonRod(b, x, y, z, yaw, tilt = 0) {
+  const at = M(x, y, z, 0, yaw, 0), T = (g2, m, ...a) => b.addM(g2, m, at.clone().multiply(M(...a)));
+  const R = 0.0426, g = 0.0392;
+  T(turned([[0.036, -0.03], [0.0418, -0.03], [R, -0.022], [R, 5e-3], [g, 5e-3], [g, 85e-4], [R, 85e-4], [R, 0.0125], [g, 0.0125], [g, 0.0145], [R, 0.0145], [R, 0.019], [g, 0.019], [g, 0.021], [R, 0.021], [0.0423, 0.029], [0.0415, 0.03], [0.033, 0.03], [0.03, 0.0275], [0, 0.0275]], 48), "castAlu", 0, 0, 0);
+  T(bore(0.036, 0.028, 32), "castAlu", 0, -0.016, 0);
+  for (const [yy, h] of [[0.0197, 13e-4], [0.0135, 14e-4], [675e-5, 26e-4]]) T(turned([[0.0385, -h / 2], [0.043, -h / 2], [0.043, h / 2], [0.0385, h / 2]], 48), "chrome", 0, yy, 0);
+  T(cyl(0.0105, 0.0848, 24), "machined", 0, -4e-3, 0, PI / 2);
+  for (const s of [-1, 1]) T(torus(0.0112, 9e-4, 24, 6), "blackOxide", 0, -4e-3, 0.0419 * s);
+  const rod = at.clone().multiply(M(0, -4e-3, 0, 0, 0, tilt)), RT = (g2, m, ...a) => b.addM(g2, m, rod.clone().multiply(M(...a)));
+  const L = I4.rod, ring = (r1, r2) => {
+    const s = new THREE11.Shape();
+    s.absarc(0, 0, r1, 0, PI * 2, false);
+    s.holes.push(hole(0, 0, r2));
+    return s;
+  };
+  RT(ext(ring(0.0172, 0.0106), 0.024, 15e-4, 18), "steel", 0, 0, 0);
+  RT(ext(ring(0.036, 0.0252), 0.024, 15e-4, 24), "steel", 0, -L, 0);
+  RT(ext(poly([[-85e-4, -0.012], [-0.0135, -L + 0.03], [0.0135, -L + 0.03], [85e-4, -0.012]]), 7e-3, 0), "steel", 0, 0, 0);
+  for (const s of [-1, 1]) {
+    RT(ext(poly([[65e-4 * s, -0.012], [0.0105 * s, -0.012], [0.0165 * s, -L + 0.028], [0.0125 * s, -L + 0.028]]), 0.016, 1e-3), "steel", 0, 0, 0);
+    RT(rbox(0.016, 0.04, 0.022, 3e-3), "steel", 0.0365 * s, -L, 0);
+    RT(cyl(52e-4, 0.05, 14), "blackOxide", 0.0375 * s, -L - 1e-3, 0);
+    RT(cyl(78e-4, 7e-3, 6), "blackOxide", 0.0375 * s, -L - 0.0245, 0);
+  }
+  RT(box(0.092, 6e-4, 0.0228), "rubber", 0, -L, 0);
+  RT(bore(0.0246, 0.0225, 32), "copper", 0, -L, 0, PI / 2);
+  return b;
+}
+function buildFlywheel() {
+  const b = new Builder(), N = 116, pts = [];
+  for (let i = 0; i < N; i++) for (const [f, r] of [[0, 0.1395], [0.22, 0.1395], [0.36, 0.1455], [0.64, 0.1455], [0.78, 0.1395]]) {
+    const a = (i + f) / N * PI * 2;
+    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  b.add(ext(poly(pts, [hole(0, 0, 0.128)]), 0.011, 0), "steel", 0, 85e-4, 0, PI / 2);
+  b.add(turned([[0.045, 0], [0.128, 0], [0.13, 2e-3], [0.13, 0.018], [0.1285, 0.02], [0.116, 0.02]], 64), "castIron");
+  b.add(turned([[0.118, 0.02], [0.117, 0.0235], [0.07, 0.0235], [0.069, 0.017]], 64), "machined");
+  b.add(turned([[0.07, 0.017], [0.046, 0.017], [0.045, 0.015], [0.018, 0.015]], 48), "castIron");
+  b.add(bore(0.018, 0.015, 28), "machined", 0, 75e-4, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * PI * 2;
+    b.add(cyl(58e-4, 8e-4, 14), "rubber", 0.03 * Math.cos(a), 0.0152, 0.03 * Math.sin(a));
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * PI * 2;
+    b.add(cyl(42e-4, 8e-4, 12), "rubber", 0.1235 * Math.cos(a), 0.0202, 0.1235 * Math.sin(a));
+  }
+  return b.build();
+}
+
+// src/world/workshop.js
+var deg = (d) => d * PI / 180;
+var LINK = 0.03;
+var MAX_LINKS = 110;
+var Workshop = class {
+  constructor(scene) {
+    this.scene = scene;
+    this.items = /* @__PURE__ */ new Map();
+    this.changed = /* @__PURE__ */ new Set();
+    this.onRelight = null;
+    this.lightsOn = true;
+    this.benchOn = true;
+    this.relight = 0;
+  }
+  item(id, group, info) {
+    group.userData.itemId = id;
+    this.items.set(id, { id, group, ...info });
+    return group;
+  }
+  place(g, x, y, z, ry = 0, parent = this.scene) {
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    parent.add(g);
+    return g;
+  }
+  // Construction is split into steps so the loading bar reports real progress.
+  steps() {
+    return [
+      ["Pouring the floor and raising the walls", () => this.structure()],
+      ["Bolting down the benches", () => this.benches()],
+      ["Hanging the tools", () => this.tools()],
+      ["Mounting the engine block", () => this.stand()],
+      ["Rigging the hoist and door", () => this.lifting()],
+      ["Stocking the shelves", () => this.storage()]
+    ];
+  }
+  structure() {
+    const s = this.scene;
+    s.background = new THREE12.Color(10465467);
+    s.environmentIntensity = 1.15;
+    buildRoom(s);
+    const key = new THREE12.DirectionalLight(16514303, 1.7);
+    key.position.set(0.35, 8, 0.6);
+    key.target.position.set(0, 0, 0);
+    key.castShadow = true;
+    const c = key.shadow.camera;
+    c.left = -6.4;
+    c.right = 6.4;
+    c.top = 5.2;
+    c.bottom = -5.2;
+    c.near = 2;
+    c.far = 13;
+    key.shadow.bias = -4e-4;
+    key.shadow.normalBias = 0.012;
+    key.shadow.radius = 4.5;
+    s.add(key, key.target);
+    const pools = [[-3.7, -0.4], [2.9, -2.3]].map(([x, z]) => {
+      const p = new THREE12.PointLight(16185855, 9, 9, 2);
+      p.position.set(x, 3, z);
+      s.add(p);
+      return p;
+    });
+    const bench = [-2, 0.4].map((x) => {
+      const p = new THREE12.SpotLight(16771528, 6, 4, 1.3, 1, 1.1);
+      p.position.set(x, 2.46, -3.18);
+      p.target.position.set(x, 0.9, -3.75);
+      s.add(p, p.target);
+      return p;
+    });
+    const sun = new THREE12.SpotLight(16771012, 0, 22, 0.3, 0.25, 0);
+    sun.position.set(13.5, 7.4, 2.6);
+    sun.target.position.set(4.2, 0.2, 0.1);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 5;
+    sun.shadow.camera.far = 20;
+    sun.shadow.bias = -6e-4;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 2;
+    s.add(sun, sun.target);
+    this.lights = { key, pools, bench, sun };
+    const fx = buildFixtures(s);
+    this.item("lights", fx.group, {
+      name: "Overhead lights",
+      kind: "Lighting",
+      text: "Six linear LED luminaires hung above the bays. Long, wide sources wrap light around parts and soften shadows, so you can see into a bore without a torch.",
+      facts: [["Fittings", "6 linear LED"], ["Mounting height", "3.4 m"]],
+      view: { t: V(0, 3, 0), th: 0.55, ph: 1.6, fit: 2.2 },
+      controls: [{ type: "toggle", id: "on", label: "Overhead lights", get: () => this.lightsOn, set: (v) => this.setLights(v, this.benchOn) }]
+    });
+  }
+  benches() {
+    const top = 0.92, bx = -0.8, bz = -3.605;
+    this.bench = { x: bx, z: bz, top };
+    this.item("workbench", this.place(buildWorkbench(), bx, 0, bz), {
+      name: "Main workbench",
+      kind: "Bench",
+      text: "Laminated maple on a welded steel frame. Timber is kinder to machined faces than steel: a dropped bearing or a turned journal is less likely to be marked by the bench itself.",
+      facts: [["Top", "55 mm maple"], ["Working height", "920 mm"]],
+      view: { t: V(bx, 1.05, bz + 0.1), th: 0.16, ph: 1.24, fit: 1, wide: 2 },
+      big: true
+    });
+    const v = buildVice();
+    this.vice = { ...v, drive: new Drive(0.035, 0.05, 0.25, 0, 0.12) };
+    this.item("vice", this.place(v.group, bx + 1.86, top, bz + 0.245), {
+      name: "Bench vice",
+      kind: "Workholding",
+      text: "One turn of the screw moves the jaw by one thread pitch, 5 mm here. That small movement per turn is what multiplies the pull of your hand into a clamping force of several tonnes.",
+      facts: [["Jaw width", "130 mm"], ["Screw pitch", "5 mm"]],
+      view: { th: 0.62, ph: 1.12, fit: 0.24 },
+      small: true,
+      controls: [{ type: "slider", id: "jaw", label: "Jaw opening", unit: "mm", min: 0, max: 120, step: 1, get: () => this.vice.drive.target * 1e3, set: (x) => this.vice.drive.set(x / 1e3) }]
+    });
+    const cr = new THREE12.Group(), pad = new Builder();
+    pad.add(rbox(0.62, 6e-3, 0.24, 2e-3), "mat", 0.01, 3e-3, 0);
+    for (const x of [-0.192, 0.192]) {
+      const vb = new THREE12.Shape([[-0.045, 0], [0.045, 0], [0.045, 0.062], [0.034, 0.062], [0, 0.028], [-0.034, 0.062], [-0.045, 0.062]].map(([a, b]) => new THREE12.Vector2(a, b)));
+      const g = new THREE12.ExtrudeGeometry(vb, { depth: 0.024, bevelEnabled: false });
+      g.translate(0, 0, -0.012);
+      g.rotateY(PI / 2);
+      pad.add(g, "machined", x, 6e-3, 0);
+    }
+    pad.build(cr);
+    const crank = buildCrank();
+    crank.position.y = 6e-3 + 0.028 + 0.0285 * Math.SQRT2;
+    crank.rotation.x = 0.9;
+    cr.add(crank);
+    this.crank = { obj: crank, drive: new Drive(0.9, 2.2, 5) };
+    this.item("crank", this.place(cr, bx - 0.42, top, bz + 0.14), {
+      name: "Crankshaft",
+      kind: "Engine part",
+      text: "Turns the push of each piston into rotation. The four crankpins sit in one flat plane, two up and two down, so cylinders 1 and 4 rise together while 2 and 3 fall. The heavy webs opposite each pin balance it.",
+      size: "504 × 146 × 146 mm",
+      facts: [["Stroke", `${I4.stroke * 1e3} mm (twice the throw)`], ["Main journals", "5 × 57 mm"], ["Crankpins", "4 × 47 mm"]],
+      view: { th: 0.35, ph: 1.05, fit: 0.33 },
+      small: true,
+      controls: [{ type: "slider", id: "turn", label: "Turn by hand", unit: "°", min: 0, max: 720, step: 1, get: () => (this.crank.drive.target - 0.9) * 180 / PI, set: (d) => this.crank.drive.set(0.9 + deg(d)) }]
+    });
+    const pistons = new Builder();
+    pistons.add(rbox(0.5, 6e-3, 0.17, 2e-3), "mat", 0, 3e-3, 0);
+    for (let i = 0; i < 4; i++) {
+      const w = new Builder();
+      addPistonRod(w, 0, 0, 0, 0, 0.05 * (i % 2 ? 1 : -1));
+      for (const [mat, list] of w.parts) for (const g of list) {
+        const m = new THREE12.Matrix4().makeTranslation(-0.18 + i * 0.12, 6e-3 + 0.0432, -0.045).multiply(new THREE12.Matrix4().makeRotationX(-PI / 2));
+        pistons.addM(g, mat, m);
+      }
+    }
+    this.item("pistons", this.place(pistons.build(), bx + 0.42, top, bz + 0.16), {
+      name: "Pistons and connecting rods",
+      kind: "Engine part",
+      text: "Three rings ride in the grooves. The top two seal combustion pressure and carry heat to the cylinder wall; the wider bottom ring scrapes oil back down. They are laid out in cylinder order because each one has worn to match its own bore.",
+      size: "85 × 223 × 85 mm each",
+      facts: [["Bore", `${I4.bore * 1e3} mm`], ["Rod length", `${I4.rod * 1e3} mm centre to centre`], ["Rings", "2 compression, 1 oil control"]],
+      view: { th: 0.15, ph: 0.8, fit: 0.3 },
+      small: true
+    });
+    const fly = buildFlywheel(), fg = new THREE12.Group();
+    fly.rotation.x = 0;
+    fly.position.y = 0;
+    fg.add(fly);
+    this.item("flywheel", this.place(fg, bx + 1.12, top, bz + 0.1), {
+      name: "Flywheel",
+      kind: "Engine part",
+      text: "Stores energy from each power stroke and gives it back during the strokes that make none, which smooths the crank speed. The teeth round the rim are where the starter motor engages.",
+      facts: [["Ring gear", "116 teeth"], ["Outer diameter", "291 mm"]],
+      view: { th: 0.25, ph: 0.72, fit: 0.22 },
+      small: true
+    });
+    const ex = -5.58, ez = -0.5, eg = buildElectronicsBench();
+    this.item("ebench", this.place(eg, ex, 0, ez, PI / 2), {
+      name: "Electronics bench",
+      kind: "Bench",
+      text: "The blue mat is slightly conductive and earthed, so static drains away through it instead of jumping through a circuit board. A spark too small to feel is enough to kill a chip.",
+      facts: [["Mat", "Static dissipative"], ["Parts drawers", "70"]],
+      view: { t: V(ex + 0.05, 1.12, ez), th: PI / 2 - 0.12, ph: 1.22, fit: 1.05 },
+      big: true
+    });
+    const dmmLcd = new THREE12.MeshStandardMaterial({ color: 9214598, roughness: 0.25 });
+    const dial = canvasTexture(256, 372, (c, w, h) => {
+      c.fillStyle = "#24282b";
+      c.fillRect(0, 0, w, h);
+      c.translate(w / 2, h / 2);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "700 25px Arial";
+      ["OFF", "V~", "V", "mV", "Ω", "A", "mA", "Hz", "°C"].forEach((s, i) => {
+        const a = -PI / 2 + i / 9 * PI * 2;
+        c.fillStyle = i ? "#f1f1ea" : "#f0a92a";
+        c.fillText(s, Math.cos(a) * 103, Math.sin(a) * 103);
+      });
+      c.font = "600 19px Arial";
+      c.fillStyle = "#f1f1ea";
+      c.fillText("10A", -78, 166);
+      c.fillText("COM", 0, 166);
+      c.fillText("VΩ", 78, 166);
+    });
+    const dmm = buildMultimeter(dmmLcd, new THREE12.MeshStandardMaterial({ map: dial, roughness: 0.5 }));
+    this.item("multimeter", this.place(dmm, ex + 0.1, 0.904, ez + 0.02, PI / 2 - 0.12), {
+      name: "Multimeter",
+      kind: "Tool",
+      text: "Measures voltage across two points, current through a circuit, and resistance with the power off. Voltage is read in parallel. Current is read in series, with the meter becoming part of the circuit.",
+      facts: [["Black lead", "COM"], ["Red lead", "VΩ, or 10A for current"]],
+      view: { th: PI / 2 - 0.2, ph: 0.72, fit: 0.17 },
+      small: true
+    });
+    this.iron = new Iron();
+    this.ironLcd = canvasTexture(256, 106, () => {
+    });
+    const sol = buildSoldering(new THREE12.MeshStandardMaterial({ color: 0, emissive: 16777215, emissiveMap: this.ironLcd, emissiveIntensity: 0.9, roughness: 0.2 }));
+    this.item("soldering", this.place(sol, ex - 0.03, 0.904, ez + 0.55, PI / 2 + 0.1), {
+      name: "Soldering station",
+      kind: "Tool",
+      text: "A 70 W element heats a copper tip and a sensor holds it at the set point. Leaded solder melts at 183 °C, but the tip runs far hotter so the joint heats in a second or two, before heat creeps into the part.",
+      facts: [["Element", "70 W"], ["Tip", "Plated copper"]],
+      view: { th: PI / 2 + 0.05, ph: 1.05, fit: 0.22 },
+      small: true,
+      controls: [
+        { type: "toggle", id: "on", label: "Power", get: () => this.iron.on, set: (v2) => {
+          this.iron.on = v2;
+          this.drawIron();
+        } },
+        { type: "slider", id: "set", label: "Set point", unit: "°C", min: 200, max: 450, step: 5, get: () => this.iron.set, set: (v2) => {
+          this.iron.set = v2;
+          this.drawIron();
+        } },
+        { type: "readout", id: "temp", label: "Tip temperature", get: () => `${Math.round(this.iron.T)} °C` }
+      ]
+    });
+    this.drawIron();
+    this.item("stool", this.place(buildStool(), -4.62, 0, -0.72, 0.4), {
+      name: "Workshop stool",
+      kind: "Furniture",
+      text: "Five castors rather than four: with five, the stool stays put when your weight shifts between two of them.",
+      facts: [["Seat height", "670 mm"]],
+      view: { th: 0.9, ph: 1.2, fit: 0.5 }
+    });
+  }
+  tools() {
+    const x = -0.8, y = 1.76, z = -3.985, face = z + 0.03;
+    this.item("toolwall", this.place(buildToolPanel(), x, y, z), {
+      name: "Tool wall",
+      kind: "Storage",
+      text: "Perforated steel on a 25 mm pitch. Each tool has a fixed place, so an empty space shows at a glance what is still inside an engine.",
+      facts: [["Hole pitch", "25 mm"], ["Panel", "4.2 × 1.1 m"]],
+      view: { t: V(x, y, z), th: 0, ph: 1.5, fit: 0.95, wide: 2.05 },
+      big: true
+    });
+    const on = (id, g, px, py, info) => this.item(id, this.place(g, x + px, y + py, face + 0.012), { kind: "Tool", small: true, ...info });
+    on("spanners", buildSpanners(), -1.62, 0.42, {
+      name: "Combination wrenches",
+      text: "The open end slips on from the side. The ring end grips all six corners, so use it for the first crack and the final pull, when a bolt is most likely to round off.",
+      facts: [["Sizes", "8 to 24 mm across flats"], ["Set", "11 pieces"]],
+      view: { th: 0.12, ph: 1.45, fit: 0.36 }
+    });
+    on("sockets", buildSockets(), -0.42, 0.3, {
+      name: "Ratchet and sockets",
+      text: "A socket drops over the bolt head and grips every corner. The ratchet lets the handle swing back without lifting off, which matters when there is only room for a few degrees of movement.",
+      facts: [["Drive", "1/2 inch square"], ["Sizes", "8 to 24 mm"]],
+      view: { t: V(x - 0.42, y + 0.26, face), th: 0.1, ph: 1.4, fit: 0.3 }
+    });
+    on("torque", buildTorqueWrench(), -0.4, 0.03, {
+      name: "Torque wrench",
+      text: "Set a torque on the micrometer collar and the head clicks when you reach it. Tightening a bolt stretches it like a stiff spring, and that stretch is the clamping force. Too little and the joint leaks; too much and the bolt yields.",
+      facts: [["Range", "20 to 200 Nm"], ["Torque", "force × handle length"]],
+      view: { t: V(x - 0.38, y + 0.03, face), th: -0.12, ph: 1.4, fit: 0.28 }
+    });
+    on("screwdrivers", buildScrewdrivers(), 0.55, 0.24, {
+      name: "Screwdrivers",
+      text: "Red handles are flat blades, amber are cross-head. Pick the tip that fills the slot: a loose tip climbs out under load and chews the screw.",
+      facts: [["Flat", "3 sizes"], ["Cross-head", "3 sizes"]],
+      view: { th: 0.15, ph: 1.4, fit: 0.24 }
+    });
+    on("hammers", buildHammers(), 1.52, 0.36, {
+      name: "Hammers",
+      text: "Steel for driving, copper and rubber for persuading. Copper is softer than a machined face, so the hammer takes the dent and the part does not.",
+      facts: [["Ball-pein", "450 g steel"], ["Soft faces", "Copper, rubber"]],
+      view: { th: -0.12, ph: 1.42, fit: 0.28 }
+    });
+    on("adjustables", buildAdjustables(), -0.98, 0.42, {
+      name: "Adjustable wrenches",
+      text: "The worm moves the lower jaw to fit any size. Pull so the load falls on the fixed jaw, and wind it up tight first: the slack in a loose jaw is what rounds corners.",
+      facts: [["Sizes", "150, 200 and 250 mm"]],
+      view: { th: 0.1, ph: 1.42, fit: 0.24 }
+    });
+    on("pliers", buildPliers(), 1.04, 0.36, {
+      name: "Pliers",
+      text: "Combination, long-nose and side cutters. The long handles and short jaws make a lever: squeezing with 100 N at the grips can put close to 500 N on the wire.",
+      facts: [["Red", "Combination"], ["Blue", "Long-nose"], ["Amber", "Side cutters"]],
+      view: { th: 0.05, ph: 1.4, fit: 0.22 }
+    });
+    on("hacksaw", buildHacksaw(), -1.6, -0.28, {
+      name: "Hacksaw",
+      text: "Teeth point forward, so it cuts on the push. Keep at least three teeth on the work at once, or thin metal will catch between them and snap one off.",
+      facts: [["Blade", "300 mm, 24 teeth per inch"]],
+      view: { th: 0.12, ph: 1.42, fit: 0.28 }
+    });
+    on("caliper", buildCaliper(), -0.44, -0.2, {
+      name: "Vernier caliper",
+      text: "Measures outside, inside and depth. Ten vernier marks span nineteen millimetres on the main scale, so the pair that lines up gives you the extra tenths.",
+      facts: [["Range", "150 mm"], ["Resolution", "0.1 mm"]],
+      view: { th: 0.05, ph: 1.35, fit: 0.16 }
+    });
+    on("clamps", buildClamps(), 0.6, -0.16, {
+      name: "G-clamps",
+      text: "Hold work to the bench so both hands are free. The swivel foot stays still while the screw turns, so it grips without twisting the part.",
+      facts: [["Capacity", "50, 70 and 90 mm"]],
+      view: { th: 0.12, ph: 1.4, fit: 0.27 }
+    });
+    this.item("benchlight", this.place(buildBenchLight(), x, 2.52, -3.62), {
+      name: "Bench light",
+      kind: "Lighting",
+      text: "A warm strip placed in front of your hands rather than behind you, so you do not work in your own shadow.",
+      facts: [["Length", "3.6 m"]],
+      view: { t: V(x, 1.9, -3.7), th: 0.25, ph: 1.62, fit: 1.2 },
+      controls: [{ type: "toggle", id: "on", label: "Bench light", get: () => this.benchOn, set: (v) => this.setLights(this.lightsOn, v) }]
+    });
+    const ck = buildClock();
+    this.clock = ck;
+    this.item("clock", this.place(ck.group, 1.95, 2.95, -3.99), {
+      name: "Workshop clock",
+      kind: "Fixture",
+      text: "Shows your real local time.",
+      facts: [["Dial", "340 mm"]],
+      view: { th: 0, ph: 1.6, fit: 0.24 },
+      small: true
+    });
+  }
+  stand() {
+    const s = buildEngineStand();
+    this.standRig = { ...s, drive: new Drive(0, deg(55), deg(160), deg(-180), deg(180)) };
+    this.item("stand", this.place(s.group, 0.12, 0, 0), {
+      name: "Engine stand",
+      kind: "Workholding",
+      text: "Holds the block by its bellhousing face so the other five sides stay clear. A worm gear turns the head: your hand can drive the worm, but the weight of the engine cannot drive it back, so it stays at any angle.",
+      facts: [["Rated load", "450 kg"], ["Head rotation", "±180°"]],
+      view: { t: V(0.05, 0.64, 0), th: 0.62, ph: 1.3, fit: 0.8 },
+      controls: [this.turnControl()]
+    });
+    const block = buildBlock();
+    block.position.set(s.mount.x, s.mount.y, 0);
+    s.head.add(block);
+    this.item("block", block, {
+      name: "Four-cylinder engine block",
+      kind: "Engine part",
+      text: "The iron casting everything else bolts to. Pistons run in the four bores, the crankshaft lies in the five half-round saddles underneath, and coolant flows through the passages around each bore. The bright top face is machined flat so the head gasket can seal.",
+      facts: [["Bore × spacing", `${I4.bore * 1e3} × ${I4.pitch * 1e3} mm`], ["Main bearings", "5"], ["Material", "Grey cast iron"]],
+      view: { th: 0.62, ph: 1.02, fit: 0.36 },
+      controls: [this.turnControl()]
+    });
+  }
+  turnControl() {
+    return { type: "slider", id: "turn", label: "Turn on stand", unit: "°", min: -180, max: 180, step: 1, get: () => this.standRig.drive.target * 180 / PI, set: (d) => this.standRig.drive.set(deg(d)) };
+  }
+  lifting() {
+    const c = buildCrane();
+    this.crane = c;
+    this.hoist = new Hoist();
+    const pitchM = new THREE12.InstancedMesh(new THREE12.TorusGeometry(0.0125, 36e-4, 6, 12), MAT.steel, MAX_LINKS);
+    pitchM.geometry.scale(0.82, 1.45, 1);
+    pitchM.castShadow = true;
+    pitchM.frustumCulled = false;
+    this.links = pitchM;
+    c.swing.add(pitchM);
+    this.hook = buildHook();
+    c.swing.add(this.hook);
+    const hold = (label, start, stop) => ({ type: "hold", label, start, stop });
+    const H = this.hoist;
+    this.item("hoist", this.place(c.group, 0, 0, 0), {
+      name: "Overhead hoist",
+      kind: "Lifting",
+      text: "An electric chain hoist on a beam. When the trolley starts or stops, the hook swings like the pendulum it is: a longer chain swings more slowly. Good operators ease off just before the stop to kill the swing.",
+      facts: [["Safe working load", "1000 kg"]],
+      view: { t: V(-0.7, 2.35, 0), th: 0.42, ph: 1.5, fit: 1.55 },
+      big: true,
+      controls: [
+        { type: "group", label: "Hook", items: [hold("Up", () => H.chain.set(H.chain.min), () => this.stopDrive(H.chain)), hold("Down", () => H.chain.set(this.lowLimit()), () => this.stopDrive(H.chain))] },
+        { type: "group", label: "Trolley", items: [hold("Left", () => this.travel(-1), () => this.stopDrive(H.trolley)), hold("Right", () => this.travel(1), () => this.stopDrive(H.trolley))] },
+        { type: "readout", id: "h", label: "Hook height", get: () => `${this.hookHeight().toFixed(2)} m` },
+        { type: "readout", id: "sw", label: "Swing", get: () => `${Math.abs(H.th * 180 / PI).toFixed(1)}°, period ${(2 * PI * Math.sqrt((H.chain.x + 0.12) / 9.81)).toFixed(2)} s` }
+      ]
+    });
+    this.door = { drive: new Drive(0, 0.42, 0.5, 0, 1), panels: [] };
+    const g = new THREE12.Group();
+    this.scene.add(g);
+    const n = 5, ph = DOOR.h / n;
+    for (let i = 0; i < n; i++) {
+      const b = new Builder(), w = DOOR.w - 0.06;
+      b.add(rbox(0.045, ph - 6e-3, w, 6e-3), "white", 0, ph / 2, 0);
+      for (const y of [0.18, 0.38, 0.5]) b.add(box(0.05, 0.012, w - 0.02), "plasticGrey", 0, y * ph / 0.6, 0);
+      if (i === 3) for (let k = -1; k <= 1; k++) {
+        b.add(rbox(0.054, 0.34, 0.8, 0.02), "graphite", 0, ph / 2, k * 1.02);
+        b.add(rbox(0.058, 0.28, 0.74, 0.02), "daylight", 0, ph / 2, k * 1.02);
+      }
+      for (const s of [-1, 1]) {
+        b.add(cyl(0.022, 0.05, 16), "steel", -0.045, 0.02, s * (w / 2 + 0.01), PI / 2);
+        b.add(rbox(0.02, 0.1, 0.07, 3e-3), "galv", -0.03, 0.05, s * (w / 2 - 0.05));
+      }
+      if (i === 0) {
+        b.add(rbox(0.05, 0.035, w, 0.01), "rubber", 0, 0.012, 0);
+        b.add(rbox(0.03, 0.03, 0.22, 6e-3), "blackOxide", -0.04, 0.32, 0);
+      }
+      const p = b.build();
+      g.add(p);
+      this.door.panels.push(p);
+    }
+    const tr = new Builder(), tx = 5.955;
+    for (const s of [-1, 1]) {
+      const z = DOOR.z + s * (DOOR.w / 2 + 0.03);
+      tr.add(rbox(0.05, 2.72, 0.035, 3e-3), "galv", tx - 0.045, 1.36, z);
+      for (let k = 0; k < 8; k++) {
+        const a0 = k / 8 * PI / 2, a1 = (k + 1) / 8 * PI / 2, R = 0.36, p = (a) => [tx - 0.045 - R + R * Math.cos(a), 2.72 + R * Math.sin(a), z];
+        tr.beam(p(a0), p(a1), 0.05, 0.035, "galv");
+      }
+      tr.add(rbox(3.1, 0.05, 0.035, 3e-3), "galv", tx - 0.405 - 1.55, 3.08, z);
+      for (const x of [3.2, 4.6]) tr.rod([x, 3.1, z], [x, 4.3, z], 6e-3, "galv", 8);
+    }
+    tr.rod([tx - 0.25, 3.36, DOOR.z - DOOR.w / 2], [tx - 0.25, 3.36, DOOR.z + DOOR.w / 2], 0.016, "steel");
+    for (const s of [-0.5, 0.5]) for (let k = 0; k < 34; k++) tr.add(torus(0.045, 5e-3, 18, 6), "blackOxide", tx - 0.25, 3.36, DOOR.z + s + (k - 17) * 0.0115);
+    tr.build(g);
+    this.item("door", g, {
+      name: "Sectional door",
+      kind: "Building",
+      text: "Five hinged panels run in curved tracks. Torsion springs on the shaft above are wound to match the weight of the door, so the motor only has to overcome friction.",
+      facts: [["Opening", "3.3 × 3.0 m"], ["Panels", "5"]],
+      view: { t: V(5.3, 1.65, DOOR.z), th: -1.12, ph: 1.44, fit: 1.75 },
+      big: true,
+      controls: [
+        { type: "button", id: "go", label: () => this.door.drive.target > 0.5 ? "Close door" : "Open door", run: () => this.door.drive.set(this.door.drive.target > 0.5 ? 0 : 1) },
+        { type: "readout", id: "pos", label: "Position", get: () => `${Math.round(this.door.drive.x * 100)}% open` }
+      ]
+    });
+    this.poseDoor(0);
+    this.poseHoist(1);
+  }
+  storage() {
+    const ch = buildToolChest();
+    this.chest = { ...ch, drives: ch.drawers.map(() => new Drive(0, 0.9, 3.2, 0, 0.36)) };
+    const names = ["Hex keys and picks", "Deep sockets", "Pliers", "Bearings and seals", "Gaskets", "Boxed spares"];
+    this.item("chest", this.place(ch.group, 2.42, 0, -3.7), {
+      name: "Tool chest",
+      kind: "Storage",
+      text: "Six drawers on ball-bearing slides, lightest tools at the top and heavy spares at the bottom. Loading it that way keeps the chest from tipping when a drawer is open.",
+      facts: [["Drawers", "6"], ["Slide travel", "360 mm"]],
+      view: { t: V(2.42, 0.72, -3.45), th: 0.42, ph: 1.08, fit: 0.86 },
+      controls: names.map((label, i) => ({ type: "toggle", id: "d" + i, label, get: () => this.chest.drives[i].target > 0.1, set: (v) => this.chest.drives[i].set(v ? 0.36 : 0) }))
+    });
+    this.item("shelving", this.place(buildShelving(), -5.68, 0, 2.35, PI / 2), {
+      name: "Parts shelving",
+      kind: "Storage",
+      text: "Small fixings in the bins at eye level, liquids below them, and the heaviest stock at the bottom where it can be lifted safely.",
+      facts: [["Bins", "18"], ["Height", "2.0 m"]],
+      view: { t: V(-5.6, 1.05, 2.35), th: PI / 2 - 0.2, ph: 1.35, fit: 1.12 },
+      big: true
+    });
+    this.item("compressor", this.place(buildCompressor(), -4.55, 0, -3.45), {
+      name: "Air compressor",
+      kind: "Shop equipment",
+      text: "Two finned cylinders in a V pump air into the green receiver. Compressing air heats it, which is why the heads are finned and the outlet pipe is copper: both shed heat before the air reaches the tank.",
+      facts: [["Receiver", "100 litres"], ["Working pressure", "8 bar"]],
+      view: { th: 0.35, ph: 1.22, fit: 0.72 }
+    });
+    this.item("drums", this.place(buildDrums(), 4.35, 0, -3.42, -0.15), {
+      name: "Oil drums",
+      kind: "Stock",
+      text: "Fresh engine oil in the blue drum with a lever pump, waste oil in the grey one. The rolled hoops stiffen the thin steel wall and give the drum something to roll on.",
+      facts: [["Capacity", "205 litres each"]],
+      view: { th: -0.1, ph: 1.22, fit: 0.72 }
+    });
+    this.item("extinguisher", this.place(buildExtinguisher(), 3.42, 0.62, -3.89), {
+      name: "Fire extinguisher",
+      kind: "Safety",
+      text: "Dry powder, suitable for burning fuel and live electrical equipment. Never use water on either: it spreads burning fuel and conducts electricity.",
+      facts: [["Type", "Dry powder"], ["Charge", "6 kg"]],
+      view: { th: 0.1, ph: 1.4, fit: 0.34 },
+      small: true
+    });
+  }
+  // --- machinery -------------------------------------------------------------
+  hookHeight() {
+    return 3.55 - 0.36 - 0.215 - this.hoist.chain.x * Math.cos(this.hoist.th);
+  }
+  overStand(x) {
+    return x > -0.95 && x < 0.95;
+  }
+  lowLimit() {
+    return this.overStand(this.hoist.trolley.x) ? 1.45 : this.hoist.chain.max;
+  }
+  travel(d) {
+    const t = this.hoist.trolley;
+    let to = d < 0 ? t.min : t.max;
+    if (this.hoist.chain.x > 1.46) {
+      if (t.x <= -0.95 && d > 0) to = -0.96;
+      if (t.x >= 0.95 && d < 0) to = 0.96;
+    }
+    t.set(to);
+    this.blocked = Math.abs(to - t.x) < 0.02 && this.hoist.chain.x > 1.46;
+    if (this.blocked) this.onNotice?.("Raise the hook first. It would hit the engine.");
+  }
+  stopDrive(d) {
+    d.set(d.x + Math.sign(d.v) * d.v * d.v / (2 * d.amax * 0.9));
+  }
+  setLights(over, bench) {
+    if (over === this.lightsOn && bench === this.benchOn) return;
+    this.lightsOn = over;
+    this.benchOn = bench;
+    this.applyLights();
+    this.relight = 1;
+    this.changed.add("lights");
+  }
+  applyLights() {
+    const L = this.lights, o = this.lightsOn ? 1 : 0, open = this.door ? this.door.drive.x : 0;
+    MAT.tube.emissiveIntensity = 7 * o + 0.02;
+    MAT.benchTube.emissiveIntensity = this.benchOn ? 7 : 0.02;
+    L.key.intensity = 1.7 * o;
+    L.pools.forEach((p) => p.intensity = 9 * o);
+    L.bench.forEach((p) => p.intensity = this.benchOn ? 6 : 0);
+    L.sun.intensity = 5.5 * Math.min(1, open * 1.6);
+  }
+  step(dt) {
+    this.hoist.step(dt);
+    this.door.drive.step(dt);
+    this.standRig.drive.step(dt);
+    this.vice.drive.step(dt);
+    this.crank.drive.step(dt);
+    this.iron.step(dt);
+    for (const d of this.chest.drives) d.step(dt);
+  }
+  // Applies the simulation state to the scene. Returns { move, shadow, read } so the loop only draws when needed.
+  frame(alpha) {
+    let move = false, shadow = false;
+    const H = this.hoist;
+    if (H.moving) {
+      this.poseHoist(alpha);
+      move = shadow = true;
+    }
+    const d = this.door.drive;
+    if (d.moving) {
+      this.poseDoor(d.at(alpha));
+      this.applyLights();
+      move = shadow = true;
+      this.doorMoved = true;
+    } else if (this.doorMoved) {
+      this.doorMoved = false;
+      this.relight = 1;
+    }
+    const s = this.standRig;
+    if (s.drive.moving) {
+      this.poseStand(s.drive.at(alpha));
+      move = shadow = true;
+    }
+    if (this.vice.drive.moving) {
+      this.poseVice(this.vice.drive.at(alpha));
+      move = shadow = true;
+    }
+    if (this.crank.drive.moving) {
+      this.crank.obj.rotation.x = this.crank.drive.at(alpha);
+      move = shadow = true;
+    }
+    this.chest.drives.forEach((q, i) => {
+      if (q.moving) {
+        this.chest.drawers[i].position.z = q.at(alpha);
+        move = shadow = true;
+      }
+    });
+    const deg10 = Math.round(this.iron.T);
+    let read = false;
+    if (deg10 !== this.shownT) {
+      this.shownT = deg10;
+      this.drawIron();
+      read = move = true;
+    }
+    return { move, shadow, read };
+  }
+  tickClock() {
+    const t = /* @__PURE__ */ new Date(), s = t.getSeconds(), m = t.getMinutes() + s / 60, h = t.getHours() % 12 + m / 60, [a, b, c] = this.clock.hands;
+    if (s === this.sec) return false;
+    this.sec = s;
+    a.rotation.z = -(h / 12) * PI * 2;
+    b.rotation.z = -(m / 60) * PI * 2;
+    c.rotation.z = -(s / 60) * PI * 2;
+    return true;
+  }
+  poseStand(a) {
+    this.standRig.head.rotation.x = a;
+    this.standRig.handle.rotation.z = a * 12;
+  }
+  poseVice(x) {
+    this.vice.jaw.position.z = x;
+    this.vice.screw.rotation.z = -(x / 5e-3) * PI * 2;
+  }
+  poseHoist(alpha) {
+    const c = this.crane, L = this.hoist.chain.at(alpha);
+    c.trolley.position.x = this.hoist.trolley.at(alpha);
+    c.swing.rotation.z = this.hoist.angle(alpha);
+    this.hook.position.y = -L - 0.045;
+    const n = Math.min(MAX_LINKS, Math.ceil(L / LINK)), m = new THREE12.Matrix4(), q = new THREE12.Quaternion(), one = V(1, 1, 1);
+    for (let i = 0; i < n; i++) {
+      q.setFromAxisAngle(V(0, 1, 0), i % 2 ? PI / 4 : -PI / 4);
+      m.compose(V(0, -L + i * LINK + 4e-3, 0), q, one);
+      this.links.setMatrixAt(i, m);
+    }
+    this.links.count = n;
+    this.links.instanceMatrix.needsUpdate = true;
+  }
+  poseDoor(k) {
+    const travel = DOOR.h * 1 + 0.14, H = 2.72, R = 0.36, x0 = 5.955, arc = R * PI / 2;
+    const at = (s2) => {
+      if (s2 <= H) return [x0, s2];
+      if (s2 <= H + arc) {
+        const a2 = (s2 - H) / R;
+        return [x0 - R + R * Math.cos(a2), H + R * Math.sin(a2)];
+      }
+      return [x0 - R - (s2 - H - arc), H + R];
+    };
+    const ph = DOOR.h / this.door.panels.length;
+    let s = k * travel, a = at(s);
+    for (const p of this.door.panels) {
+      let lo = s + ph * 0.99, hi = s + ph * 1.6;
+      for (let n = 0; n < 22; n++) {
+        const m = (lo + hi) / 2, q = at(m);
+        if (Math.hypot(q[0] - a[0], q[1] - a[1]) < ph) lo = m;
+        else hi = m;
+      }
+      s = (lo + hi) / 2;
+      const b = at(s);
+      p.position.set(a[0], a[1], DOOR.z);
+      p.rotation.z = Math.atan2(-(b[0] - a[0]), b[1] - a[1]);
+      a = b;
+    }
+  }
+  drawIron() {
+    const { on, T: t, set } = this.iron;
+    this.ironLcd.redraw((g, w, h) => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = on ? "#0d2a44" : "#05080b";
+      g.fillRect(0, 0, w, h);
+      if (!on && t < 50) return;
+      g.fillStyle = on ? "#d9f0ff" : "#ff9a5c";
+      g.textBaseline = "middle";
+      g.textAlign = "left";
+      g.font = '700 66px Bahnschrift, "DIN Alternate", Arial, sans-serif';
+      g.fillText(`${Math.round(t)}°C`, 14, 44);
+      g.font = "500 24px Arial";
+      g.fillText(on ? `Set ${set}°C` : "Off, still hot", 16, 90);
+    });
+  }
+  // --- save data ---------------------------------------------------------------
+  state() {
+    return {
+      turn: +(this.standRig.drive.target * 180 / PI).toFixed(1),
+      jaw: +(this.vice.drive.target * 1e3).toFixed(1),
+      crank: +((this.crank.drive.target - 0.9) * 180 / PI).toFixed(1),
+      hoist: [+this.hoist.trolley.x.toFixed(3), +this.hoist.chain.x.toFixed(3)],
+      door: this.door.drive.target > 0.5 ? 1 : 0,
+      drawers: this.chest.drives.map((d) => d.target > 0.1 ? 1 : 0),
+      lights: [this.lightsOn, this.benchOn],
+      iron: [this.iron.on, this.iron.set],
+      hidden: [...this.items.values()].filter((i) => !i.group.visible).map((i) => i.id)
+    };
+  }
+  restore(s = {}) {
+    s = s && typeof s === "object" ? s : {};
+    this.standRig.drive.jump(deg(num(s.turn, -180, 180, 0)));
+    this.poseStand(this.standRig.drive.x);
+    this.vice.drive.jump(num(s.jaw, 0, 120, 35) / 1e3);
+    this.poseVice(this.vice.drive.x);
+    this.crank.drive.jump(0.9 + deg(num(s.crank, 0, 720, 0)));
+    this.crank.obj.rotation.x = this.crank.drive.x;
+    const h = Array.isArray(s.hoist) ? s.hoist : [], H = this.hoist;
+    H.trolley.jump(num(h[0], H.trolley.min, H.trolley.max, -1.6));
+    H.chain.jump(num(h[1], H.chain.min, this.overStand(H.trolley.x) ? 1.45 : H.chain.max, 1.05));
+    H.th = H.pth = H.w = 0;
+    this.poseHoist(1);
+    this.door.drive.jump(s.door ? 1 : 0);
+    this.poseDoor(this.door.drive.x);
+    const dr = Array.isArray(s.drawers) ? s.drawers : [];
+    this.chest.drives.forEach((d, i) => {
+      d.jump(dr[i] ? 0.36 : 0);
+      this.chest.drawers[i].position.z = d.x;
+    });
+    const l = Array.isArray(s.lights) ? s.lights : [];
+    this.lightsOn = l[0] !== false;
+    this.benchOn = l[1] !== false;
+    const ir = Array.isArray(s.iron) ? s.iron : [];
+    this.iron.on = ir[0] === true;
+    this.iron.set = num(ir[1], 200, 450, 350);
+    this.drawIron();
+    const hid = Array.isArray(s.hidden) ? s.hidden : [];
+    for (const i of this.items.values()) i.group.visible = !hid.includes(i.id);
+    this.applyLights();
+  }
+};
+
+// src/ui/ui.js
+var $ = (id) => document.getElementById(id);
+var el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+var UI = class {
+  constructor(app) {
+    this.app = app;
+    this.item = null;
+    this.live = [];
+    this.folded = false;
+    this.noticeT = 0;
+    this.leader = $("leader");
+    this.paths = [...this.leader.querySelectorAll("path")];
+    this.dots = [...this.leader.querySelectorAll("circle")];
+    const nav = $("views");
+    app.views.forEach((v, i) => {
+      const b = el("button", { type: "button", textContent: v.name });
+      b.setAttribute("aria-keyshortcuts", String(i + 1));
+      b.onclick = () => {
+        app.goView(i);
+        b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+      };
+      nav.append(b);
+    });
+    $("sheet-close").onclick = () => app.select(null);
+    $("sheet-fold").onclick = () => this.fold(!this.folded);
+    $("btn-settings").onclick = () => this.openSettings();
+    $("btn-help").onclick = () => this.open($("help"));
+    for (const d of document.querySelectorAll("dialog")) {
+      d.querySelector("[data-close]").onclick = () => d.close();
+      d.addEventListener("click", (e) => {
+        if (e.target === d) {
+          const r = d.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+        }
+      });
+    }
+    this.buildSettings();
+    addEventListener("pointerdown", (e) => {
+      if (!$("menu").hidden && !$("menu").contains(e.target)) this.closeMenu();
+    }, true);
+    $("menu").addEventListener("keydown", (e) => {
+      const b = [...$("menu").querySelectorAll("button")], i = b.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") {
+        b[(i + 1) % b.length].focus();
+        e.preventDefault();
+      }
+      if (e.key === "ArrowUp") {
+        b[(i + b.length - 1) % b.length].focus();
+        e.preventDefault();
+      }
+      if (e.key === "Escape") {
+        this.closeMenu();
+        $("view").focus();
+      }
+      e.stopPropagation();
+    });
+    new ResizeObserver(() => this.measure()).observe($("sheet"));
+  }
+  get modal() {
+    return !!document.querySelector("dialog[open]");
+  }
+  open(d) {
+    this.closeMenu();
+    d.showModal();
+  }
+  setView(i) {
+    [...$("views").children].forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  }
+  // Reports how much of the screen the interface covers, so the camera can frame around it.
+  measure() {
+    const s = $("sheet"), W = innerWidth, H = innerHeight, top = $("top").getBoundingClientRect().bottom, nav = $("views").getBoundingClientRect().top;
+    const ins = { l: 0, r: 0, t: top, b: H - nav };
+    if (!s.hidden) {
+      const r = s.getBoundingClientRect();
+      if (r.width > W * 0.8) ins.b = H - r.top;
+      else if (!this.folded) ins.r = W - r.left;
+    }
+    this.app.rig.setInset(ins);
+    this.app.poke();
+  }
+  // --- item sheet ---
+  show(item) {
+    this.stopHold?.();
+    this.item = item;
+    this.live = [];
+    const s = $("sheet");
+    if (!item) {
+      s.hidden = true;
+      this.leader.classList.remove("on");
+      this.measure();
+      return;
+    }
+    s.hidden = false;
+    $("sheet-name").textContent = item.name;
+    $("sheet-kind").textContent = item.kind;
+    $("sheet-text").textContent = item.text;
+    $("sheet-facts").replaceChildren(...[...item.facts || [], ["Size", this.app.sizeOf(item)]].map(([a, b]) => el("div", {}, el("dt", { textContent: a }), el("dd", { textContent: b }))));
+    $("sheet-controls").replaceChildren(...(item.controls || []).map((c) => this.control(c)));
+    $("sheet-actions").replaceChildren(
+      el("button", { type: "button", textContent: "Look closer", onclick: () => this.app.focus(item.id) }),
+      el("button", { type: "button", textContent: "Hide", onclick: () => this.app.hide(item.id) })
+    );
+    $("sheet-body").scrollTop = 0;
+    this.refresh();
+    this.measure();
+  }
+  fold(f) {
+    this.folded = f;
+    $("sheet").classList.toggle("folded", f);
+    $("sheet-fold").setAttribute("aria-expanded", String(!f));
+    $("sheet-fold").setAttribute("aria-label", f ? "Expand panel" : "Collapse panel");
+    this.measure();
+  }
+  control(c) {
+    const id = "c-" + Math.random().toString(36).slice(2, 8), done = () => {
+      this.app.touched();
+      this.refresh();
+    };
+    if (c.type === "slider") {
+      const out = el("output", {}), inp = el("input", { type: "range", id, min: c.min, max: c.max, step: c.step });
+      inp.oninput = () => {
+        c.set(+inp.value);
+        done();
+      };
+      this.live.push(() => {
+        const v = c.get();
+        if (document.activeElement !== inp || Math.abs(inp.value - v) > c.step) inp.value = v;
+        out.textContent = `${Math.round(v)}${c.unit === "°" ? "" : " "}${c.unit}`;
+      });
+      return el("div", { className: "ctl slide" }, el("div", { className: "lab" }, el("label", { htmlFor: id, textContent: c.label }), out), inp);
+    }
+    if (c.type === "toggle") {
+      const inp = el("input", { type: "checkbox", id });
+      inp.setAttribute("role", "switch");
+      inp.onchange = () => {
+        c.set(inp.checked);
+        done();
+      };
+      this.live.push(() => {
+        inp.checked = c.get();
+      });
+      return el("label", { className: "switch" }, el("span", { textContent: c.label }), inp, el("i"));
+    }
+    if (c.type === "button") {
+      const b = el("button", { type: "button", className: "wide primary" });
+      b.onclick = () => {
+        c.run();
+        done();
+      };
+      this.live.push(() => {
+        b.textContent = c.label();
+      });
+      return el("div", { className: "ctl" }, b);
+    }
+    if (c.type === "readout") {
+      const o = el("output");
+      this.live.push(() => {
+        o.textContent = c.get();
+      });
+      return el("div", { className: "ctl" }, el("span", { textContent: c.label }), o);
+    }
+    const pair = el("div", { className: "pair" }, ...c.items.map((h) => this.holdButton(h, c.label)));
+    return el("div", { className: "ctl" }, el("span", { textContent: c.label }), pair);
+  }
+  // Runs while pressed, like a real pendant control. Works with pointer or keyboard.
+  holdButton(h, group) {
+    const b = el("button", { type: "button", textContent: h.label });
+    b.setAttribute("aria-label", `${group} ${h.label.toLowerCase()}, press and hold`);
+    let on = false;
+    const stop = () => {
+      if (!on) return;
+      on = false;
+      b.classList.remove("held");
+      h.stop();
+      this.stopHold = null;
+      this.app.touched();
+    };
+    const go = () => {
+      if (on) return;
+      on = true;
+      b.classList.add("held");
+      this.stopHold = stop;
+      h.start();
+      this.app.touched();
+    };
+    b.onpointerdown = (e) => {
+      if (e.button) return;
+      b.setPointerCapture(e.pointerId);
+      go();
+    };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = b.onblur = stop;
+    b.onkeydown = (e) => {
+      if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+        e.preventDefault();
+        go();
+      }
+    };
+    b.onkeyup = (e) => {
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        stop();
+      }
+    };
+    b.oncontextmenu = (e) => e.preventDefault();
+    return b;
+  }
+  refresh() {
+    for (const f of this.live) f();
+  }
+  // Drawing-style leader from the part to its name plate.
+  drawLeader(p) {
+    const s = $("sheet");
+    if (!this.item || !p || s.hidden) {
+      this.leader.classList.remove("on");
+      return;
+    }
+    const r = s.getBoundingClientRect(), below = r.width > innerWidth * 0.8;
+    const inside = p.x > r.left - 8 && p.x < r.right + 8 && p.y > r.top - 8 && p.y < r.bottom + 8;
+    if (inside || p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) {
+      this.leader.classList.remove("on");
+      return;
+    }
+    let end, elbow;
+    if (below) {
+      const x = Math.max(r.left + 40, Math.min(r.right - 40, p.x + 46));
+      end = [x, r.top];
+      elbow = [x, Math.min(r.top - 6, Math.max(p.y, r.top - 34))];
+    } else {
+      const y = r.top + 34;
+      end = [r.left, y];
+      elbow = [Math.max(p.x, r.left - 40), y];
+    }
+    const dx = elbow[0] - p.x, dy = elbow[1] - p.y, L = Math.hypot(dx, dy) || 1, k = Math.min(1, 7 / L);
+    const d = `M${p.x + dx * k} ${p.y + dy * k}L${elbow[0]} ${elbow[1]}L${end[0]} ${end[1]}`;
+    this.paths.forEach((q) => q.setAttribute("d", d));
+    this.dots.forEach((q) => {
+      q.setAttribute("cx", p.x);
+      q.setAttribute("cy", p.y);
+    });
+    this.leader.classList.add("on");
+  }
+  // --- options menu ---
+  openMenu(x, y, title, entries) {
+    const m = $("menu");
+    m.replaceChildren(el("p", { textContent: title }), ...entries.map(([label, run]) => {
+      const b = el("button", { type: "button", textContent: label, onclick: () => {
+        this.closeMenu();
+        run();
+      } });
+      b.setAttribute("role", "menuitem");
+      return b;
+    }));
+    m.hidden = false;
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x + 6)) + "px";
+    m.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y + 6)) + "px";
+    m.querySelector("button")?.focus({ preventScroll: true });
+  }
+  closeMenu() {
+    $("menu").hidden = true;
+  }
+  notice(t) {
+    const n = $("notice");
+    n.textContent = t;
+    n.classList.add("on");
+    clearTimeout(this.noticeT);
+    this.noticeT = setTimeout(() => n.classList.remove("on"), 3200);
+  }
+  // --- settings ---
+  buildSettings() {
+    const a = this.app, S = a.settings, seg = document.querySelector("#quality .seg");
+    for (const [v, t] of [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]]) {
+      const i = el("input", { type: "radio", name: "quality", value: v, checked: S.quality === v });
+      i.onchange = () => {
+        a.setSetting("quality", v);
+        this.qualityNote();
+      };
+      seg.append(el("label", {}, i, el("span", { textContent: t })));
+    }
+    const rows = $("set-rows");
+    const toggle = (key, label) => {
+      const i = el("input", { type: "checkbox", checked: S[key] });
+      i.setAttribute("role", "switch");
+      i.onchange = () => a.setSetting(key, i.checked);
+      rows.append(el("label", { className: "switch" }, el("span", { textContent: label }), i, el("i")));
+    };
+    toggle("cinematic", "Smooth camera moves");
+    toggle("callouts", "Pointer line to selected part");
+    toggle("fps", "Show frame rate");
+    const out = el("output"), r = el("input", { type: "range", id: "sens", min: 40, max: 200, step: 5, value: S.speed * 100 });
+    const lab = () => {
+      out.textContent = r.value + "%";
+    };
+    lab();
+    r.oninput = () => {
+      a.setSetting("speed", r.value / 100);
+      lab();
+    };
+    rows.append(el("div", { className: "ctl slide" }, el("div", { className: "lab" }, el("label", { htmlFor: "sens", textContent: "Orbit speed" }), out), r));
+    const arm = (label, sure, run) => {
+      const b = el("button", { type: "button", textContent: label, className: "danger" });
+      let t = 0;
+      const calm = () => {
+        clearTimeout(t);
+        t = 0;
+        b.textContent = label;
+        b.classList.remove("armed");
+      };
+      b.onclick = () => {
+        if (t) {
+          calm();
+          run();
+        } else {
+          b.textContent = sure;
+          b.classList.add("armed");
+          t = setTimeout(calm, 4e3);
+        }
+      };
+      return b;
+    };
+    $("set-actions").append(
+      arm("Reset the workshop", "Tap again to reset", () => {
+        a.resetWorkshop();
+        $("settings").close();
+      }),
+      arm("Erase saved data", "Tap again to erase", () => a.eraseAll())
+    );
+  }
+  openSettings() {
+    this.qualityNote();
+    this.saveNote();
+    this.open($("settings"));
+  }
+  qualityNote() {
+    const v = this.app.view, n = { low: "Low", medium: "Medium", high: "High", ultra: "Ultra" }[v.level];
+    const what = { low: "Shadows only. Best for older phones.", medium: "Adds bloom and sunlight shadows.", high: "Adds ambient occlusion and sharper shadows.", ultra: "Highest resolution and shadow detail." }[v.level];
+    $("quality-note").textContent = v.mode === "auto" ? `Auto adjusts to keep the picture smooth. Now using ${n}.` : what;
+  }
+  saveNote() {
+    $("save-note").textContent = this.app.store.ok ? "Your settings and workshop layout save automatically in this browser." : "This browser is blocking storage, so nothing will be saved after you close the page.";
+  }
+};
+
+// src/main.js
+var V2 = (x, y, z) => new THREE13.Vector3(x, y, z);
+var canvas = document.getElementById("view");
+var boot = document.getElementById("boot");
+var bar = boot.querySelector(".bar i");
+var msg = document.getElementById("boot-msg");
+var breathe = () => new Promise((r) => setTimeout(r, 0));
+var App = class {
+  constructor() {
+    const data = store.load(), s = data.settings && typeof data.settings === "object" ? data.settings : {};
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.store = store;
+    this.settings = {
+      quality: ["auto", "low", "medium", "high", "ultra"].includes(s.quality) ? s.quality : "auto",
+      cinematic: typeof s.cinematic === "boolean" ? s.cinematic : !calm,
+      callouts: s.callouts !== false,
+      fps: s.fps === true,
+      speed: num(s.speed, 0.4, 2, 1)
+    };
+    this.saved = data;
+    this.scene = new THREE13.Scene();
+    this.rig = new CameraRig();
+    this.rig.cinematic = this.settings.cinematic;
+    this.rig.speed = this.settings.speed;
+    this.views = [
+      { name: "Workshop", t: V2(-0.15, 1.42, -0.6), th: 0.46, ph: 1.515, r: 5.2, fit: 1.9 },
+      { name: "Engine stand", id: "stand" },
+      { name: "Workbench", id: "workbench" },
+      { name: "Tool wall", id: "toolwall" },
+      { name: "Hoist", id: "hoist" },
+      { name: "Electronics", id: "ebench" },
+      { name: "Door", id: "door" }
+    ];
+    this.selected = null;
+    this.hover = null;
+    this.dirty = true;
+    this.acc = 0;
+    this.last = 0;
+    this.saveT = 0;
+    this.drawn = 0;
+    this.anchor = V2(0, 0, 0);
+  }
+  async start() {
+    this.view = new View(canvas, this.scene, this.rig.camera);
+    makeMaterials();
+    this.shop = new Workshop(this.scene);
+    const steps = this.shop.steps();
+    for (let i = 0; i < steps.length; i++) {
+      msg.textContent = steps[i][0];
+      bar.style.width = 12 + i / steps.length * 68 + "%";
+      await breathe();
+      steps[i][1]();
+    }
+    this.shop.onNotice = (t) => this.ui.notice(t);
+    this.shop.restore(this.saved.workshop);
+    this.view.lights = this.shop.lights;
+    this.items = this.shop.items;
+    this.hi = new Highlighter(LAYER.select);
+    this.glow = new Highlighter(LAYER.hover);
+    this.scene.traverse((o) => {
+      if (o.isLight) o.layers.enableAll();
+    });
+    this.picker = new Picker(this.scene, this.rig.camera, this.items);
+    msg.textContent = "Setting the lights";
+    bar.style.width = "86%";
+    await breathe();
+    this.view.setMode(this.settings.quality);
+    this.bake(2);
+    bar.style.width = "96%";
+    await breathe();
+    this.ui = new UI(this);
+    this.resize();
+    this.ui.measure();
+    Object.assign(this.rig.insetNow, this.rig.inset);
+    const cam = this.saved.view, home = this.viewPose(0);
+    if (cam && Array.isArray(cam.t) && cam.t.length === 3 && cam.t.every(Number.isFinite)) {
+      home.t.fromArray(cam.t);
+      this.rig.reach.clampPoint(home.t, home.t);
+      home.th = num(cam.th, -1e3, 1e3, home.th);
+      home.ph = num(cam.ph, 0.12, 1.72, home.ph);
+      home.r = num(cam.r, 0.16, 9, home.r);
+    } else this.ui.setView(0);
+    const n = this.rig.now;
+    n.t.copy(home.t).add(V2(0.5, 0.35, 0));
+    n.th = home.th - 0.42;
+    n.ph = home.ph - 0.16;
+    n.r = home.r * 1.15;
+    this.rig.flyTo(home, 2.2);
+    document.getElementById("fps").hidden = !this.settings.fps;
+    attachInput(canvas, this.rig, {
+      hover: (x, y) => {
+        this.hoverAt = [x, y];
+      },
+      dragStart: () => {
+        this.setHover(null);
+        this.hoverAt = null;
+        canvas.classList.add("drag");
+        this.ui.closeMenu();
+        this.ui.setView(-1);
+      },
+      tap: (x, y, type) => this.tap(x, y, type),
+      doubleTap: (x, y, type) => {
+        const h = this.pick(x, y, type);
+        if (h) {
+          this.select(h.id);
+          this.focus(h.id);
+        }
+      },
+      options: (x, y, type) => this.options(x, y, type)
+    });
+    addEventListener("pointerup", () => canvas.classList.remove("drag"));
+    addEventListener("resize", () => this.resize());
+    window.visualViewport?.addEventListener("resize", () => this.resize());
+    addEventListener("keydown", (e) => this.key(e));
+    addEventListener("pagehide", () => this.save());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.save();
+      else {
+        this.last = 0;
+        this.poke();
+      }
+    });
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.lost = true;
+      this.save();
+      window.TL_FAIL("The graphics driver stopped", "Your device reset its 3D graphics, usually to free memory. Your layout is saved. Try again to carry on.");
+    });
+    this.view.render();
+    bar.style.width = "100%";
+    boot.classList.add("done");
+    setTimeout(() => {
+      boot.hidden = !this.lost;
+    }, 550);
+    requestAnimationFrame((t) => this.loop(t));
+  }
+  // --- loop: fixed-step simulation, drawing only when something changed ---------
+  loop(t) {
+    if (this.lost) return;
+    requestAnimationFrame((q) => this.loop(q));
+    const dt = this.last ? Math.min(0.1, (t - this.last) / 1e3) : 1 / 60;
+    this.last = t;
+    this.acc += dt;
+    while (this.acc >= STEP) {
+      this.shop.step(STEP);
+      this.acc -= STEP;
+    }
+    const f = this.shop.frame(this.acc / STEP);
+    if (this.keys) this.driveKeys(dt);
+    const cam = this.rig.update(dt);
+    if (this.hoverAt) {
+      this.checkHover(...this.hoverAt);
+      this.hoverAt = null;
+    }
+    if (f.shadow) this.view.r.shadowMap.needsUpdate = true;
+    if (f.move) this.ui.refresh();
+    if (this.shop.relight && !f.shadow) {
+      this.shop.relight = 0;
+      this.bake(1);
+      this.dirty = true;
+    }
+    const clock = this.shop.tickClock();
+    const go = cam || f.move || this.dirty;
+    if (go || clock) {
+      this.dirty = false;
+      this.view.render(this.hi.group, this.glow.group);
+      this.leader();
+      this.drawn++;
+      if (go && this.wasGo) {
+        if (this.view.sample(dt)) this.resize();
+        if (this.settings.fps) this.showFps();
+      }
+    }
+    if (!go && this.wasGo) this.queueSave();
+    this.wasGo = go;
+  }
+  poke() {
+    this.dirty = true;
+  }
+  touched() {
+    this.dirty = true;
+    this.queueSave();
+  }
+  bake(passes) {
+    const hide = [this.items.get("stand").group, this.items.get("hoist").group];
+    this.view.bakeEnvironment(hide, passes);
+  }
+  resize() {
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    this.view.resize(w, h);
+    this.rig.resize(w, h);
+    this.ui?.measure();
+    this.dirty = true;
+  }
+  showFps() {
+    const s = this.view.stat, o = document.getElementById("fps"), now = performance.now();
+    if (now - (this.fpsT || 0) < 400) return;
+    this.fpsT = now;
+    o.textContent = `${Math.round(1e3 / s.ms)} fps`;
+    o.title = `${this.view.r.info.render.calls} draw calls, ${Math.round(this.view.r.info.render.triangles / 1e3)}k triangles`;
+  }
+  // --- selection --------------------------------------------------------------
+  pick(x, y, type) {
+    return this.picker.pick(x, y, this.rig.w, this.rig.h, type !== "mouse");
+  }
+  checkHover(x, y) {
+    const h = this.picker.pick(x, y, this.rig.w, this.rig.h, false);
+    this.setHover(h?.id || null);
+  }
+  setHover(id) {
+    if (id === this.hover) return;
+    this.hover = id;
+    canvas.classList.toggle("over", !!id);
+    this.glow.set(id && id !== this.selected ? this.items.get(id).group : null);
+    this.dirty = true;
+  }
+  tap(x, y, type) {
+    this.ui.closeMenu();
+    const h = this.pick(x, y, type);
+    this.select(h?.id || null, h?.point);
+  }
+  select(id, point) {
+    const it = id ? this.items.get(id) : null;
+    this.selected = it ? id : null;
+    this.setHover(null);
+    this.hi.set(it ? it.group : null);
+    if (it) {
+      this.anchor = it.group.worldToLocal(point ? point.clone() : surfacePoint(it.group, it.view.t));
+    }
+    this.ui.show(it);
+    this.dirty = true;
+  }
+  leader() {
+    const it = this.selected && this.settings.callouts ? this.items.get(this.selected) : null;
+    if (!it) return this.ui.drawLeader(null);
+    const p = it.group.localToWorld(this.anchor.clone()).project(this.rig.camera);
+    this.ui.drawLeader(p.z < 1 ? { x: (p.x * 0.5 + 0.5) * this.rig.w, y: (0.5 - p.y * 0.5) * this.rig.h } : null);
+  }
+  sizeOf(it) {
+    if (it.size) return it.size;
+    const s = itemBox(it.group).getSize(V2(0, 0, 0)), f = (v) => v >= 2 ? v.toFixed(2) : Math.round(v * 1e3);
+    return Math.max(s.x, s.y, s.z) >= 2 ? `${s.x.toFixed(2)} × ${s.z.toFixed(2)} × ${s.y.toFixed(2)} m` : `${f(s.x)} × ${f(s.z)} × ${f(s.y)} mm`;
+  }
+  pose(it) {
+    const v = it.view, t = v.t ? v.t.clone() : itemBox(it.group).getCenter(V2(0, 0, 0));
+    return { t, th: v.th, ph: v.ph, r: this.rig.fitDistance(v.fit, v.wide) };
+  }
+  viewPose(i) {
+    const v = this.views[i];
+    return v.id ? this.pose(this.items.get(v.id)) : { t: v.t.clone(), th: v.th, ph: v.ph, r: Math.min(v.r, this.rig.fitDistance(v.fit)) };
+  }
+  goView(i) {
+    this.select(null);
+    this.rig.flyTo(this.viewPose(i));
+    this.ui.setView(i);
+  }
+  focus(id) {
+    const it = this.items.get(id);
+    if (!it) return;
+    this.rig.flyTo(this.pose(it));
+    this.ui.setView(this.views.findIndex((v) => v.id === id));
+  }
+  cycle(d) {
+    const ids = [...this.items.values()].filter((i) => i.group.visible).map((i) => i.id), k = ids.indexOf(this.selected);
+    const id = ids[k < 0 ? d > 0 ? 0 : ids.length - 1 : (k + d + ids.length) % ids.length];
+    this.select(id);
+    this.focus(id);
+  }
+  hide(id) {
+    const it = this.items.get(id);
+    it.group.visible = false;
+    if (this.selected === id) this.select(null);
+    this.view.r.shadowMap.needsUpdate = true;
+    this.ui.notice(`${it.name} hidden. Press and hold anywhere to bring it back.`);
+    this.touched();
+  }
+  get hidden() {
+    return [...this.items.values()].filter((i) => !i.group.visible);
+  }
+  showAll() {
+    for (const i of this.items.values()) i.group.visible = true;
+    this.view.r.shadowMap.needsUpdate = true;
+    this.touched();
+  }
+  options(x, y, type) {
+    const h = this.pick(x, y, type), it = h && this.items.get(h.id), e = [];
+    if (it) {
+      if (type !== "mouse") navigator.vibrate?.(12);
+      this.select(h.id, h.point);
+      e.push(["Look closer", () => this.focus(h.id)]);
+      for (const c of it.controls || []) {
+        if (c.type === "button") e.push([c.label(), () => {
+          c.run();
+          this.touched();
+        }]);
+        if (c.type === "toggle") {
+          const on = c.get();
+          e.push([it.id === "chest" ? `${on ? "Close" : "Open"} ${c.label.toLowerCase()}` : `Turn ${on ? "off" : "on"}`, () => {
+            c.set(!on);
+            this.touched();
+            this.ui.refresh();
+          }]);
+        }
+        if (c.id === "turn" && c.min < 0) e.push(["Turn upside down", () => {
+          c.set(Math.abs(c.get()) > 90 ? 0 : 180);
+          this.touched();
+          this.ui.refresh();
+        }], ["Set upright", () => {
+          c.set(0);
+          this.touched();
+          this.ui.refresh();
+        }]);
+      }
+      e.push(["Hide", () => this.hide(h.id)]);
+    } else e.push(["Go to workshop view", () => this.goView(0)]);
+    if (this.hidden.length) e.push([`Show ${this.hidden.length} hidden`, () => this.showAll()]);
+    this.ui.openMenu(x, y, it ? it.name : "Workshop", e);
+  }
+  // --- keyboard ----------------------------------------------------------------
+  key(e) {
+    if (this.ui.modal || e.ctrlKey || e.metaKey || e.altKey) return;
+    const inField = e.target.matches?.("input"), k = e.key, low = k.toLowerCase();
+    if (k === "Escape") {
+      this.ui.closeMenu();
+      this.select(null);
+      canvas.focus({ preventScroll: true });
+      return;
+    }
+    if (inField && /^(Arrow|Home|End|Page| )/.test(k)) return;
+    const hold = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d", w: "pu", s: "pd", a: "pl", d: "pr", "+": "zi", "=": "zi", "-": "zo", _: "zo" }[k.length === 1 ? low : k];
+    if (hold) {
+      if (!this.keys) {
+        this.keys = /* @__PURE__ */ new Map();
+        addEventListener("keyup", (u) => this.keys.delete(u.code));
+        addEventListener("blur", () => this.keys.clear());
+      }
+      this.keys.set(e.code, hold);
+      this.ui.setView(-1);
+      e.preventDefault();
+      return;
+    }
+    if (low === "f" && this.selected) this.focus(this.selected);
+    else if (low === "h") {
+      if (e.shiftKey) this.showAll();
+      else if (this.selected) this.hide(this.selected);
+    } else if (k === "]") this.cycle(1);
+    else if (k === "[") this.cycle(-1);
+    else if (k === "?") this.ui.open(document.getElementById("help"));
+    else if (/^[1-9]$/.test(k) && this.views[k - 1]) this.goView(k - 1);
+  }
+  driveKeys(dt) {
+    const s = 420 * dt;
+    for (const h of this.keys.values()) {
+      if (h === "l") this.rig.orbit(s, 0);
+      if (h === "r") this.rig.orbit(-s, 0);
+      if (h === "u") this.rig.orbit(0, s);
+      if (h === "d") this.rig.orbit(0, -s);
+      if (h === "pl") this.rig.pan(s, 0);
+      if (h === "pr") this.rig.pan(-s, 0);
+      if (h === "pu") this.rig.pan(0, s);
+      if (h === "pd") this.rig.pan(0, -s);
+      if (h === "zi") this.rig.zoom(Math.exp(-1.6 * dt));
+      if (h === "zo") this.rig.zoom(Math.exp(1.6 * dt));
+    }
+  }
+  // --- settings and saving -------------------------------------------------------
+  setSetting(k, v) {
+    this.settings[k] = v;
+    if (k === "quality") {
+      this.view.setMode(v);
+      this.resize();
+    }
+    if (k === "cinematic") this.rig.cinematic = v;
+    if (k === "speed") this.rig.speed = v;
+    if (k === "fps") document.getElementById("fps").hidden = !v;
+    this.touched();
+  }
+  queueSave() {
+    clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => this.save(), 600);
+  }
+  save() {
+    clearTimeout(this.saveT);
+    store.save({ v: 1, settings: this.settings, workshop: this.shop.state(), view: this.rig.save() });
+  }
+  resetWorkshop() {
+    this.select(null);
+    this.shop.restore({});
+    this.bake(1);
+    this.goView(0);
+    this.save();
+    this.ui.notice("Workshop reset.");
+  }
+  eraseAll() {
+    store.erase();
+    clearTimeout(this.saveT);
+    location.reload();
+  }
+};
+(async () => {
+  const app = new App();
+  try {
+    await app.start();
+    window.TORQUE = app;
+    try {
+      sessionStorage.removeItem("torquelab.cdn");
+    } catch {
+    }
+  } catch (err) {
+    console.error(err);
+    const gl = !app.view;
+    window.TL_FAIL(
+      gl ? "This browser cannot show 3D graphics" : "The workshop did not finish loading",
+      gl ? "Torque Lab needs WebGL 2. Update your browser, or turn on hardware acceleration in its settings, then try again." : "Something went wrong while building the scene. Close other heavy tabs to free memory, then try again."
+    );
+  }
+})();
+
+</script>
+</body>
+</html>
