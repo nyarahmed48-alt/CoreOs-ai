@@ -7,6 +7,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { setAnisotropy } from './materials.js';
 import { Outline } from './outline.js';
+import { isGhost } from '../engine/skin.js';
 
 export const LEVELS = {
   low:    { pr: 1.0,  shadow: 1024, sun: false, post: false, msaa: 0, bloom: false, ao: 0,  aniso: 2 },
@@ -26,6 +27,7 @@ export class View {
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
     r.info.autoReset = false;
+    r.localClippingEnabled = true; // for the cutaway view
     this.maxAniso = r.capabilities.getMaxAnisotropy();
     this.composer = null; this.env = null;
     this.outline = new Outline(this.r);
@@ -61,6 +63,9 @@ export class View {
         ao.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.4, thickness: 1.2, distanceFallOff: 1, scale: 1.15, samples: q.ao, screenSpaceRadius: false });
         ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.5, rings: 2, samples: 12 });
         ao.blendIntensity = 0.95;
+        // See-through parts must not cast occlusion on what is behind them.
+        const draw = ao.render.bind(ao);
+        ao.render = (...a) => { const off = []; this.scene.traverse((o) => { if (o.isMesh && o.visible && (isGhost(o) || (o.material.transparent && o.material.isShaderMaterial))) { o.visible = false; off.push(o); } }); draw(...a); for (const o of off) o.visible = true; };
         c.addPass(ao);
       }
       if (q.bloom) c.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.55, 1.6));

@@ -13,10 +13,16 @@ and textures, is generated in code.
 
 three.js is pinned because later releases removed the WebGL ambient-occlusion pass the game uses.
 
+## Test
+
+    node torque-lab/test/physics.mjs
+
+Runs the engine simulation without a browser and checks it against geometry, energy and fault behaviour.
+
 ## Stages
 
 1. **Done:** workshop, camera, touch controls, graphics
-2. Single-cylinder engine with full physics and disassembly
+2. **Done:** single-cylinder engine with full physics and disassembly
 3. Portable generator and electrical simulation
 4. Wiring system and multimeter
 5. Car engines and diesel generator
@@ -35,4 +41,8 @@ three.js is pinned because later releases removed the WebGL ambient-occlusion pa
 | `src/core/camera.js`, `input.js` | Orbit rig, touch and mouse gestures |
 | `src/core/geo.js`, `materials.js`, `textures.js` | Geometry kit, PBR materials, generated textures |
 | `src/world/` | Room, furniture, tools, engine parts, and the items you can select |
-| `src/ui/` | Interface and styles |
+| `src/engine/physics.js` | Engine simulation: gas, crank, friction, oil, cooling, wear and damage. No three.js |
+| `src/engine/singleParts.js`, `shapes.js`, `skin.js` | Geometry and order rules of the 47 parts; cutaway and X-ray materials |
+| `src/engine/single.js` | Taking apart, bolts and tools, condition, running, saving |
+| `src/engine/effects.js` | Flame, spark, spray, smoke, steam and drips, all read from the simulation |
+| `src/ui/` | Interface and styles; `deck.js` is the engine panel |

@@ -1,5 +1,5 @@
 // One pointer model for mouse, pen and touch.
-// 1 finger orbits, 2 fingers pan and pinch, tap selects, long-press opens options.
+// A drag that starts on the selected loose part moves the part. Otherwise 1 finger orbits, 2 fingers pan and pinch, tap selects, long-press opens options.
 const TAP_MOVE = 9, HOLD_MS = 460, DOUBLE_MS = 320;
 
 export function attachInput(el, rig, on) {
@@ -20,12 +20,14 @@ export function attachInput(el, rig, on) {
       multi = false;
       start = { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey, type: e.pointerType, moved: false, held: false };
       if (e.button === 0) {
+        start.grab = !e.shiftKey && on.canGrab?.(e.clientX, e.clientY, e.pointerType);
         hold = setTimeout(() => {
           if (start && !start.moved && pts.size === 1) { start.held = true; on.options(start.x, start.y, start.type); }
         }, HOLD_MS);
       }
     } else {
       cancelHold();
+      if (start?.grabbed) { start.grabbed = false; on.drop(); }
       multi = true;
       gesture = pts.size === 2 ? pair() : null;
     }
@@ -43,13 +45,15 @@ export function attachInput(el, rig, on) {
       gesture = g;
       return;
     }
-    if (pts.size !== 1 || !start || start.held) return;
+    // Dragging a loose part still picks it up after the options menu opened, which slow devices can do early.
+    if (pts.size !== 1 || !start || (start.held && !start.grab)) return;
     if (!start.moved) {
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < TAP_MOVE) return;
-      start.moved = true;
+      start.moved = true; start.held = false;
       cancelHold();
-      on.dragStart();
+      if (start.grab && on.grab(start.x, start.y)) start.grabbed = true; else on.dragStart();
     }
+    if (start.grabbed) { on.move(e.clientX, e.clientY); return; }
     if (start.button === 0 && !start.shift) rig.orbit(dx, dy);
     else rig.pan(dx, dy);
   });
@@ -57,6 +61,7 @@ export function attachInput(el, rig, on) {
   const up = (e, cancelled) => {
     if (!pts.delete(e.pointerId)) return;
     cancelHold();
+    if (start?.grabbed) { start.grabbed = false; on.drop(); }
     if (pts.size === 1) {
       // Carry on orbiting with the finger that stayed down, without a jump.
       gesture = null;

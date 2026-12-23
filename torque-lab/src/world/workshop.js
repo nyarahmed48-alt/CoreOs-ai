@@ -8,6 +8,7 @@ import { num } from '../core/store.js';
 import { buildRoom, buildFixtures, DOOR } from './room.js';
 import * as F from './furniture.js';
 import * as T from './tools.js';
+import { Single } from '../engine/single.js';
 import { buildBlock, buildCrank, buildFlywheel, addPistonRod, I4 } from './parts.js';
 
 const deg = (d) => (d * PI) / 180;
@@ -25,7 +26,7 @@ export class Workshop {
 
   item(id, group, info) {
     group.userData.itemId = id;
-    this.items.set(id, { id, group, ...info });
+    this.items.set(id, Object.defineProperties({ id, group }, Object.getOwnPropertyDescriptors(info))); // keeps live getters live
     return group;
   }
   place(g, x, y, z, ry = 0, parent = this.scene) { g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); return g; }
@@ -37,6 +38,7 @@ export class Workshop {
       ['Bolting down the benches', () => this.benches()],
       ['Hanging the tools', () => this.tools()],
       ['Mounting the engine block', () => this.stand()],
+      ['Building the test engine', () => this.engineBench()],
       ['Rigging the hoist and door', () => this.lifting()],
       ['Stocking the shelves', () => this.storage()],
     ];
@@ -264,6 +266,20 @@ export class Workshop {
       controls: [this.turnControl()],
     });
   }
+  // Steel bench with the running engine on the left and a mat for its parts on the right
+  engineBench() {
+    const W = 2.62, D = 0.86, H = 0.78, x = -2.62, z = 1.78, g = new THREE.Group(), b = new Builder();
+    b.add(rbox(W, 0.045, D, 0.006), 'graphite', 0, H - 0.0225, 0); b.add(rbox(1.72, 0.006, D - 0.03, 0.002), 'mat', W / 2 - 0.875, H + 0.003, 0);
+    for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) { b.add(rbox(0.07, H - 0.075, 0.07, 0.005), 'green', sx * (W / 2 - 0.09), (H - 0.045) / 2 + 0.015, sz * (D / 2 - 0.08)); b.add(cyl(0.035, 0.03, 20), 'rubber', sx * (W / 2 - 0.09), 0.015, sz * (D / 2 - 0.08)); }
+    for (const sz of [-1, 1]) b.add(rbox(W - 0.12, 0.07, 0.04, 0.004), 'green', 0, H - 0.082, sz * (D / 2 - 0.08)); for (const sx of [-1, 1]) b.add(rbox(0.04, 0.07, D - 0.2, 0.004), 'green', sx * (W / 2 - 0.09), H - 0.082, 0);
+    b.add(rbox(W - 0.16, 0.028, D - 0.16, 0.004), 'galv', 0, 0.22, 0);
+    b.add(rbox(0.42, 0.20, 0.34, 0.012), 'plasticGrey', 0.62, 0.334, 0.05); b.add(rbox(0.44, 0.03, 0.36, 0.008), 'plasticBlue', 0.62, 0.445, 0.05);
+    for (const [px, m] of [[-0.75, 'plasticAmber'], [-0.55, 'plasticRed']]) { b.add(rbox(0.15, 0.24, 0.10, 0.02), m, px, 0.354, 0.1); b.add(cyl(0.022, 0.03, 20), 'plastic', px + 0.035, 0.489, 0.1); }
+    b.build(g); g.add(contactPatch(W + 0.3, D + 0.3));
+    this.item('testbench', this.place(g, x, 0, z), { name: 'Engine test bench', kind: 'Bench', text: 'The engine runs on the left. Parts you take off go on the ribbed mat, each to its own place, so nothing gets lost and the order is easy to follow back.', facts: [['Top', 'Steel plate'], ['Working height', '780 mm']], view: { t: V(x, H + 0.08, z), th: 0.12, ph: 1.0, fit: 0.72, wide: 1.32 }, big: true });
+    const ex = x - W / 2 + 0.52; // bench space is measured from the crankshaft centre
+    this.engine = new Single(this, { x: ex, z, top: H, up: 0.21, mat: { x0: 0.33, x1: x + W / 2 - 0.02 - ex, z0: -D / 2 + 0.02, z1: D / 2 - 0.02 } });
+  }
   turnControl() {
     return { type: 'slider', id: 'turn', label: 'Turn on stand', unit: '°', min: -180, max: 180, step: 1, get: () => (this.standRig.drive.target * 180) / PI, set: (d) => this.standRig.drive.set(deg(d)) };
   }
@@ -383,11 +399,12 @@ export class Workshop {
   step(dt) {
     this.hoist.step(dt); this.door.drive.step(dt); this.standRig.drive.step(dt); this.vice.drive.step(dt); this.crank.drive.step(dt); this.iron.step(dt);
     for (const d of this.chest.drives) d.step(dt);
+    this.engine.step(dt);
   }
 
   // Applies the simulation state to the scene. Returns { move, shadow, read } so the loop only draws when needed.
-  frame(alpha) {
-    let move = false, shadow = false;
+  frame(alpha, dt = 1 / 60) {
+    let { move, shadow } = this.engine.frame(alpha, dt);
     const H = this.hoist;
     if (H.moving) { this.poseHoist(alpha); move = shadow = true; }
     const d = this.door.drive;
@@ -460,7 +477,7 @@ export class Workshop {
   // --- save data ---------------------------------------------------------------
   state() {
     return {
-      turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
+      engine: this.engine.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
       hoist: [+this.hoist.trolley.x.toFixed(3), +this.hoist.chain.x.toFixed(3)], door: this.door.drive.target > 0.5 ? 1 : 0,
       drawers: this.chest.drives.map((d) => (d.target > 0.1 ? 1 : 0)), lights: [this.lightsOn, this.benchOn], iron: [this.iron.on, this.iron.set],
       hidden: [...this.items.values()].filter((i) => !i.group.visible).map((i) => i.id),
@@ -484,6 +501,7 @@ export class Workshop {
     this.iron.on = ir[0] === true; this.iron.set = num(ir[1], 200, 450, 350); this.drawIron();
     const hid = Array.isArray(s.hidden) ? s.hidden : [];
     for (const i of this.items.values()) i.group.visible = !hid.includes(i.id);
+    this.engine.restore(s.engine);
     this.applyLights();
   }
 }

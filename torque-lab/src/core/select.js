@@ -1,5 +1,6 @@
 // Picking, highlighting and measuring of registered items.
 import * as THREE from 'three';
+import { removed, isGhost } from '../engine/skin.js';
 
 // Visits an item's own meshes, skipping any separately registered item mounted inside it.
 export function ownMeshes(group, fn, root = true) {
@@ -52,14 +53,17 @@ export class Picker {
   constructor(scene, camera, items) { Object.assign(this, { scene, camera, items }); this.ray = new THREE.Raycaster(); this.ray.near = 0.03; this.ray.far = 30; }
   cast(px, py, w, h) {
     this.ray.setFromCamera(new THREE.Vector2((px / w) * 2 - 1, -(py / h) * 2 + 1), this.camera);
-    const hits = this.ray.intersectObjects(this.scene.children, true);
+    const hits = this.ray.intersectObjects(this.scene.children, true); let ghost = null;
     for (const hit of hits) {
-      if (hit.object.userData.noPick || hit.object.material?.name === 'glass') continue;
-      let o = hit.object, id = null, seen = true;
+      if (hit.object.userData.noPick || hit.object.material?.name === 'glass' || removed(hit.object, hit.point)) continue;
+      let o = hit.object, id = o.userData.ids?.[hit.instanceId] || null, seen = true;
       for (; o; o = o.parent) { if (!o.visible) { seen = false; break; } if (!id && o.userData.itemId) id = o.userData.itemId; }
-      if (seen) return { id, dist: hit.distance, point: hit.point };
+      if (!seen) continue;
+      const got = { id, dist: hit.distance, point: hit.point };
+      if (isGhost(hit.object)) { ghost ||= got; continue; } // X-ray: look through castings for something inside
+      return ghost && !this.items.get(id)?.engine ? ghost : got;
     }
-    return null;
+    return ghost;
   }
   // Fingers get a wide search area: small parts near the touch win over the large thing behind them.
   pick(px, py, w, h, touch) {

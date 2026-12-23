@@ -30,7 +30,7 @@ class App {
     this.rig.cinematic = this.settings.cinematic; this.rig.speed = this.settings.speed;
     this.views = [
       { name: 'Workshop', t: V(-0.15, 1.42, -0.6), th: 0.46, ph: 1.515, r: 5.2, fit: 1.9 },
-      { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
+      { name: 'Test engine', id: 'e-rig' }, { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
       { name: 'Hoist', id: 'hoist' }, { name: 'Electronics', id: 'ebench' }, { name: 'Door', id: 'door' },
     ];
     this.selected = null; this.hover = null; this.dirty = true; this.acc = 0; this.last = 0; this.saveT = 0; this.drawn = 0; this.anchor = V(0, 0, 0);
@@ -39,14 +39,15 @@ class App {
   async start() {
     this.view = new View(canvas, this.scene, this.rig.camera);
     makeMaterials();
-    this.shop = new Workshop(this.scene);
+    this.shop = new Workshop(this.scene); this.shop.camera = this.rig.camera;
     const steps = this.shop.steps();
     for (let i = 0; i < steps.length; i++) {
       msg.textContent = steps[i][0]; bar.style.width = 12 + (i / steps.length) * 68 + '%';
       await breathe();
       steps[i][1]();
     }
-    this.shop.onNotice = (t) => this.ui.notice(t);
+    this.shop.onNotice = (t) => this.ui?.notice(t);
+    this.shop.onSelect = (id) => { this.select(id); this.focus(id); };
     this.shop.restore(this.saved.workshop);
     this.view.lights = this.shop.lights;
     this.items = this.shop.items;
@@ -77,6 +78,9 @@ class App {
       dragStart: () => { this.setHover(null); this.hoverAt = null; canvas.classList.add('drag'); this.ui.closeMenu(); this.ui.setView(-1); },
       tap: (x, y, type) => this.tap(x, y, type), doubleTap: (x, y, type) => { const h = this.pick(x, y, type); if (h) { this.select(h.id); this.focus(h.id); } },
       options: (x, y, type) => this.options(x, y, type),
+      canGrab: (x, y, type) => { const e = this.shop.engine; return !!this.selected && e.canGrab(this.selected) && this.pick(x, y, type)?.id === this.selected; },
+      grab: (x, y) => this.grab(x, y), move: (x, y) => this.dragPart(x, y),
+      drop: () => { this.shop.engine.release(); canvas.classList.remove('drag'); this.view.r.shadowMap.needsUpdate = true; this.touched(); this.ui.refresh(); },
     });
     addEventListener('pointerup', () => canvas.classList.remove('drag'));
     addEventListener('resize', () => this.resize());
@@ -99,12 +103,13 @@ class App {
     this.last = t;
     this.acc += dt;
     while (this.acc >= STEP) { this.shop.step(STEP); this.acc -= STEP; }
-    const f = this.shop.frame(this.acc / STEP);
+    const f = this.shop.frame(this.acc / STEP, dt);
     if (this.keys) this.driveKeys(dt);
     const cam = this.rig.update(dt);
     if (this.hoverAt) { this.checkHover(...this.hoverAt); this.hoverAt = null; }
     if (f.shadow) this.view.r.shadowMap.needsUpdate = true;
-    if (f.move) this.ui.refresh();
+    if (f.move) { this.ui.refresh(); this.ui.deck.refresh(); }
+    if (this.shop.engine.sim.turning && t - (this.savedAt || 0) > 10000) { this.savedAt = t; this.save(); }
     if (this.shop.relight && !f.shadow) { this.shop.relight = 0; this.bake(1); this.dirty = true; }
     const clock = this.shop.tickClock();
     const go = cam || f.move || this.dirty;
@@ -122,12 +127,12 @@ class App {
   poke() { this.dirty = true; }
   touched() { this.dirty = true; this.queueSave(); }
   bake(passes) {
-    const hide = [this.items.get('stand').group, this.items.get('hoist').group];
+    const hide = [this.items.get('stand').group, this.items.get('hoist').group, this.shop.engine.root];
     this.view.bakeEnvironment(hide, passes);
   }
   resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    this.view.resize(w, h); this.rig.resize(w, h); this.ui?.measure(); this.dirty = true;
+    this.view.resize(w, h); this.rig.resize(w, h); this.shop.engine.fx.size0(this.view.r.domElement.height, this.rig.camera.fov); this.ui?.measure(); this.dirty = true;
   }
   showFps() {
     const s = this.view.stat, o = document.getElementById('fps'), now = performance.now();
@@ -143,6 +148,19 @@ class App {
     this.hover = id; canvas.classList.toggle('over', !!id);
     this.glow.set(id && id !== this.selected ? this.items.get(id).group : null); this.dirty = true;
   }
+  // --- moving a loose part by hand: it slides with the pointer, and its depth eases towards where it belongs ---
+  grab(x, y) {
+    const e = this.shop.engine, id = this.selected; if (!e.grab(id)) return false;
+    const g = this.items.get(id).group, p = g.getWorldPosition(V(0, 0, 0)), q = p.clone().project(this.rig.camera);
+    this.held = { dx: (q.x * 0.5 + 0.5) * this.rig.w - x, dy: (0.5 - q.y * 0.5) * this.rig.h - y, d: p.distanceTo(this.rig.camera.position) };
+    this.setHover(null); this.hoverAt = null; canvas.classList.add('drag'); this.ui.closeMenu(); this.ui.refresh(); return true;
+  }
+  dragPart(x, y) {
+    const e = this.shop.engine, c = this.rig.camera, h = this.held, X = x + h.dx, Y = y + h.dy, w = this.rig.w, H = this.rig.h;
+    const home = e.homeWorld(e.held).p.add(e.root.position), s = home.clone().project(c), off = Math.hypot((s.x * 0.5 + 0.5) * w - X, (0.5 - s.y * 0.5) * H - Y), k = THREE.MathUtils.smoothstep(1 - off / (Math.min(w, H) * 0.7), 0, 0.8);
+    const ray = V((X / w) * 2 - 1, 1 - (Y / H) * 2, 0.5).unproject(c).sub(c.position).normalize();
+    e.dragTo(ray.multiplyScalar(THREE.MathUtils.lerp(h.d, home.distanceTo(c.position), k)).add(c.position)); this.dirty = true;
+  }
   tap(x, y, type) { this.ui.closeMenu(); const h = this.pick(x, y, type); this.select(h?.id || null, h?.point); }
   select(id, point) {
     const it = id ? this.items.get(id) : null;
@@ -153,8 +171,11 @@ class App {
       // Keep the pointer attached to the exact spot that was tapped, even while the part moves.
       this.anchor = it.group.worldToLocal(point ? point.clone() : surfacePoint(it.group, it.view.t));
     }
+    if (it) this.bay(it); this.shop.engine.showGhost(it?.part || null);
     this.ui.show(it); this.dirty = true;
   }
+  // The engine's panel is out whenever you are working at the engine.
+  bay(it) { this.ui.deck.show(!!it && (!!it.engine || it.id === 'e-rig' || it.id === 'testbench' || it.id === 'e-tray')); }
   leader() {
     const it = this.selected && this.settings.callouts ? this.items.get(this.selected) : null;
     if (!it) return this.ui.drawLeader(null);
@@ -171,19 +192,19 @@ class App {
     return { t, th: v.th, ph: v.ph, r: this.rig.fitDistance(v.fit, v.wide) };
   }
   viewPose(i) { const v = this.views[i]; return v.id ? this.pose(this.items.get(v.id)) : { t: v.t.clone(), th: v.th, ph: v.ph, r: Math.min(v.r, this.rig.fitDistance(v.fit)) }; }
-  goView(i) { this.select(null); this.rig.flyTo(this.viewPose(i)); this.ui.setView(i); }
+  goView(i) { this.select(null); this.bay(this.views[i].id ? this.items.get(this.views[i].id) : null); this.rig.flyTo(this.viewPose(i)); this.ui.setView(i); }
   focus(id) { const it = this.items.get(id); if (!it) return; this.rig.flyTo(this.pose(it)); this.ui.setView(this.views.findIndex((v) => v.id === id)); }
   cycle(d) {
-    const ids = [...this.items.values()].filter((i) => i.group.visible).map((i) => i.id), k = ids.indexOf(this.selected);
+    const cur = this.items.get(this.selected), ids = cur?.bolt && cur.bolt.n > 1 ? cur.bolt.part.bolts.map((f) => f.id) : [...this.items.values()].filter((i) => i.group.visible && !i.skip).map((i) => i.id), k = ids.indexOf(this.selected);
     const id = ids[k < 0 ? (d > 0 ? 0 : ids.length - 1) : (k + d + ids.length) % ids.length];
     this.select(id); this.focus(id);
   }
   hide(id) {
-    const it = this.items.get(id); it.group.visible = false; if (this.selected === id) this.select(null);
+    const it = this.items.get(id); it.group.visible = false; this.shop.engine.boltsDirty = true; if (this.selected === id) this.select(null);
     this.view.r.shadowMap.needsUpdate = true; this.ui.notice(`${it.name} hidden. Press and hold anywhere to bring it back.`); this.touched();
   }
   get hidden() { return [...this.items.values()].filter((i) => !i.group.visible); }
-  showAll() { for (const i of this.items.values()) i.group.visible = true; this.view.r.shadowMap.needsUpdate = true; this.touched(); }
+  showAll() { for (const i of this.items.values()) i.group.visible = true; this.shop.engine.boltsDirty = true; this.view.r.shadowMap.needsUpdate = true; this.touched(); }
   options(x, y, type) {
     const h = this.pick(x, y, type), it = h && this.items.get(h.id), e = [];
     if (it) {
@@ -216,6 +237,8 @@ class App {
     else if (low === 'h') { if (e.shiftKey) this.showAll(); else if (this.selected) this.hide(this.selected); }
     else if (k === ']') this.cycle(1); else if (k === '[') this.cycle(-1);
     else if (k === '?') this.ui.open(document.getElementById('help'));
+    else if (!this.ui.deck.box.hidden && k === ' ' && (e.target === canvas || e.target === document.body)) { const m = this.shop.engine; m.paused = !m.paused; e.preventDefault(); this.ui.deck.refresh(true); this.touched(); }
+    else if (!this.ui.deck.box.hidden && (k === ',' || k === '.')) { this.shop.engine.turnBy(k === '.' ? 1 : -1); this.touched(); }
     else if (/^[1-9]$/.test(k) && this.views[k - 1]) this.goView(k - 1);
   }
   driveKeys(dt) {

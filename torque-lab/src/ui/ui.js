@@ -1,4 +1,6 @@
 // DOM interface. Holds no game rules: it reads and drives what each item exposes.
+import { Deck } from './deck.js';
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
@@ -22,6 +24,7 @@ export class UI {
       d.addEventListener('click', (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } });
     }
     this.buildSettings();
+    this.deck = new Deck(app, this);
     addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !$('menu').contains(e.target)) this.closeMenu(); }, true);
     $('menu').addEventListener('keydown', (e) => {
       const b = [...$('menu').querySelectorAll('button')], i = b.indexOf(document.activeElement);
@@ -40,6 +43,9 @@ export class UI {
   measure() {
     const s = $('sheet'), W = innerWidth, H = innerHeight, top = $('top').getBoundingClientRect().bottom, nav = $('views').getBoundingClientRect().top;
     const ins = { l: 0, r: 0, t: top, b: H - nav };
+    const k = $('deck'), kr = k.getBoundingClientRect();
+    if (!k.hidden) { if (kr.width > W * 0.8) ins.b = H - kr.top; else if (this.deck?.open) ins.l = kr.right; }
+    document.body.style.setProperty('--deck', !k.hidden && kr.width > W * 0.8 ? `${kr.height + 6}px` : '0px');
     if (!s.hidden) {
       const r = s.getBoundingClientRect();
       if (r.width > W * 0.8) ins.b = H - r.top;
@@ -52,13 +58,12 @@ export class UI {
   // --- item sheet ---
   show(item) {
     this.stopHold?.();
-    this.item = item; this.live = [];
+    this.item = item; this.live = []; this.sig = null;
+    if (item && this.deck?.small && this.deck.open) { this.deck.open = false; this.deck.build(); }
     const s = $('sheet');
     if (!item) { s.hidden = true; this.leader.classList.remove('on'); this.measure(); return; }
     s.hidden = false;
-    $('sheet-name').textContent = item.name; $('sheet-kind').textContent = item.kind; $('sheet-text').textContent = item.text;
-    $('sheet-facts').replaceChildren(...[...(item.facts || []), ['Size', this.app.sizeOf(item)]].map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))));
-    $('sheet-controls').replaceChildren(...(item.controls || []).map((c) => this.control(c)));
+    this.fill(item);
     $('sheet-actions').replaceChildren(
       el('button', { type: 'button', textContent: 'Look closer', onclick: () => this.app.focus(item.id) }),
       el('button', { type: 'button', textContent: 'Hide', onclick: () => this.app.hide(item.id) }),
@@ -66,32 +71,47 @@ export class UI {
     $('sheet-body').scrollTop = 0;
     this.refresh(); this.measure();
   }
+  // What a part offers depends on the state of the machine, so its panel is rebuilt whenever that changes.
+  fill(item) {
+    this.sig = item.sig?.() ?? null; this.live = [];
+    $('sheet-name').textContent = item.name; $('sheet-kind').textContent = item.kind; $('sheet-text').textContent = item.text;
+    $('sheet-facts').replaceChildren(...[...(item.facts || []), ['Size', this.app.sizeOf(item)]].map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))));
+    const box = $('sheet-controls'), had = box.contains(document.activeElement) ? document.activeElement.textContent : null;
+    box.replaceChildren(...(item.controls || []).map((c) => this.control(c)));
+    if (had !== null) (([...box.querySelectorAll('button')].find((b) => b.textContent === had) || box.querySelector('button,input'))?.focus({ preventScroll: true }));
+  }
   fold(f) {
     this.folded = f; $('sheet').classList.toggle('folded', f);
     $('sheet-fold').setAttribute('aria-expanded', String(!f)); $('sheet-fold').setAttribute('aria-label', f ? 'Expand panel' : 'Collapse panel');
     this.measure();
   }
-  control(c) {
-    const id = 'c-' + Math.random().toString(36).slice(2, 8), done = () => { this.app.touched(); this.refresh(); };
+  control(c, live = this.live, after) {
+    const id = 'c-' + Math.random().toString(36).slice(2, 8), done = () => { this.app.touched(); this.refresh(); after?.(); };
     if (c.type === 'slider') {
       const out = el('output', {}), inp = el('input', { type: 'range', id, min: c.min, max: c.max, step: c.step });
       inp.oninput = () => { c.set(+inp.value); done(); };
-      this.live.push(() => { const v = c.get(); if (document.activeElement !== inp || Math.abs(inp.value - v) > c.step) inp.value = v; out.textContent = `${Math.round(v)}${c.unit === '°' ? '' : ' '}${c.unit}`; });
+      live.push(() => { const v = c.get(); if (document.activeElement !== inp || Math.abs(inp.value - v) > c.step) inp.value = v; out.textContent = c.show ? c.show() : `${Math.round(v)}${c.unit === '°' || c.unit === '%' ? '' : ' '}${c.unit}`; });
       return el('div', { className: 'ctl slide' }, el('div', { className: 'lab' }, el('label', { htmlFor: id, textContent: c.label }), out), inp);
     }
     if (c.type === 'toggle') {
       const inp = el('input', { type: 'checkbox', id }); inp.setAttribute('role', 'switch');
       inp.onchange = () => { c.set(inp.checked); done(); };
-      this.live.push(() => { inp.checked = c.get(); });
+      live.push(() => { inp.checked = c.get(); });
       return el('label', { className: 'switch' }, el('span', { textContent: c.label }), inp, el('i'));
     }
     if (c.type === 'button') {
-      const b = el('button', { type: 'button', className: 'wide primary' }); b.onclick = () => { c.run(); done(); };
-      this.live.push(() => { b.textContent = c.label(); });
+      const b = el('button', { type: 'button', className: c.quiet ? 'wide' : 'wide primary' }); b.onclick = () => { c.run(); done(); };
+      live.push(() => { b.textContent = c.label(); });
       return el('div', { className: 'ctl' }, b);
     }
+    if (c.type === 'note') return el('p', { className: 'note', textContent: c.text });
+    if (c.type === 'gauge') { // torque bar: green band is the specified value, red is where the bolt starts to stretch
+      const o = el('output'), i = el('i'), st = el('span'), pc = (v) => Math.min(100, (v / c.max) * 100) + '%', band = el('b', { className: 'band' }), red = el('b', { className: 'red' }); band.style.left = pc(c.spec * 0.9); band.style.width = pc(c.spec * 0.25); red.style.left = pc(c.yield); red.style.right = 0;
+      live.push(() => { const v = c.get(); i.style.width = pc(v); o.textContent = `${v < 10 ? v.toFixed(1) : Math.round(v)} ${c.unit}`; st.textContent = c.state(); });
+      return el('div', { className: 'ctl gauge' }, el('div', { className: 'lab' }, st, o), el('div', { className: 'track' }, band, red, i), el('div', { className: 'lab small' }, el('span', { textContent: `Correct at ${c.spec} ${c.unit}` }), el('span', { textContent: `Stretches at ${Math.round(c.yield)} ${c.unit}` })));
+    }
     if (c.type === 'readout') {
-      const o = el('output'); this.live.push(() => { o.textContent = c.get(); });
+      const o = el('output'); live.push(() => { o.textContent = c.get(); });
       return el('div', { className: 'ctl' }, el('span', { textContent: c.label }), o);
     }
     const pair = el('div', { className: 'pair' }, ...c.items.map((h) => this.holdButton(h, c.label)));
@@ -110,7 +130,7 @@ export class UI {
     b.oncontextmenu = (e) => e.preventDefault();
     return b;
   }
-  refresh() { for (const f of this.live) f(); }
+  refresh() { if (this.item?.sig && !this.stopHold && this.item.sig() !== this.sig) this.fill(this.item); for (const f of this.live) f(); }
 
   // Drawing-style leader from the part to its name plate.
   drawLeader(p) {
