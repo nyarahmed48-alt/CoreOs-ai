@@ -9,14 +9,14 @@ import { Rng } from './rng';
 export interface SimEvent { t: number; type: string; car: number; msg: string; bad: boolean; }
 
 export interface Settings {
-  spawnPerMinute: number; pattern: 'mixed' | 'up' | 'down'; stagger: boolean; genSpeedCap: boolean; autoRescue: boolean; softLanding: boolean;
+  spawnPerMinute: number; pattern: 'mixed' | 'up' | 'down'; stagger: boolean; genSpeedCap: boolean; autoRescue: boolean;
 }
 
 /** The whole building. Knows nothing about rendering. */
 export class Simulation {
   time = 0; steps = 0; rng: Rng;
   cars: Elevator[]; power = new PowerSystem(); people: Passengers; dispatch = new Dispatcher();
-  settings: Settings = { spawnPerMinute: 0, pattern: 'mixed', stagger: true, genSpeedCap: false, autoRescue: true, softLanding: false };
+  settings: Settings = { spawnPerMinute: 0, pattern: 'mixed', stagger: true, genSpeedCap: false, autoRescue: true };
   events: SimEvent[] = []; eventCount = 0;
   playerCar = -1; playerInDoor = [false, false];
   rescue = [false, false]; private dead = 0; private accum = 0; private nextSpawn = 4;

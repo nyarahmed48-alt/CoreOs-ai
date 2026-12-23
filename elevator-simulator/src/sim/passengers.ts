@@ -46,7 +46,7 @@ export class Passengers {
       } else if (p.state === 'riding') {
         const c = cars[p.car];
         p.walking = 0;
-        if (c.state === 'idle' && c.doors.pos > 0.85 && (c.floor === p.to || c.outOfService || c.rescueRun)) {
+        if (c.state === 'idle' && c.doors.pos > 0.85 && (c.floor === p.to || c.outOfService || c.evacuate)) {
           p.state = 'leaving'; p.stage = 0; p.floor = c.floor; p.tx = BUILDING.shaftX[p.car] + (p.slot % 2 ? 0.2 : -0.2); p.tz = DOOR_Z + 0.2;
         } else if (c.state === 'idle' && c.doors.locked && !c.carCalls[p.to] && c.mode === 'auto' && c.floor !== p.to) c.carCalls[p.to] = true;
       } else if (p.state === 'leaving') {

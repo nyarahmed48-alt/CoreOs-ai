@@ -170,7 +170,7 @@ export const GEN = {
   tank: 120, // L
   fuelIdle: 1.6 / 3600, // L/s
   fuelPerJ: 0.27 / 3.6e6, // L per J of electricity
-  overloadTrip: 0.2, // s, integral of (P/Prated − 1)
+  overloadTrip: 0.15, // s, integral of (P/Prated − 1)
   underHz: 45, overHz: 55, // Hz
   reverseW: -5500, // W
   coolantTrip: 103, // °C

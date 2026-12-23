@@ -28,6 +28,7 @@ export class Elevator {
   dir: -1 | 0 | 1 = 0;
   target: number | null = null;
   homing = false; relevelling = false; rescueRun = false;
+  evacuate = false; // a rescue ended here: everybody out
   lever = 0; // −1 … 1, manual or inspection command
   holdDoor = false; closeNow = false;
   mainBreaker = true; fuseOk = true; driveFault = ''; outOfService = false; levelComp = true;
@@ -82,7 +83,7 @@ export class Elevator {
   }
   /** After a buffer strike the car is jacked back to the lowest landing during repair. */
   recoverFromPit() { this.hoist.teleport(0, this.load); this.est = 0; this.relatch(); }
-  relatch() { this.state = 'idle'; this.target = null; this.homing = this.relevelling = this.rescueRun = false; this.ref.reset(this.est); this.integ = 0; }
+  relatch() { this.state = 'idle'; this.target = null; this.homing = this.relevelling = this.rescueRun = this.evacuate = false; this.ref.reset(this.est); this.integ = 0; }
 
   setMode(m: Mode) {
     if (this.mode === m) return;
@@ -95,6 +96,7 @@ export class Elevator {
   closeDoor() { this.doorTimer = 0; this.closeNow = true; this.doors.cmd = 'close'; }
 
   step(dt: number, env: CarEnv) {
+    if (this.safety.governorTripped) this.overspeedTest = false; // the test has done its job
     const { hoist, doors, safety } = this;
     this.loadCell += ((this.load - this.loadCell) * dt) / 0.12;
     this.locate(dt);
@@ -256,7 +258,7 @@ export class Elevator {
       if (this.relevelling) { this.relevelling = false; return; }
       this.lastStopError = this.levelError;
       if (this.homing) { this.homing = false; this.onEvent('homed', ''); return; }
-      if (this.rescueRun) { this.rescueRun = false; this.onEvent('rescued', `Rescue drive brought the car to floor ${this.estFloor + 1}`); if (this.inDoorZone) this.openDoor(); return; }
+      if (this.rescueRun) { this.rescueRun = false; this.evacuate = true; this.onEvent('rescued', `Rescue drive brought the car to floor ${this.estFloor + 1}`); if (this.inDoorZone) this.openDoor(); return; }
       if (this.parking) { this.parking = false; return; }
       if (t !== null && this.mode === 'auto') this.arrive(t);
     }

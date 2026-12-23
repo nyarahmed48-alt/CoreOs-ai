@@ -12,7 +12,7 @@ export const FAULTS: FaultDef[] = [
   { id: 'brakePads', name: 'Worn brake pads', part: 'brake', perCar: true, symptoms: 'The car creeps after stopping, the pads look thin and the brake squeals.',
     apply: (s, c) => { s.cars[c].brake.pads = 0.07; }, active: (s, c) => s.cars[c].brake.pads < 0.25 },
   { id: 'oilyRopes', name: 'Oily ropes', part: 'ropes', perCar: true, symptoms: 'The sheave turns faster than the ropes, stops drift off level and the slip limit falls.',
-    apply: (s, c) => { s.cars[c].hoist.muScale = 0.38; }, active: (s, c) => s.cars[c].hoist.muScale < 0.9 },
+    apply: (s, c) => { s.cars[c].hoist.muScale = 0.64; }, active: (s, c) => s.cars[c].hoist.muScale < 0.9 },
   { id: 'hotMotor', name: 'Overheated motor', part: 'motor', perCar: true, symptoms: 'The cooling fan is silent, winding temperature climbs and the drive trips.',
     apply: (s, c) => { s.cars[c].motor.coolingBlocked = true; s.cars[c].motor.temp = Math.max(s.cars[c].motor.temp, 104); }, active: (s, c) => s.cars[c].motor.coolingBlocked },
   { id: 'stuckDoor', name: 'Stuck door', part: 'doors', perCar: true, symptoms: 'The doors stall part way, reopen and the car goes out of service.',

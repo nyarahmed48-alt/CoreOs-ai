@@ -27,5 +27,10 @@ describe('whole building', () => {
     const sig = out.map((o) => JSON.stringify([o.s.cars.map((c) => [c.hoist.x, c.hoist.v, c.hoist.t1, c.motor.temp]), o.s.people.delivered, o.s.power.imported]));
     expect(sig[1]).toBe(sig[0]); expect(sig[2]).toBe(sig[0]);
   });
+  it('on generator, two full cars starting together trip it, and staggered starts do not', () => {
+    const go = (stagger: boolean) => { const s = new Simulation({}, 3); s.settings.stagger = stagger; s.power.setGrid('outage'); for (let i = 0; i < 240 * 20; i++) s.step(); expect(s.power.source).toBe('gen'); s.cars.forEach((c) => { c.extraLoad = 1000; c.carCalls[10] = true; }); for (let i = 0; i < 240 * 40; i++) s.step(); return s; };
+    expect(go(false).power.gen.tripReason).toMatch(/Overload/);
+    const ok = go(true); expect(ok.power.gen.state).toBe('running'); expect(ok.cars.map((c) => c.floor)).toEqual([10, 10]);
+  });
   it('uses the supply constants it documents', () => { expect(POWER.freq).toBe(50); });
 });

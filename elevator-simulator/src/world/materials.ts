@@ -34,13 +34,8 @@ const mesh = canvasTexture(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.str
 
 /** One lay length of twisted strands. v runs along the rope. */
 export const makeRopeTexture = () => canvasTexture(64, 128, (g, w, h) => {
-  g.fillStyle = '#4c4a45'; g.fillRect(0, 0, w, h);
-  for (let i = -6; i < 8; i++) {
-    const x = i * 21.33;
-    const gr = g.createLinearGradient(x, 0, x + 21, 8); gr.addColorStop(0, '#2a2825'); gr.addColorStop(0.45, '#b5b1a6'); gr.addColorStop(1, '#2f2d29');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 19, 0); g.lineTo(x + 19 + 64, h); g.lineTo(x + 64, h); g.fill();
-    g.strokeStyle = 'rgba(30,28,24,.5)'; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + k * 5 + 10, 0); g.lineTo(x + k * 5 + 60, h); g.stroke(); }
-  }
+  // three strands per tile, each with fine wires, sheared so one tile joins the next without a seam
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x++) { const u = ((((x - (y * w) / h) / (w / 3)) % 1) + 1) % 1, strand = Math.sin(u * Math.PI), wire = 0.82 + 0.18 * Math.sin(u * 6 * Math.PI * 2), v = Math.round((26 + 118 * strand ** 0.8) * wire); g.fillStyle = `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.9)})`; g.fillRect(x, y, 1, 2); }
 });
 export const chainTexture = canvasTexture(32, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#a9a9a6'; g.lineWidth = 6; g.beginPath(); g.ellipse(16, 24, 9, 18, 0, 0, 7); g.stroke(); g.fillStyle = '#8c8c88'; g.fillRect(12, 40, 8, 24); g.fillRect(12, 0, 8, 10); });
 
@@ -51,6 +46,7 @@ export const M = {
   chrome: std({ metalness: 1, roughness: 0.16, color: 0xdfe3e6 }),
   castIron: std({ map: paint, metalness: 0.55, roughness: 0.62, color: 0x4a4e51 }),
   machined: std({ metalness: 0.95, roughness: 0.28, color: 0xb9bdc0 }),
+  rail: std({ metalness: 0.55, roughness: 0.5, color: 0x767d81 }),
   grease: std({ metalness: 0.3, roughness: 0.25, color: 0x2a2114 }),
   galv: std({ map: concrete, metalness: 0.75, roughness: 0.55, color: 0xb8bec2 }),
   copper: std({ metalness: 0.95, roughness: 0.3, color: 0xc4713a }),
@@ -60,7 +56,7 @@ export const M = {
   epoxy: std({ map: epoxy, roughness: 0.42, metalness: 0.05 }),
   plaster: std({ map: paint, roughness: 0.9, color: 0xd9d6cf }),
   plasterDark: std({ map: paint, roughness: 0.9, color: 0x5f666a }),
-  ceiling: std({ map: paint, roughness: 0.95, color: 0xcfcfca }),
+  ceiling: std({ roughness: 0.95, color: 0xc9c9c4, emissive: 0xffe3bd, emissiveIntensity: 0 }),
   tile: std({ map: tile, roughness: 0.32, metalness: 0.05 }),
   carpet: std({ map: carpet, roughness: 1 }),
   wood: std({ map: wood, roughness: 0.55 }),
