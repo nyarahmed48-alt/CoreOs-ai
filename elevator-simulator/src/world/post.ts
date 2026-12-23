@@ -22,7 +22,7 @@ export class Post {
         gl_FragColor=vec4(vec3(clamp(1.-o*.55,.4,1.)),1.); }` }));
     this.comp = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { c: { value: this.scene.texture }, a: { value: this.aoRT.texture }, px: { value: new THREE.Vector2(2 / w, 2 / h) }, useAO: { value: 1 }, t: { value: 0 }, ht: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } }, vertexShader: vs, fragmentShader: `
       varying vec2 vUv; uniform sampler2D c,a; uniform vec2 px; uniform float useAO,t; uniform vec4 ht[4];
-      void main(){ vec2 u=vUv; for(int i=0;i<4;i++){ vec4 h=ht[i]; if(h.w<=0.) continue; vec2 q=(vUv-h.xy)*vec2(px.y/px.x,1.)/h.z; q.y=q.y*.6-.35; float m=smoothstep(1.,.1,length(q))*h.w; u+=m*.0032*vec2(sin(vUv.y*170.-t*9.)+sin(vUv.y*83.-t*6.+vUv.x*60.),cos(vUv.y*120.-t*8.)); }
+      void main(){ vec2 u=vUv; for(int i=0;i<4;i++){ vec4 h=ht[i]; if(h.w<=0.) continue; vec2 q=(vUv-h.xy)*vec2(px.y/px.x,1.)/h.z; q.y=q.y*.6-.35; float m=smoothstep(1.,.1,length(q))*h.w; u+=m*.0007*vec2(sin(vUv.y*170.-t*9.)+sin(vUv.y*83.-t*6.+vUv.x*60.),cos(vUv.y*120.-t*8.)); }
         vec3 s=texture2D(c,u).rgb; if(useAO>.5){ float o=0.; for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++) o+=texture2D(a,u+(vec2(x,y)-.5)*px).r; s*=mix(vec3(1.),vec3(o/16.),.75); } gl_FragColor=vec4(s,1.); }` }));
   }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, useAO: boolean, time: number) {
