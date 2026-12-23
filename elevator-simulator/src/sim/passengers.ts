@@ -2,7 +2,7 @@ import { BUILDING, PASSENGER } from '../config';
 import { Elevator } from './controller';
 import { Rng } from './rng';
 
-export type PersonState = 'waiting' | 'boarding' | 'riding' | 'leaving' | 'walkoff';
+export type PersonState = 'waiting' | 'boarding' | 'riding' | 'leaving' | 'walkoff' | 'still';
 export interface Person {
   id: number; mass: number; from: number; to: number; state: PersonState;
   x: number; z: number; tx: number; tz: number; heading: number; walking: number;

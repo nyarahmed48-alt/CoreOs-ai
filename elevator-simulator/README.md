@@ -33,7 +33,7 @@ Works upright and sideways. Walk with the round pad, drag to look, tap machines 
 
 ## Modes
 
-Tutorial (10 steps), Sandbox (free play and six games), 13 engineer missions, Career and Safety lab (6 experiments).
+Tutorial (10 steps), Sandbox (free play and twelve games), 13 engineer missions, Career and Safety lab (6 experiments).
 
 The sandbox games are in the **Games** panel and keep a best score each:
 
@@ -43,6 +43,12 @@ The sandbox games are in the **Games** panel and keep a best score each:
 - **Dispatcher**: send both cars by hand before five people give up
 - **Parcel run**: carry parcels between floors, each delivery adds time
 - **Fix it fast**: match the symptom to the broken part
+- **Coin shaft**: collect coins with the car, dodge the beams
+- **Do not spill**: carry coffee smoothly to the right floor
+- **Floating car**: keep a car balanced with weights alone
+- **Full load**: fill cars close to 1000 kg without going over
+- **Floor memory**: repeat a growing pattern of floor buttons
+- **Hide and seek**: find the person hiding in the building
 
 Dragging turns the view the way you drag. Settings has **Reverse camera drag** for the opposite.
 
