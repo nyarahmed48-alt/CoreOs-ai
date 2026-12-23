@@ -3,6 +3,7 @@ import { ElevatorParams, SAFETY, TRAVEL } from '../config';
 /** Overspeed governor, safety gear, rope brake, limit switches and the electrical safety chain. */
 export class Safety {
   governorTripped = false; governorEnabled = true; tripSpeed = 0; tripTravel = 0;
+  peak = 0; // highest speed since the governor tripped
   gearEngaged = false; gearEnabled = true; gearTimer = 0;
   ropeBrakeOn = false; ropeBrakeEnabled = true; private rbTimer = 0; private prevV = 0; private prevX = 0;
   finalLimit = false; eStop = false; pitStop = false; unintended = false;
@@ -21,9 +22,10 @@ export class Safety {
       this.gearTimer = v < 0 ? SAFETY.gearDelay : 0;
       this.rbTimer = v > 0 ? SAFETY.ropeBrakeDelay : 0;
     }
+    if (this.governorTripped) this.peak = Math.max(this.peak, Math.abs(v));
     this.prevV = v; this.prevX = x;
     // A tripped governor jaw keeps pulling the wedges in whenever the car moves down.
-    if (this.governorTripped && this.gearEnabled && !this.gearEngaged && v < -0.05) {
+    if (this.governorTripped && this.gearEnabled && !this.gearEngaged && v < -0.3) {
       this.gearTimer -= dt;
       if (this.gearTimer <= 0) { this.gearEngaged = true; this.onTrip('gear'); }
     }
@@ -49,6 +51,6 @@ export class Safety {
   }
   reset() {
     this.governorTripped = this.gearEngaged = this.ropeBrakeOn = this.finalLimit = this.unintended = false;
-    this.gearTimer = this.rbTimer = 0;
+    this.gearTimer = this.rbTimer = this.peak = 0;
   }
 }

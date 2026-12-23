@@ -41,7 +41,7 @@ export const chainTexture = canvasTexture(32, 64, (g, w, h) => { g.clearRect(0, 
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 export const M = {
-  steel: std({ map: brushed, roughnessMap: brushedRough, metalness: 0.9, roughness: 0.62, color: 0xc4c8cb }),
+  steel: std({ map: brushed, roughnessMap: brushedRough, metalness: 0.9, roughness: 0.78, color: 0xc4c8cb }),
   steelDark: std({ map: brushed, metalness: 0.85, roughness: 0.5, color: 0x6d7276 }),
   chrome: std({ metalness: 1, roughness: 0.16, color: 0xdfe3e6 }),
   castIron: std({ map: paint, metalness: 0.55, roughness: 0.62, color: 0x4a4e51 }),

@@ -106,19 +106,19 @@ export class Elevator3D {
     // operating panel on the right wall
     const cop = new THREE.Group(); cop.position.set(w - 0.014, 1.28, -0.52); cop.rotation.y = -Math.PI / 2; car.add(cop);
     const ck = new Kit(); ck.box(M.steelDark, 0.36, 1.12, 0.02, 0, 0, 0); ck.box(M.steel, 0.33, 1.09, 0.012, 0, 0, 0.008); cop.add(this.part(ck.build(), 'cop', 'Car operating panel'));
-    const disp = new Screen(0.26, 0.12, 256); disp.mesh.position.set(0, 0.45, 0.017); cop.add(disp.mesh); car.userData.display = disp;
+    const disp = new Screen(0.26, 0.12, 256); disp.mesh.position.set(0, 0.468, 0.017); cop.add(disp.mesh); car.userData.display = disp;
     for (let f = 0; f < NF; f++) {
       const t = canvasTexture(64, 64, (g) => { g.fillStyle = '#222'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.font = '700 34px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(floorName(f), 32, 34); }, false);
       const mat = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.4 });
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 22), [M.chrome, mat, M.chrome]); b.rotation.x = Math.PI / 2; b.rotation.y = 0; b.position.set(f % 2 ? 0.055 : -0.055, 0.02 - 0.0 + (Math.floor(f / 2) - 2.5) * 0.072 + 0.13, 0.02);
-      (b.material as THREE.Material[])[1] = mat; t.center.set(0.5, 0.5); t.rotation = Math.PI / 2 * 0; b.rotation.set(Math.PI / 2, 0, 0); cop.add(b); this.buttons.push({ mat });
+      (b.material as THREE.Material[])[1] = mat; t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; b.rotation.set(Math.PI / 2, 0, 0); cop.add(b); this.buttons.push({ mat });
       const e = () => this.sim.cars[this.id]; this.reg.add(b, { label: `Floor ${floorName(f)}`, press: () => { const c = e(); if (c.mode === 'auto') { if (c.floor === f && c.state === 'idle') c.openDoor(); else c.carCalls[f] = true; } this.onClick(); } });
     }
     const pre = `c${this.id}.`; const o = { scale: 0.62, plateW: 0.12 };
     ctl.add(cop, pre + 'open', 'push', -0.055, -0.155, 0.014, { ...o, color: 0x9fd4ff }); ctl.add(cop, pre + 'close', 'push', 0.055, -0.155, 0.014, { ...o, color: 0x9fd4ff });
     ctl.add(cop, pre + 'alarm', 'push', -0.055, -0.245, 0.014, { ...o, color: 0xffc21a }); ctl.add(cop, pre + 'estop', 'mushroom', 0.055, -0.245, 0.014, { ...o, scale: 0.72 });
     ctl.add(cop, pre + 'lever', 'lever', 0, -0.4, 0.02, { scale: 0.9, label: 'MANUAL DRIVE' }); ctl.add(cop, pre + 'manual', 'selector', -0.11, -0.42, 0.014, o); ctl.add(cop, pre + 'fan', 'selector', 0.115, -0.42, 0.014, o);
-    const np = plate(`CAR ${this.id + 1}   1000 kg   13 PERSONS`, 0.26, 0.03); np.position.set(0, 0.365, 0.016); cop.add(np);
+    const np = plate(`CAR ${this.id + 1}  1000 kg`, 0.2, 0.028); np.position.set(0, 0.388, 0.016); cop.add(np);
     // doors, operator, interlock, light curtain
     const dg = new THREE.BoxGeometry(0.555, 2.1, 0.03); for (const s of [-1, 1]) { const m = new THREE.Mesh(dg, M.steel); m.castShadow = m.receiveShadow = true; m.position.set(s * 0.2775, 1.05, -0.075); car.add(this.part(m, 'carDoors', 'Car doors')); this.doors.push(m); }
     const op = new Kit(); op.box(M.galv, 1.9, 0.2, 0.06, 0, 2.28, -0.05); op.box(M.black, 1.5, 0.012, 0.03, 0, 2.36, -0.0); op.box(M.black, 1.5, 0.012, 0.03, 0, 2.23, -0.0); op.box(M.graphite, 0.24, 0.17, 0.16, 0.55, 2.45, -0.1); op.cyl(M.steelDark, 0.06, 0.16, 0.25, 2.45, -0.1, 'x'); car.add(this.part(op.build(), 'doorOperator', 'Door operator'));

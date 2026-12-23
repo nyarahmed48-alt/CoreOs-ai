@@ -81,7 +81,8 @@ export class World {
     if (this.highlight && this.box.visible) this.box.update();
     // visibility by area
     const s = v.space, wide = v.mode === 'orbit' || v.cutaway; this.building.setFocus(v.target.y, wide, c.lights > 5 ? 2 : c.lights > 3 ? 1 : 0); this.elevators.forEach((e) => { e.front.visible = !v.cutaway; }); this.machine.group.visible = wide || s === 'machine' || s === 'shaft'; this.machine.front.visible = !v.cutaway && !(v.mode === 'machine'); this.machine.roof.visible = !(v.mode === 'machine'); this.power.group.visible = wide || s === 'power'; this.power.front.visible = !v.cutaway && v.mode !== 'gen'; this.building.group.visible = s !== 'power' || wide; this.outside.visible = wide || s === 'floor' || v.insideCar >= 0; this.building.facade.visible = v.mode === 'orbit' || s === 'floor'; this.outside.visible &&= !v.cutaway; this.section.visible = v.cutaway;
-    for (const [i, e] of this.elevators.entries()) e.group.visible = wide || s !== 'power'; this.city.visible = s !== 'shaft' && !v.cutaway;
+    for (const [i, e] of this.elevators.entries()) e.group.visible = wide || v.insideCar === i || (s !== 'power' && (s !== 'floor' || (this.sim.cars[i].doors.pos > 0.005 && Math.abs(e.carY + 1.5 - v.target.y) < 5))); // closed landing doors hide the whole shaft
+    this.city.visible = s !== 'shaft' && !v.cutaway;
     if (v.cutaway) { this.clip.constant = v.cutDepth; this.renderer.clippingPlanes = [this.clip]; } else if (this.renderer.clippingPlanes.length) this.renderer.clippingPlanes = [];
     this.lighting(v, light, dt);
     // effects

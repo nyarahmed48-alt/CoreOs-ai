@@ -1,0 +1,62 @@
+# Elevator engineering simulator
+
+A 12-floor building with two traction elevators, a machine room and a diesel generator. The simulation runs first and the 3D view only shows its results.
+
+## Run it
+
+```
+npm install
+npm run dev      # development server
+npm test         # physics, building and save tests
+npm run build    # one offline file: dist/index.html
+```
+
+`dist/index.html` opens by double-clicking. It needs WebGL 2 and no network.
+
+## Controls
+
+| Action | Keyboard and mouse | Touch | Gamepad |
+| --- | --- | --- | --- |
+| Look | Drag, or L to capture the mouse | Drag | Right stick |
+| Walk | W A S D, Shift to run | Left stick on screen | Left stick |
+| Use a control | Click or E | Tap | A |
+| Inspect a part | Click the part, or I | Tap the part | X |
+| Cameras | 1 to 8 | Camera menu | Y |
+| Drive lever | Arrow up and down, X to stop | Drive panel | D-pad up, down, left to stop |
+| Time | Space, [ and ] | Top bar | Start, shoulder buttons |
+
+The Guide panel lists every key and lets you change them. **Go to** jumps between floors, the machine room, the generator room, the car roof and the pit.
+
+## Modes
+
+Tutorial (10 steps), Sandbox, 13 engineer missions, Career and Safety lab (6 experiments).
+
+## Code layout
+
+- `src/config.ts`: every tunable, with units
+- `src/sim`: physics and control logic, fixed 1/240 s step, no three.js
+- `src/world`: 3D models and rendering
+- `src/game`: modes, missions, controls, saves
+- `src/ui`, `src/audio`: panels, graphs, sound
+
+## Physics simplifications
+
+- The car and counterweight move only vertically. Rails guide them perfectly, with no sway or tilt.
+- Ropes are a spring and damper on each side of the sheave, with length-dependent stiffness and weight. Waves along a rope are not modelled, and all intact ropes share the load equally.
+- Rope grip follows e^(μα) with one friction value. Groove shape and creep below the limit are left out.
+- The motor is a torque source with current, efficiency and one thermal mass. There is no magnetic field or switching model.
+- Electricity is a power balance with per-unit voltage and frequency. Three phases, reactive power and fault currents are not calculated.
+- The engine uses mean torque, not individual cylinder firing.
+- Safety gear, brakes and buffers use force laws, not contact mechanics.
+- Doors are one moving mass with a force limit. People are simple walkers with no collision between them.
+- Voltages, prices and part data are plausible values, not those of a real product.
+
+## Known limits
+
+- Frame rate was checked only in a software renderer, so 60 fps on a mid-range laptop is a design target, not a measured result. Resolution drops automatically when frames are slow, and Settings has Low, Medium and High.
+- Gamepad support is written but was not tested with a physical controller.
+- Sound was not checked by ear.
+- The planned plain debug view was replaced by the engineering view.
+- The publisher and contact details under Privacy and terms still have to be filled in (`src/ui/legal.ts`).
+
+The game is for learning. Do not use it to design, maintain or operate a real elevator.

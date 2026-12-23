@@ -52,14 +52,14 @@ function tripDone2(g: Game, f: number) { return tripDone2x(g, f); }
 function tripDone2x(g: Game, f: number) { const c = g.sim.cars[1]; return c.floor === f && c.state === 'idle' && c.doors.pos > 0.5; }
 
 export const TUTORIAL: { text: string; key?: string; done: (g: Game) => boolean }[] = [
-  { text: 'Drag to look around. Walk to the lift doors with W A S D, or the left stick on a touch screen.', done: (g) => g.player.zone.kind === 'floor' && g.player.z < 2.9 },
-  { text: 'Click the call button between the two lifts. Click or tap works on every machine in the building.', done: (g) => g.sim.dispatch.calls.length > 0 || g.sim.cars.some((c) => c.doors.pos > 0.2) },
+  { text: 'Drag to look around. Walk to the elevator doors with W, A, S and D, or the left stick on a touch screen.', done: (g) => g.player.zone.kind === 'floor' && g.player.z < 2.9 },
+  { text: 'Click the call button between the two elevators. Click or tap works on every machine in the building.', done: (g) => g.sim.dispatch.calls.length > 0 || g.sim.cars.some((c) => c.doors.pos > 0.2) },
   { text: 'Walk into the car when the doors open. The light curtain will hold them for you.', done: (g) => g.player.zone.kind === 'car' },
   { text: 'Turn right and press a floor button on the panel, floor 6 or higher.', done: (g) => g.sim.cars.some((c) => c.carCalls.slice(5).some(Boolean) || c.hoist.x > 10) },
-  { text: 'Feel the ride: the readout shows gravity plus acceleration. Now open Cameras and choose Shaft cutaway.', done: (g) => g.player.view === 'cutaway' },
-  { text: 'The counterweight always moves opposite the car, and the ropes move twice as fast. Next, open the Machine room camera.', done: (g) => g.player.view === 'machine' },
+  { text: 'Feel the ride: the readout shows gravity plus acceleration. Now choose Shaft cutaway in the camera menu at the bottom.', done: (g) => g.player.view === 'cutaway' },
+  { text: 'The counterweight always moves opposite the car, and the ropes move twice as fast. Next, choose the Machine room camera.', done: (g) => g.player.view === 'machine' },
   { text: 'Click the traction sheave, the grooved wheel, to inspect it with live values.', done: (g) => g.inspected.has('sheave') },
-  { text: 'Now cause a blackout: open Panels, Power, and switch the grid breaker off.', done: (g) => !g.sim.power.gridBreaker || g.sim.power.grid === 'outage' },
+  { text: 'Now cause a blackout: open the Power panel and switch the grid breaker off.', done: (g) => !g.sim.power.gridBreaker || g.sim.power.grid === 'outage' },
   { text: 'The brakes clamp and emergency lights come on. Automatic transfer is starting the diesel. Wait for the building to come back.', done: (g) => g.sim.power.source === 'gen' },
   { text: 'Close the grid breaker again to finish.', done: (g) => g.sim.power.gridBreaker },
 ];

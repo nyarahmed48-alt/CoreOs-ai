@@ -188,8 +188,8 @@ export const PASSENGER = {
 
 export const ECONOMY = {
   startMoney: 1500, // €
-  fare: 9, // € per passenger served promptly
-  slowFare: 3, // € after a long wait
+  fare: 24, // € per passenger served promptly
+  slowFare: 10, // € after a long wait
   energyPrice: 0.32, // €/kWh
   exportPrice: 0.12, // €/kWh
   fuelPrice: 1.7, // €/L
