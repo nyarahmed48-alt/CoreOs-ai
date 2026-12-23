@@ -16,14 +16,17 @@ three.js is pinned because later releases removed the WebGL ambient-occlusion pa
 ## Test
 
     node torque-lab/test/physics.mjs
+    node torque-lab/test/circuit.mjs
+    node torque-lab/test/generator.mjs
 
-Runs the engine simulation without a browser and checks it against geometry, energy and fault behaviour.
+These run the engine, circuit and generator simulations without a browser and check them against geometry, energy,
+Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run: `run`, `load`, `fault` or `heat`.
 
 ## Stages
 
 1. **Done:** workshop, camera, touch controls, graphics
 2. **Done:** single-cylinder engine with full physics and disassembly
-3. Portable generator and electrical simulation
+3. **Done:** portable generator and electrical simulation
 4. Wiring system and multimeter
 5. Car engines and diesel generator
 6. Tech bench and logic blocks
@@ -43,6 +46,11 @@ Runs the engine simulation without a browser and checks it against geometry, ene
 | `src/world/` | Room, furniture, tools, engine parts, and the items you can select |
 | `src/engine/physics.js` | Engine simulation: gas, crank, friction, oil, cooling, wear and damage. No three.js |
 | `src/engine/singleParts.js`, `shapes.js`, `skin.js` | Geometry and order rules of the 47 parts; cutaway and X-ray materials |
-| `src/engine/single.js` | Taking apart, bolts and tools, condition, running, saving |
-| `src/engine/effects.js` | Flame, spark, spray, smoke, steam and drips, all read from the simulation |
-| `src/ui/` | Interface and styles; `deck.js` is the engine panel |
+| `src/engine/machine.js` | What every machine shares: taking apart, bolts and tools, condition, views, saving |
+| `src/engine/single.js` | The single-cylinder test engine |
+| `src/engine/effects.js`, `singleEffects.js` | Flame, spark, spray, smoke, steam and drips, all read from the simulation |
+| `src/electric/circuit.js` | Circuit solver and components (Ohm's and Kirchhoff's laws). No three.js |
+| `src/electric/trainer.js` | The circuit trainer board on the wall |
+| `src/generator/genset.js` | Generator simulation: engine, governor, alternator, regulator, breaker, loads. No three.js |
+| `src/generator/portable.js`, `portableParts.js`, `portableEffects.js`, `loadBoard.js` | The generator as a machine, its 60 parts, its effects, and what it powers |
+| `src/ui/` | Interface and styles; `deck.js` is the machine panel, `genPanel.js` its generator tabs |

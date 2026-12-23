@@ -11,7 +11,7 @@ export class CameraRig {
     this.now = { t: new THREE.Vector3(0, 1, 0), th: 0.5, ph: 1.3, r: 5 };
     this.goal = { t: this.now.t.clone(), th: 0.5, ph: 1.3, r: 5 };
     this.room = new THREE.Box3(new THREE.Vector3(-5.8, 0.12, -3.85), new THREE.Vector3(5.75, 3.95, 4.25));
-    this.reach = new THREE.Box3(new THREE.Vector3(-5.7, 0.05, -3.9), new THREE.Vector3(5.8, 3.9, 4.1));
+    this.reach = new THREE.Box3(new THREE.Vector3(-5.7, 0.05, -3.9), new THREE.Vector3(5.8, 3.9, 4.46));
     this.inset = { l: 0, r: 0, t: 0, b: 0 };
     this.insetNow = { l: 0, r: 0, t: 0, b: 0 };
     this.fly = null;

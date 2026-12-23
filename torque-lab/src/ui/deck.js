@@ -1,10 +1,10 @@
 // The engine's own control panel: running it, taking it apart, looking inside, and reading what it does.
-import { cut } from '../engine/skin.js';
 import { SPEC, VC, volume } from '../engine/physics.js';
-import { TOOLS } from '../engine/single.js';
+import { TOOLS } from '../engine/machine.js';
+import { genRun, genRead } from './genPanel.js';
 
 const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, at = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); n.append(...kids); return n; };
 const TABS = [['run', 'Run'], ['apart', 'Take apart'], ['view', 'View'], ['read', 'Readings']];
@@ -23,6 +23,7 @@ export class Deck {
     new ResizeObserver(() => ui.measure()).observe(this.box);
     this.build();
   }
+  use(m) { if (m === this.e) return; this.ui.stopHold?.(); this.e = m; this.build(); }
   // Small screens show either this panel or the part sheet, never both.
   get small() { return matchMedia('(max-width:1080px), (max-height:480px)').matches; }
   show(on) { if (this.box.hidden === !on) return; this.box.hidden = !on; document.body.classList.toggle('decked', on); this.ui.stopHold?.(); if (on) this.refresh(true); this.ui.measure(); }
@@ -49,15 +50,17 @@ export class Deck {
   arm(label, sure, run) { const b = el('button', { type: 'button', textContent: label }); let t = 0; const calm = () => { clearTimeout(t); t = 0; b.textContent = label; b.classList.remove('armed'); }; b.onclick = () => { if (t) { calm(); run(); this.app.touched(); this.refresh(true); } else { b.textContent = sure; b.classList.add('armed', 'danger'); t = setTimeout(() => { calm(); b.classList.remove('danger'); }, 4000); } }; return b; }
 
   // --- Run ---
-  dial() {
-    const max = 7000, a0 = -210 * RAD, a1 = 30 * RAD, at = (v) => a0 + (a1 - a0) * Math.min(1, v / max), P = (a, r) => [100 + Math.cos(a) * r, 92 + Math.sin(a) * r], arc = (v0, v1, r) => { const [x0, y0] = P(at(v0), r), [x1, y1] = P(at(v1), r); return `M${x0} ${y0}A${r} ${r} 0 ${at(v1) - at(v0) > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
+  dial(max = 7000, red = SPEC.limit) {
+    const a0 = -210 * RAD, a1 = 30 * RAD, at = (v) => a0 + (a1 - a0) * Math.min(1, v / max), P = (a, r) => [100 + Math.cos(a) * r, 92 + Math.sin(a) * r], arc = (v0, v1, r) => { const [x0, y0] = P(at(v0), r), [x1, y1] = P(at(v1), r); return `M${x0} ${y0}A${r} ${r} 0 ${at(v1) - at(v0) > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
     const s = svg('svg', { viewBox: '0 0 200 156', class: 'dial', role: 'img', 'aria-label': 'Engine speed' });
-    s.append(svg('path', { d: arc(0, max, 80), class: 'scale' }), svg('path', { d: arc(SPEC.limit, max, 80), class: 'redline' }));
+    s.append(svg('path', { d: arc(0, max, 80), class: 'scale' }), svg('path', { d: arc(red, max, 80), class: 'redline' }));
     for (let v = 0; v <= max; v += 500) { const big = v % 1000 === 0, [x0, y0] = P(at(v), 80), [x1, y1] = P(at(v), big ? 69 : 74); s.append(svg('line', { x1: x0, y1: y0, x2: x1, y2: y1, class: big ? 'tick big' : 'tick' })); if (big) { const [x, y] = P(at(v), 57), t = svg('text', { x, y: y + 4.5, class: 'num' }); t.textContent = v / 1000; s.append(t); } }
     const n = svg('path', { d: 'M-12 -2.6L74 -0.8L74 0.8L-12 2.6Z', class: 'needle' }), read = svg('text', { x: 100, y: 150, class: 'read' }); s.append(n, svg('circle', { cx: 100, cy: 92, r: 7, class: 'hub' }), read);
     this.live.push(() => { const v = this.e.sim.rpm; n.setAttribute('transform', `translate(100 92) rotate(${at(v) / RAD})`); read.textContent = `${Math.round(v)} rpm`; }); return s;
   }
-  run() {
+  speed() { const e = this.e; return this.control({ type: 'slider', label: 'Speed of time', unit: '%', min: 0, max: 100, step: 1, get: () => Math.log10(e.rate * 100) * 50, set: (v) => { e.rate = Math.max(0.01, Math.min(1, Math.pow(10, v / 50) / 100)); }, show: () => `${e.rate < 0.1 ? (e.rate * 100).toFixed(1).replace('.0', '') : Math.round(e.rate * 100)}%` }); }
+  run() { return this.e.def.ui === 'genset' ? genRun(this) : this.engineRun(); }
+  engineRun() {
     const e = this.e, s = e.sim, o = s.out, live = () => s.turning, step = (d) => this.button(`${d > 0 ? '+' : '−'}${Math.abs(d)}°`, () => e.turnBy(d));
     const start = this.ui.holdButton({ label: 'Start', start: () => { e.crankIt(true); }, stop: () => e.crankIt(false) }, 'Starter motor'); start.className = 'start'; start.textContent = 'Hold to start';
     this.live.push(() => { start.disabled = s.out.fired && s.rpm > 600; if (start.disabled && s.starter) { s.starter = false; } });
@@ -69,7 +72,7 @@ export class Deck {
       el('div', { className: 'pairline' }, this.control({ type: 'toggle', label: 'Ignition', get: () => s.ign, set: (v) => { if (v && s.seized) return e.say('The engine is seized. It will not run until the damaged parts are replaced.'); s.ign = v; } }), start),
       this.control({ type: 'slider', label: 'Throttle', unit: '%', min: 0, max: 100, step: 1, get: () => s.throttle * 100, set: (v) => { s.throttle = v / 100; e.dirtyPose = true; } }),
       this.control({ type: 'slider', label: 'Brake load', unit: 'Nm', min: 0, max: 45, step: 1, get: () => s.brake, set: (v) => { s.brake = v; } }),
-      this.control({ type: 'slider', label: 'Speed of time', unit: '%', min: 0, max: 100, step: 1, get: () => Math.log10(e.rate * 100) * 50, set: (v) => { e.rate = Math.max(0.01, Math.min(1, Math.pow(10, v / 50) / 100)); }, show: () => `${e.rate < 0.1 ? (e.rate * 100).toFixed(1).replace('.0', '') : Math.round(e.rate * 100)}%` }),
+      this.speed(),
       el('div', { className: 'steps' }, step(-10), step(-1), this.button(() => (e.paused ? 'Resume' : 'Pause'), () => { e.paused = !e.paused; }, 'mid'), step(1), step(10)),
       el('dl', { className: 'facts' }, this.row('Crank angle', () => `${Math.round(s.phi)}° of 720°`), this.row('Stroke', () => s.stroke)),
     ];
@@ -86,10 +89,10 @@ export class Deck {
       this.head('Tool in hand'), tools, tq,
       this.head('Progress'), el('dl', { className: 'facts' }, this.row('Parts fitted', () => `${e.parts.size - e.missing.length} of ${e.parts.size}`), this.row('Bolts loose or out', () => String(e.looseBolts.length + e.bolts.filter((f) => f.out && !f.part.attached && !f.self).length))),
       el('div', { className: 'two' }, this.button('Show next to remove', () => go(false)), this.button('Show next to fit', () => go(true))),
-      el('div', { className: 'two' }, this.button('See the whole bench', () => { this.app.select(null); this.app.focus('testbench'); })),
+      el('div', { className: 'two' }, this.button('See the whole bench', () => { this.app.select(null); this.app.focus(e.def.bench); })),
       this.control({ type: 'toggle', label: 'Snap guides', get: () => e.guides, set: (v) => { e.guides = v; this.ui.refresh(); } }),
-      this.head('Fluids'), fluid('Oil', 'oil', () => s.oil, SPEC.oil), fluid('Coolant', 'coolant', () => s.coolant, SPEC.coolant), fluid('Petrol', 'fuel', () => s.fuel, SPEC.tank.toFixed(1)), el('div', { className: 'two' }, this.button('Cool the engine down', () => e.cool())),
-      this.head('Whole engine'), el('div', { className: 'stack' }, this.arm('Lay every part out', 'Tap again to strip it', () => { this.app.select(null); e.strip(); }), this.arm('Build it for me', 'Tap again to rebuild it', () => { this.app.select(null); e.assemble(false); }), this.arm('Bring in a worn engine', 'Tap again to swap it', () => { this.app.select(null); e.assemble(true); e.say('A tired engine is on the bench. Find what is worn and put it right.'); })),
+      this.head('Fluids'), ...e.fluids().map(([l, w, get, full]) => fluid(l, w, get, full.toFixed(1))), el('div', { className: 'two' }, this.button('Cool the engine down', () => e.cool())),
+      this.head(`Whole ${e.def.noun}`), el('div', { className: 'stack' }, this.arm('Lay every part out', 'Tap again to strip it', () => { this.app.select(null); e.strip(); }), this.arm('Build it for me', 'Tap again to rebuild it', () => { this.app.select(null); e.assemble(false); }), this.arm(`Bring in a worn ${e.def.noun}`, 'Tap again to swap it', () => { this.app.select(null); e.assemble(true); e.say(`A tired ${e.def.noun} is on the bench. Find what is worn and put it right.`); })),
     ];
   }
   output(get) { const o = el('output'); this.live.push(() => { o.textContent = get(); }); return o; }
@@ -97,17 +100,17 @@ export class Deck {
   // --- View ---
   view() {
     const e = this.e, seg = el('div', { className: 'seg three' }), sub = el('div', { className: 'sub' });
-    for (const [k, n] of [['z', 'Front'], ['x', 'Side'], ['y', 'Top']]) { const i = el('input', { type: 'radio', name: 'axis', value: k }); i.onchange = () => { e.setCut({ cutAxis: k }); this.app.touched(); this.build(); }; this.live.push(() => { i.checked = e.cutAxis === k; }); seg.append(el('label', {}, i, el('span', { textContent: n }))); }
-    const [lo, hi] = { z: [-130, 130], x: [-200, 200], y: [-140, 420] }[e.cutAxis];
+    for (const [k, n] of ['z', 'x', 'y'].map((k) => [k, e.def.cutBox.names[k]])) { const i = el('input', { type: 'radio', name: 'axis', value: k }); i.onchange = () => { e.setCut({ cutAxis: k }); this.app.touched(); this.build(); }; this.live.push(() => { i.checked = e.cutAxis === k; }); seg.append(el('label', {}, i, el('span', { textContent: n }))); }
+    const [lo, hi] = e.def.cutBox[e.cutAxis].map((v) => Math.round(v * 1000));
     sub.append(el('p', { textContent: 'Slice from the', className: 'lab' }), seg,
       this.control({ type: 'slider', label: 'Position', unit: 'mm', min: lo, max: hi, step: 1, get: () => e.cutPos[e.cutAxis] * 1000, set: (v) => { e.cutPos[e.cutAxis] = v / 1000; e.setCut({}); } }),
       this.control({ type: 'toggle', label: 'Keep the other half', get: () => e.cutFlip, set: (v) => e.setCut({ cutFlip: v }) }),
-      this.control({ type: 'toggle', label: 'Cut moving parts too', get: () => cut.moving, set: (v) => e.mode({ moving: v }) }));
-    this.live.push(() => { sub.hidden = !cut.on; });
+      this.control({ type: 'toggle', label: 'Cut moving parts too', get: () => e.cut.moving, set: (v) => e.mode({ moving: v }) }));
+    this.live.push(() => { sub.hidden = !e.cut.on; });
     return [
       this.control({ type: 'slider', label: 'Exploded view', unit: '%', min: 0, max: 100, step: 1, get: () => e.explode * 100, set: (v) => { if (!e.still) return e.say('Stop the engine first.'); e.explode = v / 100; } }),
-      this.control({ type: 'toggle', label: 'X-ray', get: () => cut.xray, set: (v) => e.mode({ xray: v }) }),
-      this.control({ type: 'toggle', label: 'Cutaway', get: () => cut.on, set: (v) => e.mode({ on: v }) }), sub,
+      this.control({ type: 'toggle', label: 'X-ray', get: () => e.cut.xray, set: (v) => e.mode({ xray: v }) }),
+      this.control({ type: 'toggle', label: 'Cutaway', get: () => e.cut.on, set: (v) => e.mode({ on: v }) }), sub,
       this.control({ type: 'toggle', label: 'Show gas and flame', get: () => e.gasOn, set: (v) => { e.gasOn = v; e.dirtyPose = true; } }),
       el('p', { className: 'hint', textContent: 'Gas and flame show inside the cylinder in the cutaway and X-ray views. Blue is fresh mixture, orange is burning, grey-brown is exhaust.' }),
     ];
@@ -115,22 +118,23 @@ export class Deck {
 
   // --- Readings ---
   // One line on one axis, with a crosshair that reads off the nearest point.
-  chart({ title, xs, xt, xl, ymax, line, tip, name, marks }) {
+  chart({ title, xs, xt, xl, ymax, line, tip, name, marks, both }) {
     const W = 300, H = 158, L = 34, R = 8, T = 10, B = 34, X = (v) => L + ((v - xs[0]) / (xs[1] - xs[0])) * (W - L - R), s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': name, tabindex: '0' });
     const grid = svg('g', { class: 'grid' }), path = svg('path', { class: 'line' }), cross = svg('line', { class: 'cross', y1: T, y2: H - B }), dot = svg('circle', { class: 'dot', r: 4 }), now = svg('circle', { class: 'now', r: 4 }); s.append(grid, path, now, cross, dot);
     for (const [v, t] of xt) { const q = svg('text', { x: X(v), y: H - B + 14, class: 'ax' }); q.textContent = t; s.append(q); } for (const v of marks || []) s.append(svg('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, class: 'mark' }));
     const lab = svg('text', { x: L + (W - L - R) / 2, y: H - 4, class: 'ax' }); lab.textContent = xl; s.append(lab);
-    const out = el('output', { className: 'tip' }); let ym = 0, pts = [], at = null; const Y = (v) => H - B - (Math.max(0, v) / ym) * (H - T - B);
+    const out = el('output', { className: 'tip' }); let ym = 0, pts = [], at = null; const Y = (v) => (both ? H - B - ((v / ym + 1) / 2) * (H - T - B) : H - B - (Math.max(0, v) / ym) * (H - T - B));
     const hover = () => { const q = at === null || !pts.length ? null : pts.reduce((a, b) => (Math.hypot(X(b[0]) - at[0], (at[1] < 0 ? 0 : Y(b[1]) - at[1])) < Math.hypot(X(a[0]) - at[0], (at[1] < 0 ? 0 : Y(a[1]) - at[1])) ? b : a)); cross.style.display = dot.style.display = q ? '' : 'none'; if (q) { cross.setAttribute('x1', X(q[0])); cross.setAttribute('x2', X(q[0])); dot.setAttribute('cx', X(q[0])); dot.setAttribute('cy', Y(q[1])); } out.textContent = q ? tip(q) : ' '; };
     const move = (ev) => { const r = s.getBoundingClientRect(); at = [((ev.clientX - r.left) / r.width) * W, ((ev.clientY - r.top) / r.height) * H]; hover(); }; s.onpointermove = s.onpointerdown = move; s.onpointerleave = () => { at = null; hover(); };
     s.onkeydown = (ev) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); at = [Math.max(L, Math.min(W - R, (at ? at[0] : L) + d * 6)), -1]; hover(); }; s.onblur = () => { at = null; hover(); };
     this.live.push(() => {
-      const d = line(); pts = d.pts; const want = ymax(pts); if (want !== ym) { ym = want; grid.replaceChildren(); for (let i = 0; i <= 4; i++) { const v = (ym * i) / 4, y = Y(v), t = svg('text', { x: L - 5, y: y + 4, class: 'ay' }); t.textContent = +v.toFixed(1); grid.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: i ? '' : 'base' }), t); } }
+      const d = line(); pts = d.pts; const want = ymax(pts); if (want !== ym) { ym = want; grid.replaceChildren(); for (let i = 0; i <= 4; i++) { const v = both ? ym * (i / 2 - 1) : (ym * i) / 4, y = Y(v), t = svg('text', { x: L - 5, y: y + 4, class: 'ay' }); t.textContent = +v.toFixed(1); grid.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: v ? '' : 'base' }), t); } }
       path.setAttribute('d', pts.length ? 'M' + pts.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('L') : ''); now.style.display = d.now ? '' : 'none'; if (d.now) { now.setAttribute('cx', X(d.now[0])); now.setAttribute('cy', Y(d.now[1])); } hover();
     }); hover();
     return el('figure', {}, el('figcaption', { textContent: title }), s, out);
   }
-  read() {
+  read() { return this.e.def.ui === 'genset' ? genRead(this) : this.engineRead(); }
+  engineRead() {
     const e = this.e, s = e.sim, o = s.out, live = () => s.turning && o.rpm > 0, or = (f) => () => (live() ? f() : 'None');
     const trace = () => { const a = []; for (let i = 0; i < 720; i += 4) { const p = i < s.phi ? s.p720[i] : s.last720[i]; a.push([i, p / 1e5]); } return a; }, top = (pts) => { const m = Math.max(...pts.map((p) => p[1])); return [4, 8, 20, 40, 60, 80, 120].find((v) => v >= m * 1.03) || 160; };
     const cc = (i) => volume(i * RAD) * 1e6, vm = VC * 1e6 + 499;

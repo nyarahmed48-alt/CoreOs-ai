@@ -1,0 +1,68 @@
+// What the generator feeds: a test board with lamps, heaters and a short-circuit switch, a bench grinder, and a
+// 12 V battery on charge. Brightness, glow and speed all come from the solved circuit.
+import * as THREE from 'three';
+import { Builder, PI, V, box, rbox, cyl, turned, pipe } from '../core/geo.js';
+import { canvasTexture } from '../core/textures.js';
+import { SPOT, PZ } from './portableParts.js';
+
+const Z = PI / 2, clamp = THREE.MathUtils.clamp, LAMPX = [-0.165, -0.055, 0.055, 0.165];
+const make = (fn) => { const b = new Builder(), g = new THREE.Group(); fn(b); b.build(g); return g; };
+
+export class LoadBoard {
+  constructor(m) {
+    this.m = m; const g = m.gen, y0 = m.table, shop = m.shop, root = m.root; this.key = '';
+    const at = { x: -0.515, z: -0.270 }; this.at = at;
+    // ---- board ----
+    const board = make((b) => {
+      b.add(rbox(0.480, 0.520, 0.022, 0.006), 'white', 0, 0.290, 0); b.add(rbox(0.500, 0.026, 0.030, 0.004), 'green', 0, 0.560, 0); b.add(rbox(0.500, 0.034, 0.170, 0.005), 'green', 0, 0.017, 0.030); for (const s of [-1, 1]) { b.add(rbox(0.026, 0.560, 0.030, 0.004), 'green', s * 0.245, 0.280, 0); b.beam([s * 0.245, 0.030, 0.100], [s * 0.245, 0.200, 0.010], 0.016, 0.010, 'green'); }
+      for (const x of LAMPX) { b.add(turned([[0.026, 0], [0.026, 0.008], [0.019, 0.012], [0.017, 0.034], [0.0145, 0.034], [0.0145, 0]], 28), 'plastic', x, 0.474, 0.011, Z); }
+      for (const [y, h] of [[0.352, 0.080], [0.252, 0.090]]) { b.add(rbox(0.400, h, 0.004, 0.002), 'chrome', 0, y, 0.014); for (const s of [-1, 1]) { b.add(rbox(0.400, 0.004, 0.034, 0.001), 'machined', 0, y + (s * h) / 2, 0.030); b.add(rbox(0.016, h, 0.040, 0.002), 'plastic', s * 0.196, y, 0.032); } for (let k = -4; k <= 4; k++) b.rod([k * 0.040, y - h / 2, 0.048], [k * 0.040, y + h / 2, 0.048], 0.0011, 'chrome', 6); }
+      b.add(rbox(0.440, 0.070, 0.012, 0.003), 'graphite', 0, 0.130, 0.016); b.add(cyl(0.012, 0.030, 18), 'plastic', -0.200, 0.060, 0.030, Z);
+    });
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.03), new THREE.MeshStandardMaterial({ map: canvasTexture(1408, 96, (c, w, h) => { c.fillStyle = '#e4e7e6'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b2329'; c.font = '600 42px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; const k = w / 0.44; ['100 W', '100 W', '100 W', '100 W', '1 kW', '1.5 kW'].forEach((t, i) => c.fillText(t, (this.swx(i) + 0.22) * k, h / 2)); c.fillStyle = '#a32c20'; c.fillText('Short', (this.swx(6) + 0.22) * k, h / 2); }), roughness: 0.6 })); label.position.set(0, 0.180, 0.0125); label.userData.noPick = true; board.add(label);
+    this.bulbs = LAMPX.map((x) => { const mat = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.25, emissive: 0xffb45a, emissiveIntensity: 0, transparent: true, opacity: 0.55, name: 'glass' }), b = new THREE.Mesh(turned([[0.0140, 0], [0.0150, 0.010], [0.0290, 0.040], [0.0300, 0.055], [0.0240, 0.075], [0.0120, 0.086], [0, 0.088]], 28), mat); b.rotation.x = Z; b.position.set(x, 0.474, 0.042); board.add(b); const f = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0012, 6, 20, PI * 1.5), new THREE.MeshStandardMaterial({ color: 0x55504a, emissive: 0xffa040, emissiveIntensity: 0 })); f.position.set(x, 0.474, 0.094); board.add(f); return { mat, f: f.material }; });
+    this.rods = [[0.352, 1], [0.252, 2]].map(([y, n]) => { const mat = new THREE.MeshStandardMaterial({ color: 0xb9b0a4, roughness: 0.6, emissive: 0xff3208, emissiveIntensity: 0 }), b = new Builder(); for (let i = 0; i < n; i++) b.add(cyl(0.0062, 0.366, 14), mat, 0, y + (n > 1 ? (i ? 0.018 : -0.018) : 0), 0.032, 0, 0, Z); const q = b.build(); board.add(q); return mat; });
+    this.sw = Array.from({ length: 7 }, (_, i) => { const t = make((b) => { b.add(rbox(0.020, 0.034, 0.012, 0.003), i === 6 ? 'plasticRed' : i > 3 ? 'plasticAmber' : 'white', 0, 0, 0.004); }); t.position.set(this.swx(i), 0.130, 0.024); board.add(t); return t; });
+    board.position.set(at.x, y0, at.z); board.rotation.y = 0.12; root.add(board); board.updateMatrixWorld(true); this.shortAt = V(this.swx(6), 0.130, 0.040).applyEuler(board.rotation).add(board.position);
+    const tog = (label, get, set) => ({ type: 'toggle', label, get, set: (v) => { set(v); this.wake(); } }), item = (id, group, info) => shop.item(id, group, { machine: m, ...info });
+    item('g-board', board, { name: 'Load board', kind: 'Test equipment', big: true, text: 'Plugged into outlet A. Every load is wired in parallel, so each gets the full voltage and takes its own current. Watch the engine slow as you add them.', facts: [['Lamps', '4 × 100 W'], ['Heaters', '1 kW and 1.5 kW']], view: { t: m.at(at.x, y0 + 0.29, at.z), th: 0.12, ph: 1.35, fit: 0.36 },
+      controls: [...g.lamps.map((l, i) => tog(`Lamp ${i + 1}`, () => l.on, (v) => { l.on = v; })), tog('Heater, 1 kW', () => g.heaters[0].on, (v) => { g.heaters[0].on = v; }), tog('Heater, 1.5 kW', () => g.heaters[1].on, (v) => { g.heaters[1].on = v; }), tog('Short circuit', () => g.short.on, (v) => { g.short.on = v; }), tog('Plugged into outlet A', () => g.plugA.on, (v) => { g.plugA.on = v; }),
+        { type: 'readout', label: 'Current', get: () => `${g.mi.rms < 0.05 ? '0.0' : (this.boardAmps || 0).toFixed(1)} A` }, { type: 'button', label: () => (g.lamps.some((l) => l.blown) ? 'Fit new lamps' : 'All lamps are sound'), run: () => { for (const l of g.lamps) l.blown = false; this.wake(); }, quiet: true }] });
+    // ---- grinder ----
+    const gx = -0.500, gz = 0.170, grinder = make((b) => {
+      b.add(rbox(0.170, 0.026, 0.130, 0.008), 'graphite', 0, 0.018, 0); b.add(rbox(0.070, 0.050, 0.080, 0.010), 'graphite', 0, 0.050, 0); b.add(turned([[0, -0.082], [0.030, -0.082], [0.050, -0.070], [0.053, -0.060], [0.053, 0.060], [0.050, 0.070], [0.030, 0.082], [0, 0.082]], 36), 'green', 0, 0.115, 0, 0, 0, -Z); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; b.add(rbox(0.100, 0.0030, 0.006, 0.001), 'green', 0, 0.115 + Math.sin(a) * 0.054, Math.cos(a) * 0.054, -a); }
+      for (const s of [-1, 1]) { b.add(turned([[0.066, -0.016], [0.070, -0.016], [0.070, 0.016], [0.066, 0.016], [0.066, 0.013], [0.020, 0.013], [0.020, 0.011], [0.066, 0.011], [0.066, -0.016]], 36), 'graphite', s * 0.112, 0.115, -0.010, 0, 0, s * Z); b.add(rbox(0.032, 0.006, 0.030, 0.002), 'steel', s * 0.112, 0.092, 0.074); b.add(rbox(0.006, 0.020, 0.060, 0.002), 'steel', s * 0.092, 0.084, 0.060); }
+      b.add(rbox(0.030, 0.020, 0.008, 0.002), 'plasticAmber', 0, 0.034, 0.066);
+    });
+    this.wheels = make((b) => { for (const s of [-1, 1]) { b.add(cyl(0.0600, 0.020, 44), s < 0 ? 'plasticGrey' : 'plasticBlue', s * 0.114, 0, 0, 0, 0, Z); b.add(cyl(0.016, 0.026, 6), 'steel', s * 0.114, 0, 0, 0, 0, Z); b.add(box(0.0210, 0.052, 0.003), 'white', s * 0.114, 0.030, 0); } }); this.wheels.position.set(0, 0.115, 0); grinder.add(this.wheels);
+    grinder.position.set(gx, y0, gz); grinder.rotation.y = 0.35; root.add(grinder);
+    item('g-grinder', grinder, { name: 'Bench grinder', kind: 'Load', text: 'An induction motor, plugged into outlet B. Standing still it takes several times its running current, and that gulp is the hardest thing a small generator is asked to do.', facts: [['Motor', '370 W']], view: { t: m.at(gx, y0 + 0.10, gz), th: 0.4, ph: 1.1, fit: 0.19 },
+      controls: [tog('Switch', () => g.run, (v) => { g.run = v; }), tog('Plugged into outlet B', () => g.plugB.on, (v) => { g.plugB.on = v; }), { type: 'readout', label: 'Speed', get: () => `${Math.round(g.motor.w * 9.549)} rpm` }] });
+    // ---- battery ----
+    const bx = -0.180, bz = 0.335, bat = make((b) => { b.add(rbox(0.150, 0.082, 0.066, 0.004), 'plastic', 0, 0.041, 0); b.add(rbox(0.152, 0.012, 0.068, 0.003), 'plasticGrey', 0, 0.087, 0); for (const [s, k] of [[-1, 'plasticRed'], [1, 'plasticBlue']]) { b.add(cyl(0.0070, 0.010, 18), 'steel', s * 0.055, 0.098, 0); b.add(cyl(0.012, 0.0014, 22), k, s * 0.055, 0.0935, 0); } });
+    bat.position.set(bx, y0, bz); root.add(bat); this.clipAt = V(bx - 0.055, y0 + 0.11, bz);
+    item('g-battery', bat, { name: '12 V battery', kind: 'Load', small: true, text: 'Lead and acid. The generator charges it through four diodes and a fuse. Clip it on backwards and nothing holds the current back: the diodes conduct straight through, and the fuse gives its life to save them.', facts: [['Capacity', '7 Ah']], view: { t: m.at(bx, y0 + 0.05, bz), th: 0.2, ph: 1.05, fit: 0.14 },
+      get controls() { return [{ type: 'readout', label: 'Charge', get: () => `${Math.round(g.battery.soc * 100)}%` }, { type: 'readout', label: 'Charging current', get: () => `${Math.max(0, g.m12).toFixed(1)} A` }, tog('Leads connected', () => g.plug12.on, (v) => { g.plug12.on = v; }), tog('Leads the wrong way round', () => g.reversed, (v) => { g.reverse(v); if (g.fuse.blown && !v) m.say('The leads are right again, but the fuse is still blown.'); }), ...(g.fuse.blown ? [{ type: 'button', label: () => 'Fit a new 12 V fuse', run: () => m.newFuse() }] : [])]; }, sig: () => String(g.fuse.blown) });
+    // ---- cables, each with a plugged-in and a pulled-out shape ----
+    const plug = (b, x, y, z, up) => { const r = up ? 0 : Z; if (up) { b.add(turned([[0, 0], [0.018, 0], [0.0190, 0.006], [0.0190, 0.030], [0.010, 0.048], [0, 0.048]], 28), 'plastic', x, y, z, 0, 0, -Z + 0.3); } else { b.add(turned([[0, 0], [0.0185, 0], [0.0185, 0.014], [0.0205, 0.018], [0.0205, 0.030], [0.0110, 0.052], [0, 0.052]], 28), 'plastic', x, y, z, r); } };
+    const cable = (inn, out, r) => { const q = { on: make((b) => inn(b, r)), off: make((b) => out(b, r)) }; root.add(q.on, q.off); return q; }, floor = y0 + 0.008, z1 = PZ + 0.050;
+    const lead = (k, end) => cable((b) => { const [x, y] = SPOT[k]; plug(b, x, y, PZ - 0.008); b.add(pipe([[x, y, z1 - 0.008], [x, y - 0.006, z1 + 0.022], [x - 0.015, y - 0.060, z1 + 0.036], [x - 0.050, floor + 0.004, z1 + 0.034], [x - 0.12, floor, z1 + 0.020], ...end], 0.0042, 9), 'rubber'); }, (b) => { const [x] = SPOT[k], X = x - 0.19; plug(b, X, floor + 0.012, z1 + 0.012, true); b.add(pipe([[X, floor + 0.012, z1 + 0.012], [X - 0.03, floor, z1 + 0.018], ...end], 0.0042, 9), 'rubber'); });
+    this.leads = { A: lead('outA', [[-0.150, floor, 0.205], [-0.300, floor, 0.060], [-0.420, floor, -0.080], [-0.640, floor, -0.110], [-0.710, floor + 0.02, -0.170], [-0.713, y0 + 0.060, -0.215]]), B: lead('outB', [[-0.060, floor, 0.248], [-0.220, floor, 0.262], [-0.330, floor, 0.230], [-0.400, y0 + 0.02, 0.140], [-0.440, y0 + 0.030, 0.130]]) };
+    const [dx, dy] = SPOT.dc, wire = (s, k, off) => (b) => { const x = bx + s * 0.055 * (off === 2 ? -1 : 1), y = y0 + 0.103; b.add(pipe([[dx + s * 0.015, dy, PZ + 0.014], [dx + s * 0.015, dy - 0.01, PZ + 0.034], [dx + s * 0.012 + 0.02, dy - 0.09, PZ + 0.052], [dx - 0.01, floor + 0.002 + (s + 1) * 0.002, PZ + 0.075 + s * 0.004], [0.12, floor, 0.272 + s * 0.005], ...(off === 1 ? [[0.0, floor, 0.300 + s * 0.012], [-0.045 + s * 0.012, floor + 0.004, 0.330 + s * 0.02]] : [[0.0, floor, 0.310 + s * 0.005], [x + 0.030, y + 0.022, bz + 0.012], [x, y + 0.006, bz]])], 0.0022, 7), k); const p = off === 1 ? [-0.055 + s * 0.012, floor + 0.004, 0.332 + s * 0.02] : [x, y + 0.004, bz]; b.add(rbox(0.012, 0.016, 0.022, 0.003), k, ...p); };
+    const two = (off) => { const q = make((b) => { wire(-1, 'plasticRed', off)(b); wire(1, 'rubber', off)(b); }); root.add(q); return q; }; this.dcLeads = [two(0), two(1), two(2)];
+    for (const q of [this.leads.A.on, this.leads.A.off, this.leads.B.on, this.leads.B.off, ...this.dcLeads]) q.traverse((o) => { o.userData.noPick = true; });
+  }
+  swx(i) { return i < 4 ? -0.190 + i * 0.055 : i < 6 ? 0.045 + (i - 4) * 0.060 : 0.190; }
+  wake() { this.key = ''; this.m.dirtyPose = true; }
+  get busy() { const g = this.m.gen; return g.motor.w > 0.5; }
+  // Returns true when something changed enough to redraw.
+  frame() {
+    const m = this.m, g = m.gen, gone = m.cut.on && m.cut.plane.distanceToPoint(m.at(0.2, 0.05, PZ)) < 0, inn = (k, id) => g['plug' + k].on && m.inEngine(m.get(id)) && !m.get(id).move && m.explodeNow < 0.02, A = inn('A', 'g-outA'), B = inn('B', 'g-outB'), C = g.plug12.on && m.inEngine(m.get('g-panel')) && m.explodeNow < 0.02;
+    let a = 0; for (const p of [...g.lamps, ...g.heaters]) a += p.on && !p.blown && g.mv.rms > 5 && A && g.B.on ? g.mv.rms / (p.R0 ? p.r || p.R0 : 1e9) : 0; this.boardAmps = a;
+    const L = g.lamps.map((l) => clamp(l.light, 0, 3)), H = g.heaters.map((h) => clamp((h.T - 720) / 330, 0, 1.3)), key = [gone, A, B, C, g.reversed, ...L.map((v) => Math.round(v * 40)), ...H.map((v) => Math.round(v * 40)), ...g.lamps.map((l) => l.blown), ...g.lamps.map((l) => l.on), ...g.heaters.map((h) => h.on), g.short.on].join(), spin = g.motor.w > 0.5; if (spin) this.wheels.rotation.x = g.motor.turn % (2 * PI);
+    if (key === this.key) return spin; this.key = key;
+    if (gone) for (const q of [this.leads.A.on, this.leads.A.off, this.leads.B.on, this.leads.B.off, ...this.dcLeads]) q.visible = false; else { this.leads.A.on.visible = A; this.leads.A.off.visible = !A; this.leads.B.on.visible = B; this.leads.B.off.visible = !B; this.dcLeads[0].visible = C && !g.reversed; this.dcLeads[1].visible = !C; this.dcLeads[2].visible = C && g.reversed; }
+    this.bulbs.forEach((b, i) => { const v = L[i]; b.mat.emissiveIntensity = v * 2.4; b.mat.opacity = 0.42 + Math.min(0.5, v * 0.5); b.mat.color.setHex(g.lamps[i].blown ? 0x3b3733 : 0xf4efe2); b.f.emissiveIntensity = Math.min(9, v * 9 + (g.lamps[i].T > 900 ? 0.4 : 0)); }); this.rods.forEach((r, i) => { r.emissiveIntensity = H[i] * 2.6; });
+    [...g.lamps.map((l) => l.on), ...g.heaters.map((h) => h.on), g.short.on].forEach((on, i) => { this.sw[i].rotation.x = on ? -0.28 : 0.28; }); m.shadowWanted = true; return true;
+  }
+}
