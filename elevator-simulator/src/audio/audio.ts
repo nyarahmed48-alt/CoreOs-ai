@@ -3,6 +3,7 @@ import type { Simulation } from '../sim/simulation';
 /** Every sound is synthesised, and its pitch and level come from simulation values. */
 export class Audio {
   ctx: AudioContext | null = null; private master!: GainNode; volume = 0.6; muted = false; private n: Record<string, { g: GainNode; o?: OscillatorNode[]; f?: BiquadFilterNode }> = {}; private noise!: AudioBuffer; private last = { lift: [0, 0], moving: [false, false], squeak: 0, tick: 0 };
+  sleep(off: boolean) { if (off) void this.ctx?.suspend(); else void this.ctx?.resume(); }
   unlock() { if (this.ctx) { void this.ctx.resume(); return; } const C = window.AudioContext; if (!C) return; const c = (this.ctx = new C()); this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.volume; const comp = c.createDynamicsCompressor(); this.master.connect(comp).connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); let s = 1; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = (s / 2147483647) * 2 - 1; }
     const osc = (name: string, types: OscillatorType[], filter: number) => { const g = c.createGain(); g.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter; g.connect(this.master); f.connect(g); const o = types.map((t) => { const q = c.createOscillator(); q.type = t; q.connect(f); q.start(); return q; }); this.n[name] = { g, o, f }; };

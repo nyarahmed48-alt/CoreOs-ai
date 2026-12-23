@@ -27,22 +27,27 @@ export class Input {
   private ndc(e: PointerEvent) { const r = this.el.getBoundingClientRect(); this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
   private reach() { return this.g.player.view === 'walk' ? 3.6 : 200; }
   private aim() { return this.locked ? new THREE.Vector2(0, 0) : this.pointer; }
+  /** What is under the pointer. A finger is wide, so nearby controls count too. */
+  private grab() {
+    const w = this.g.world, h = w.pick(this.aim(), this.reach()); if (!this.touch || this.locked || h?.act.press) return h;
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, n = w.pick(new THREE.Vector2(this.pointer.x + (Math.cos(a) * 32) / innerWidth, this.pointer.y + (Math.sin(a) * 32) / innerHeight), this.reach()); if (n?.act.press) return n; } return h;
+  }
   private pd(e: PointerEvent) {
-    this.g.audio.unlock(); if (this.g.ui.blocking) return; (document.activeElement as HTMLElement | null)?.blur?.(); if (e.pointerType !== 'mouse') this.touch = true; this.ndc(e); this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), button: e.button }); this.moved = false; this.pinch = 0;
-    const h = this.g.world.pick(this.aim(), this.reach()); this.hover = h; // hold-to-run controls act on press
+    this.g.audio.unlock(); if (this.g.ui.blocking) return; (document.activeElement as HTMLElement | null)?.blur?.(); this.touch = e.pointerType !== 'mouse'; this.ndc(e); this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), button: e.button }); this.moved = false; this.pinch = 0;
+    const h = this.grab(); this.hover = h; // hold-to-run controls act on press
     if (h?.act.release && h.act.press && e.button === 0) { this.held = h.act; this.heldPress = false; const id = e.pointerId; setTimeout(() => { if (this.held === h.act && this.ptrs.has(id) && !this.moved) { this.heldPress = true; h.act.press!(1, h.hit); } }, 130); }
   }
   private pm(e: PointerEvent) {
     if (this.locked) { this.g.player.drag(-e.movementX, -e.movementY); return; } const p = this.ptrs.get(e.pointerId); if (e.pointerType === 'mouse' || p) this.ndc(e); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (this.ptrs.size >= 2) { const [a, b] = [...this.ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (this.pinch) { this.g.player.zoom(this.pinch / Math.max(1, d)); if (this.g.player.view !== 'walk') this.g.player.drag(dx * 0.5, dy * 0.5, true); } this.pinch = d; this.moved = true; return; }
-    if (Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 4 : 10)) this.moved = true; if (this.moved && !this.heldPress) this.g.player.drag(dx, dy, p.button === 2 || p.button === 1);
+    if (Math.hypot(p.x - p.sx, p.y - p.sy) > (e.pointerType === 'mouse' ? 4 : 10)) this.moved = true; const f = e.pointerType === 'mouse' ? 1 : 1.5; if (this.moved && !this.heldPress) this.g.player.drag(dx * f, dy * f, p.button === 2 || p.button === 1);
   }
   private pu(e: PointerEvent, cancel = false) {
     const p = this.ptrs.get(e.pointerId); if (!p) return; this.ptrs.delete(e.pointerId); this.pinch = 0; const wasHeld = this.heldPress; this.release(); if (cancel || this.moved || wasHeld) return; this.ndc(e); this.activate(p.button === 2 || e.shiftKey ? -1 : 1, p.button === 2);
   }
   release() { if (this.held) { this.held.release?.(); this.held = null; } this.heldPress = false; }
   activate(dir: 1 | -1, inspectOnly = false) {
-    const h = this.g.world.pick(this.aim(), this.reach()); if (!h) { this.g.ui.inspect(null); return; } if (h.act.press && !(inspectOnly && h.act.part)) { h.act.press(dir, h.hit); h.act.release?.(); } else if (h.act.part) { this.g.inspected.add(h.act.part); if (h.act.car !== undefined) this.g.player.car = h.act.car; this.g.ui.inspect(h.act.part, h.act.car ?? this.g.player.car); this.g.audio.click(); }
+    const h = this.grab(); if (!h) { this.g.ui.inspect(null); return; } if (h.act.press && !(inspectOnly && h.act.part)) { h.act.press(dir, h.hit); h.act.release?.(); } else if (h.act.part) { this.g.inspected.add(h.act.part); if (h.act.car !== undefined) this.g.player.car = h.act.car; this.g.ui.inspect(h.act.part, h.act.car ?? this.g.player.car); this.g.audio.click(); }
   }
   private key(e: KeyboardEvent) {
     if (this.capture) { e.preventDefault(); if (e.code !== 'Escape') this.capture(e.code); this.capture = null; return; } const t = e.target as HTMLElement; if (e.code === 'Escape') { this.g.ui.escape(); return; } if (/INPUT|SELECT|TEXTAREA/.test(t.tagName) || this.g.ui.blocking) return; if (t.tagName === 'BUTTON' && ['Space', 'Enter', 'Tab'].includes(e.code)) return; const a = Object.keys(this.bind).find((k) => this.bind[k] === e.code); this.g.audio.unlock(); const view = VIEWS[+e.key - 1]; if (view && !e.ctrlKey && !e.metaKey && !e.altKey) { this.g.player.setView(view.id); return; } if (!a || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (e.repeat) return; this.down.add(e.code); this.action(a);

@@ -27,6 +27,10 @@ npm run build    # one offline file: dist/index.html
 
 The Guide panel lists every key and lets you change them. **Go to** jumps between floors, the machine room, the generator room, the car roof and the pit.
 
+## On a phone
+
+Works upright and sideways. Walk with the round pad, drag to look, tap machines and controls, pinch to zoom. Large buttons appear for what you can do where you stand, such as Call elevator, Step in and Choose floor. Swipe a panel title up for more room or down to close it. The first four panels are tabs and the rest are under More.
+
 ## Modes
 
 Tutorial (10 steps), Sandbox, 13 engineer missions, Career and Safety lab (6 experiments).
@@ -57,6 +61,3 @@ Tutorial (10 steps), Sandbox, 13 engineer missions, Career and Safety lab (6 exp
 - Gamepad support is written but was not tested with a physical controller.
 - Sound was not checked by ear.
 - The planned plain debug view was replaced by the engineering view.
-- The publisher and contact details under Privacy and terms still have to be filled in (`src/ui/legal.ts`).
-
-The game is for learning. Do not use it to design, maintain or operate a real elevator.

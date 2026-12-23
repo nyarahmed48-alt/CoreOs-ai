@@ -17,7 +17,7 @@ import { MachineRoom, PowerRoom } from './rooms';
 export type Quality = 'low' | 'medium' | 'high';
 export interface ViewState { mode: string; cutaway: boolean; cutDepth: number; target: THREE.Vector3; insideCar: number; space: 'floor' | 'shaft' | 'machine' | 'power' | 'outside'; arrows: boolean; hour: number; }
 interface Fixture { x: number; y: number; z: number; color: number; power: number; range: number; level: () => number; dyn?: () => number; }
-const Q = { low: { lights: 3, shadow: 0, post: false, ao: false, dpr: 1, samples: 0, mirror: false }, medium: { lights: 5, shadow: 1024, post: true, ao: false, dpr: 1.25, samples: 2, mirror: true }, high: { lights: 7, shadow: 2048, post: true, ao: true, dpr: 1.75, samples: 4, mirror: true } };
+const Q = { low: { lights: 3, shadow: 0, post: false, ao: false, dpr: 1.5, samples: 0, mirror: false }, medium: { lights: 5, shadow: 1024, post: true, ao: false, dpr: 1.25, samples: 2, mirror: true }, high: { lights: 7, shadow: 2048, post: true, ao: true, dpr: 1.75, samples: 4, mirror: true } };
 
 export class World {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(65, 1, 0.05, 900); renderer: THREE.WebGLRenderer; reg = new Registry(); controls: Controls3D;
