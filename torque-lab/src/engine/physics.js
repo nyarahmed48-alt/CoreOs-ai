@@ -286,7 +286,7 @@ export class EngineSim {
     if (h.c.rod < 0.5) { this.loose += (0.5 - h.c.rod) * (this.rpm / 2500) ** 2; if (this.loose > 150) this.seize('rod', 'A connecting-rod bolt worked loose and the big end jammed. The rod is bent.'); }
     else this.loose = 0;
   }
-  seize(why, text) { if (this.seized) return; this.seized = why; this.w = 0; this.burn = null; this.damage(why, 1); this.onEvent(text); }
+  seize(why, text) { if (this.tough) { this.jam = 0; return; } if (this.seized) return; this.seized = why; this.w = 0; this.burn = null; this.damage(why, 1); this.onEvent(text); }
 
   // Slower things: speed reading, oil pressure, temperatures, wear, idle control.
   slow(dt) {
@@ -366,7 +366,7 @@ export class EngineSim {
   }
   wearDown(dt) {
     const h = this.hw, H = dt * this.heatRate, dry = 1 - this.film, n = this.rpm / 3000;
-    if (!h.crank) return;
+    if (!h.crank || this.tough) return;
     if (dry > 0.05) { this.damage('bearings', dry * n * H * 0.02); this.damage('rings', dry * n * H * 0.008); }
     if (!h.filter && this.rpm > 300) this.damage('rings', n * H * 2e-4);
     if (this.Tw > this.S.hot) { this.damage('gasket', ((this.Tw - this.S.hot) / 60) * H * 0.03); if (h.w.gasket < 0.5 && !this.warned) { this.warned = true; this.onEvent(`Overheating. The cylinder head is past ${Math.round((this.S.hot - 273) / 10) * 10} °C and the head gasket is starting to fail.`); } } else if (this.Tw < this.S.hot - 30) this.warned = false;
