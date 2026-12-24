@@ -10,6 +10,7 @@ import type { NpcMode, Quality, Weather } from '../core/settings';
 import { RadarScope } from './radar';
 import { relaunch } from '../core/settings';
 import { PILOTABLE, STEERABLE } from '../combat/pilot';
+import { isPhone } from '../core/settings';
 import { AIR_LABEL, AirKind } from '../sim/air';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -57,10 +58,11 @@ export class UI {
     this.root.addEventListener('input', e => this.input(e));
     this.root.addEventListener('change', e => this.input(e));
     this.root.style.setProperty('--ui', String(g.settings.uiScale));
+    if (isPhone()) g.settings.panelOpen = false; // start with the city in view, not the panel
     this.applyLayout();
     this.renderTab(); this.resize(); this.refreshTime(); this.onCamera('orbit'); this.bindPilot(); this.bindPanel();
   }
-  resize() { const c = $('#overlay') as HTMLCanvasElement | null; if (c) { c.width = innerWidth; c.height = innerHeight; } }
+  resize() { const c = $('#overlay') as HTMLCanvasElement | null; if (c) { const k = Math.min(2, devicePixelRatio || 1); c.width = Math.round(innerWidth * k); c.height = Math.round(innerHeight * k); this.overlay?.setTransform(k, 0, 0, k, 0, 0); } if (this.root) this.applyLayout(); }
 
   // ---------------------------------------------------------------- TABS
   private renderTab() {
@@ -159,6 +161,7 @@ export class UI {
     if (t.id === 'toggleP' || t.id === 'pclose') { this.setPanel(!g.settings.panelOpen); return; }
     if (t.id === 'dockbtn') { g.settings.panelRight = !g.settings.panelRight; g.saveSettings(); this.applyLayout(); return; }
     if (t.id === 'rhandle') { g.settings.radarOpen = !g.settings.radarOpen; g.saveSettings(); this.applyLayout(); return; }
+    if (t.id === 'modal') { ($('#modal [data-act="closemodal"]') as HTMLElement | null)?.click(); return; } // tap outside a dialog closes it
     if (t.id === 'flybtn') { this.hangar(); return; }
     if (d.hangar) { $('#modal').classList.add('hidden'); this.setPanel(false); g.pilot.launch(d.hangar as ThreatKind); return; }
     if (t.id === 'pipbtn') { g.settings.pip = !g.settings.pip; g.saveSettings(); this.renderTab(); return; }
@@ -264,7 +267,8 @@ export class UI {
   // ---------------------------------------------------------------- LAYOUT (panel open/close, dock side, width, radar column)
   setPanel(open: boolean) { this.game.settings.panelOpen = open; this.game.saveSettings(); this.applyLayout(); }
   applyLayout() {
-    const s = this.game.settings; const r = this.root;
+    const s = this.game.settings; const r = this.root; const phone = isPhone(), tall = innerHeight > innerWidth;
+    document.body.classList.toggle('phone', phone); document.body.classList.toggle('tall', tall); document.body.classList.toggle('compact', innerWidth < 1000);
     r.classList.toggle('collapsed', !s.panelOpen); r.classList.toggle('dock-right', s.panelRight); r.classList.toggle('hide-right', !s.radarOpen);
     r.style.setProperty('--pw', `${Math.round(Math.min(Math.max(s.panelW, 260), innerWidth * 0.7))}px`);
     const arrow = $('#phandle span'); if (arrow) arrow.textContent = (s.panelOpen !== s.panelRight) ? '❮' : '❯';
@@ -280,7 +284,7 @@ export class UI {
   hangar() {
     const g = this.game; const m = $('#modal'); m.classList.remove('hidden');
     const role: Record<string, string> = { fpv: 'Racing kamikaze quad · fastest turns · hovers · tiny radar signature', firedrone: 'Incendiary kamikaze · sets buildings on fire instead of exploding', vtol: 'Quadplane · hovers like a quad, flies like a plane · 2 glide bombs', micro: 'Agile quadcopter · hovers · small warhead · hard to detect', loiter: 'Delta-wing kamikaze · swarm munition · strikes what you aim at', jetdrone: 'Fast turbojet attacker · boost · big warhead', heavy: 'Large armed UAV · slow & stable · 4 guided glide bombs', stealth: 'Stealth flying wing · near-invisible to radar · 2 heavy bombs' };
-    m.innerHTML = `<div class="card"><h2>🎮 Hangar — choose what to fly</h2><div class="hangar">${PILOTABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${role[k]}</span><em>${Math.round(THREATS[k].speed * 3.6)} km/h</em></button>`).join('')}</div>
+    m.innerHTML = `<div class="card"><button class="mclose" data-act="closemodal" aria-label="Close">✕</button><h2>🎮 Hangar — choose what to fly</h2><div class="hangar">${PILOTABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${role[k]}</span><em>${Math.round(THREATS[k].speed * 3.6)} km/h</em></button>`).join('')}</div>
       <h2>🚀 Steer a missile</h2><div class="hangar">${STEERABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${{ firemissile: 'FIRE bursts it in the air and rains burning thermite on your crosshair', cruise: 'Low and nimble · weave between towers · big warhead', cluster: 'FIRE splits it into 14 bomblets over your crosshair', supersonic: 'Very fast · wide turns · heavy hit', ballistic: 'Starts 3 km up · dive it straight down · huge blast', hypersonic: 'Fastest · hard to steer · huge blast' }[k as 'cruise']}</span></button>`).join('')}</div>
       <div class="grid2"><button data-act="hostile" class="${g.pilot.hostile ? 'on' : ''}">Defences shoot at me: ${g.pilot.hostile ? 'ON (harder)' : 'OFF (free flight)'}</button><button data-act="closemodal">Cancel</button></div>
       <p class="hint"><b>Touch:</b> left stick = climb / dive and turn · right slider = speed · FIRE = strike or drop bomb on the crosshair · BOOST · CAM = behind / cockpit view · EXIT.<br><b>Keyboard:</b> W/S climb-dive · A/D turn · R/F speed · Shift boost · Space fire · C camera · Esc exit.<br>Tip: you can also tap any enemy drone in the sky, then ATTACK → “Take control of selected drone”.</p></div>`;
@@ -299,7 +303,7 @@ export class UI {
     thr.addEventListener('pointerdown', e => { thr.setPointerCapture(e.pointerId); thrMove(e); }); thr.addEventListener('pointermove', e => { if (thr.hasPointerCapture(e.pointerId)) thrMove(e); });
     $('#pfire').addEventListener('pointerdown', () => p.fire()); $('#pdet').addEventListener('pointerdown', () => p.detonate());
     $('#pcam').addEventListener('click', () => { p.fpv = !p.fpv; }); $('#pexit').addEventListener('click', () => p.exit());
-    const b = $('#pboost'); b.addEventListener('pointerdown', () => { p.boosting = true; b.classList.add('on'); }); const off = () => { p.boosting = false; b.classList.remove('on'); }; b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off);
+    const b = $('#pboost'); b.addEventListener('pointerdown', () => { p.boosting = true; b.classList.add('on'); }); const off = () => { p.boosting = false; b.classList.remove('on'); }; b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
   }
   private pilotFrame() {
     const g = this.game; const p = g.pilot; const t = p.th; if (!t || !t.alive) return;
@@ -317,10 +321,10 @@ export class UI {
     const g = this.game; this.radar.draw(rdt); this.drawOverlay(); this.pilotFrame();
     $('#camlabel').textContent = g.cams.label + (g.cams.cctv ? `  ·  ${new Date().toLocaleTimeString()}${g.infra.comms < 0.7 ? '  ·  SIGNAL DEGRADED' : ''}` : '');
     this.slowUpd -= rdt; if (this.slowUpd > 0) return; this.slowUpd = 0.25;
-    const w = g.waves; const act = g.threats.active.length;
-    const wc = $('#wavechip'); wc.textContent = w.state === 'ACTIVE' ? `WAVE ${w.wave} · ${PRESETS[w.preset].toUpperCase()} · ${fmtTime(w.t)}` : w.state === 'RECOVERY' ? `RECOVERY · WAVE ${w.wave} ENDED` : 'STANDBY'; wc.className = 'chip ' + (w.state === 'ACTIVE' ? 'alert' : w.state === 'RECOVERY' ? 'warn' : '');
-    $('#threatchip').textContent = `THREATS ${act}`; $('#threatchip').className = 'chip ' + (act ? 'alert' : '');
-    $('#intchip').textContent = `INTERCEPTS ${g.threats.stats.intercepted} · IMPACTS ${g.threats.stats.impacts}`;
+    const w = g.waves; const act = g.threats.active.length; const small = document.body.classList.contains('compact');
+    const wc = $('#wavechip'); wc.textContent = small ? (w.state === 'ACTIVE' ? `WAVE ${w.wave} · ${fmtTime(w.t)}` : w.state === 'RECOVERY' ? 'RECOVERY' : 'STANDBY') : w.state === 'ACTIVE' ? `WAVE ${w.wave} · ${PRESETS[w.preset].toUpperCase()} · ${fmtTime(w.t)}` : w.state === 'RECOVERY' ? `RECOVERY · WAVE ${w.wave} ENDED` : 'STANDBY'; wc.className = 'chip ' + (w.state === 'ACTIVE' ? 'alert' : w.state === 'RECOVERY' ? 'warn' : '');
+    $('#threatchip').textContent = small ? `⚠ ${act}` : `THREATS ${act}`; $('#threatchip').className = 'chip ' + (act ? 'alert' : '');
+    $('#intchip').textContent = small ? `✔ ${g.threats.stats.intercepted} · 💥 ${g.threats.stats.impacts}` : `INTERCEPTS ${g.threats.stats.intercepted} · IMPACTS ${g.threats.stats.impacts}`;
     $('#sirenchip').textContent = `SIRENS: ${g.sirens.state}`; $('#sirenchip').className = 'chip ' + (g.sirens.state === 'INCOMING' ? 'alert blink' : g.sirens.state === 'ALLCLEAR' ? 'good' : '');
     $('#fps').textContent = `${Math.round(g.fps)} FPS · ${g.settings.quality} · ${g.pixelRatio.toFixed(2)}x`;
     // telemetry

@@ -13,7 +13,7 @@ try {
   await ev(() => { const g = window.game; g.settings.npc = 'DISABLED'; g.defense.ciwsAuto = false; g.emergency.update = () => {}; g.air.setFleet('firehelo', 0, false); g.air.setFleet('airtanker', 0, false); window.V = g.camera.position.constructor; });
   // incendiary drone: fires, no blast
   const r1 = await ev(() => { const g = window.game; const b = [...g.city.buildings].filter(b => b.state === 0 && b.def.h > 30).sort((a, b) => Math.hypot(a.def.x, a.def.z) - Math.hypot(b.def.x, b.def.z))[5]; const hp0 = b.hp; const f0 = g.fx.fires.length;
-    g.waves.spawnManual('firedrone', 1, { kind: 'building', pos: new window.V(b.def.x, b.def.h * 0.6, b.def.z), id: b.def.id, label: 'x' }); g.stepSim(150, 0.05);
+    if (g.waves.state !== 'ACTIVE') g.waves.start('SANDBOX'); /* fixed clear approach: from some directions another tower blocks the way */ g.threats.spawn('firedrone', { kind: 'building', pos: new window.V(b.def.x, b.def.h * 0.6, b.def.z), id: b.def.id, label: 'x' }, Math.PI / 2); g.stepSim(150, 0.05);
     return { fires: g.fx.fires.length - f0, burning: b.fire !== undefined, hpDropNoBlast: hp0 - b.hp < hp0 * 0.6, alive: g.threats.active.filter(t => t.kind === 'firedrone').length }; });
   ok(r1.alive === 0 && r1.fires >= 2 && r1.burning, `incendiary drone set ${r1.fires} fires (target building burning: ${r1.burning})`);
   // incendiary missile: airburst into many fires

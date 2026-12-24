@@ -1,6 +1,6 @@
 # Operation SkyShield
 
-An air defence, destructible-city and emergency-management simulation that runs in the browser and on Android tablets.
+An air defence, destructible-city and emergency-management simulation that runs in the browser and on phones and tablets (Android and iOS), held upright or sideways.
 
 **Engine:** Three.js r187 (WebGL2) + TypeScript + Vite. No Unreal, no Godot.
 **Assets:** built procedurally at runtime (the code equivalent of a Blender kit). `blender/build_assets.py` builds Blender versions of the same models and exports them as Draco GLB files. Those override the runtime models automatically when present in `public/assets/`.
@@ -14,6 +14,7 @@ node tests/pilot.mjs  # pilot mode on an emulated Android tablet (touch)
 node tests/cities.mjs # boots all six cities
 node tests/missile.mjs # player-steered missiles
 node tests/glare.mjs   # daytime exposure check
+node tests/phone.mjs   # nine phone/tablet screens: nothing off screen, tiny or covered; multi-touch
 npm run test:all      # every suite, three at a time
 ```
 

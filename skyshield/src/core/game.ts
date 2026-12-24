@@ -55,6 +55,7 @@ export class Game {
     setAnisotropy(Math.min(this.settings.quality === 'LOW' ? 2 : 8, this.renderer.capabilities.getMaxAnisotropy()));
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1.5, this.profile.drawDistance * 4);
     addEventListener('resize', () => this.resize());
+    addEventListener('orientationchange', () => setTimeout(() => this.resize(), 300)); // iOS reports the old size at first
   }
 
   async build(progress: (p: number, msg: string) => Promise<void>) {
@@ -220,9 +221,12 @@ export class Game {
     r.setScissorTest(true); r.setScissor(x, innerHeight - y - h, w, h); r.setViewport(x, innerHeight - y - h, w, h); this.cams.pip.aspect = w / h; this.cams.pip.updateProjectionMatrix();
     r.render(this.scene, this.cams.pip); r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight);
   }
+  private slow = 0;
   private dynamicRes(rdt: number) {
     if (!this.settings.dynamicRes) return; this.resT += rdt; if (this.resT < 2) return; this.resT = 0;
     const target = this.settings.quality === 'ULTRA' ? 40 : 58; const max = Math.min(devicePixelRatio, this.profile.pixelRatioMax);
+    // already at the lowest resolution and still choppy for ~10 s: suggest LOW once
+    if (this.settings.quality !== 'LOW' && this.pixelRatio <= 0.56 && this.fps < 24 && this.slow >= 0 && ++this.slow >= 5) { this.slow = -1; this.ui.toast('🐢 Running slowly? Choose LOW graphics in ☰ → SYSTEM', 'warn'); }
     let pr = this.pixelRatio; if (this.fps < target - 6) pr = Math.max(0.55, pr - 0.1); else if (this.fps > target + 4) pr = Math.min(max, pr + 0.05);
     if (Math.abs(pr - this.pixelRatio) > 0.01) { this.pixelRatio = pr; this.renderer.setPixelRatio(pr); this.post.composer?.setPixelRatio(pr); this.resize(); }
   }

@@ -42,8 +42,9 @@ async function start(snapshot?: any) {
   // audio contexts may start suspended without a gesture (e.g. auto-restored sessions)
   addEventListener('pointerdown', () => g.audio.start(), { once: true });
   document.getElementById('boot')!.classList.add('gone'); setTimeout(() => document.getElementById('boot')?.remove(), 900);
-  try { await (screen.orientation as any)?.lock?.('landscape'); } catch { /* not supported outside fullscreen */ }
 }
+// iOS Safari ignores user-scalable=no: stop its page zoom so pinches reach the game camera
+document.addEventListener('gesturestart', e => e.preventDefault());
 enter.addEventListener('click', () => { start(); document.documentElement.requestFullscreen?.().catch(() => {}); });
 addEventListener('hashchange', () => { const c = location.hash.slice(1); if ((BIOMES as any)[c] && c !== city && started) relaunch(c); });
 const begin = (data: any) => { if (data?.city) start(data); else if (params.has('autostart') || boot.autostart) start(); };

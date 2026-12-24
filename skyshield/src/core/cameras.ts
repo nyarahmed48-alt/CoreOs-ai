@@ -141,7 +141,9 @@ export class CameraRig {
     // shake from nearby shockwaves
     const sh = g.fx.shake; cam.lookAt(this.look.clone().add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(sh * 2.5)));
     const fovT = this.mode === 'street' ? 68 : this.mode === 'dot' ? 55 : this.mode === 'chase' ? 58 : 50;
-    cam.fov = damp(cam.fov, fovT, 3, rdt); cam.updateProjectionMatrix();
+    // upright screens: widen the vertical view so the sideways view does not shrink to a slit
+    const minH = Math.tan(20 * Math.PI / 180); const fovA = cam.aspect < 1 ? clamp(2 * Math.atan(minH / cam.aspect) * 180 / Math.PI, fovT, 78) : fovT;
+    cam.fov = damp(cam.fov, fovA, 3, rdt); cam.updateProjectionMatrix();
     // picture-in-picture: chase the most dangerous threat
     const top = g.threats.active.filter(t => t.t >= 0).sort((a, b) => b.def.value - a.def.value)[0];
     if (top) { const sz = top.def.value >= 8 ? 80 : 30; this.pip.position.copy(top.pos).addScaledVector(top.vel.clone().normalize(), -sz * 1.5).add(new THREE.Vector3(0, sz * 0.4, 0)); this.pip.lookAt(top.pos); }

@@ -22,16 +22,19 @@ export interface Settings {
   /** aircraft per base */ air: Record<'firehelo' | 'airtanker' | 'medevac' | 'policeheli' | 'gunship' | 'fighter', number>; army: Record<'tank' | 'ifv', number>;
 }
 
+/** Phone-sized screen in either direction (tablets and desktops have a longer short side). */
+export const isPhone = () => Math.min(innerWidth, innerHeight) < 560 && Math.max(innerWidth, innerHeight) < 1100;
+
 export const defaultSettings = (): Settings => ({
   quality: detectQuality(), npc: 'ENABLED', timeOfDay: -1, weather: 'CLEAR', uiScale: 1,
   dynamicRes: true, rerouting: true, autoDirector: false, volume: 0.8, pip: false,
-  panelW: 340, panelRight: false, panelOpen: innerWidth >= 900, radarOpen: true,
+  panelW: 340, panelRight: false, panelOpen: innerWidth >= 900 && !isPhone(), radarOpen: true,
   fleet: { fire: 4, ladder: 2, police: 4, ems: 6, dot: 8, utility: 4, engineer: 3 }, svcHighlight: true, autoRebuild: true, autoSirens: true,
   fleetV: 2, autoEngineers: true, brightness: 1, air: { firehelo: 3, airtanker: 2, medevac: 2, policeheli: 1, gunship: 2, fighter: 2 }, army: { tank: 3, ifv: 4 },
 });
 
 function detectQuality(): Quality {
-  const mobile = /Android|iPad|iPhone|Mobile/i.test(navigator.userAgent);
+  const mobile = /Android|iPad|iPhone|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPads report themselves as Macs
   const mem = (navigator as any).deviceMemory ?? 8;
   if (mobile) return mem >= 8 ? 'HIGH' : 'LOW';
   return 'HIGH';

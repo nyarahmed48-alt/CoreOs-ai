@@ -117,3 +117,64 @@ button.fly { background: linear-gradient(180deg, rgba(255,176,32,.35), rgba(255,
 .hangar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 6px 0 10px; }
 .hangar button { text-align: left; display: flex; flex-direction: column; gap: 4px; min-height: 110px; } .hangar i { width: 10px; height: 10px; border-radius: 50%; } .hangar span { color: var(--dim); font-size: 12px; } .hangar em { font: 700 12px ui-monospace, monospace; font-style: normal; color: var(--warn); margin-top: auto; }
 body.piloting #rhandle, body.piloting #flybtn { display: none; }
+
+/* ------------------------------------------------ phones & upright tablets (body classes are set in UI.applyLayout) */
+html, body { overscroll-behavior: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+#stick, #throttle, #pbtns button { touch-action: none; }
+#boot { display: flex; overflow-y: auto; touch-action: pan-y; } #boot::before, #boot::after { position: fixed; } .bootcard { margin: auto; }
+@media (max-width: 620px) { .bootcard { padding: 18px 16px; } .logo { font-size: 22px; letter-spacing: .14em; } #citypick, .cities { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 560px) { .bootcard { padding: 12px 16px; } .logo { font-size: 20px; } .sub { margin: 4px 0 8px; } .bootcard .row { margin: 6px 0 2px; } #bar { margin: 6px 0 4px; } .fine { display: none; } }
+@media (max-width: 620px), (max-height: 560px) { #enter { position: sticky; bottom: 8px; background: linear-gradient(180deg, #1c5a3c, #0f3524); } }
+.mclose { float: right; min-width: 44px; } #modal .card { overscroll-behavior: contain; touch-action: pan-y; }
+#pwarn { width: max-content; max-width: 92vw; text-align: center; }
+#phandle::after { content: ''; position: absolute; inset: -6px -8px; }
+@media (pointer: coarse) { #panel, .bootcard { backdrop-filter: none; } #panel { background: rgba(6, 12, 16, .92); } .li button { min-height: 36px; min-width: 40px; } .li { min-height: 40px; } .seg button { min-height: 40px; min-width: 40px; } #panel nav button { min-height: 44px; } }
+
+body.compact .brand, body.compact #sirenchip { display: none; }
+body.compact #flybtn { margin-left: auto; } body.compact #top .icon { margin-left: 0; min-width: 44px; min-height: 40px; }
+
+/* phone, both directions */
+body.phone #top { gap: 5px; z-index: 2; } body.phone #top .chip { font-size: 11px; padding: 5px 7px; }
+body.phone #right { top: calc(98px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 124px; }
+body.phone #radar { width: 116px; height: 116px; }
+body.phone #tele { padding: 5px 7px; font-size: 10px; } body.phone .bar { grid-template-columns: 1fr auto; gap: 4px; margin: 1px 0; } body.phone .bar i { display: none; }
+body.phone #rhandle { top: calc(54px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); min-height: 40px; min-width: 44px; }
+body.phone #hud.dock-right #right, body.phone #hud.dock-right #rhandle { left: auto; right: calc(8px + env(safe-area-inset-right)); }
+body.phone #feed { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: calc(82px + env(safe-area-inset-bottom)); width: min(250px, 60vw); } body.phone .toast { font-size: 10px; } body.phone .toast:nth-last-child(n+4) { display: none; }
+body.phone #hud.hide-right #right { display: flex; } body.phone #hud.hide-right #right > :not(#feed) { display: none; }
+body.phone #panel { z-index: 6; bottom: calc(8px + env(safe-area-inset-bottom)); top: calc(8px + env(safe-area-inset-top)); max-width: 56vw; }
+body.phone #phandle { display: none; }
+body.phone #cams { padding-top: 2px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } body.phone #cams .row { scrollbar-width: none; }
+body.phone #modal .card { width: 96vw; max-height: 94vh; padding: 12px 14px; }
+body.phone .hangar { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } body.phone .hangar button { min-height: 84px; } body.phone .hangar span { font-size: 11px; }
+
+/* phone held upright: two-row header, control panel becomes a bottom sheet with the city still visible above */
+body.phone.tall #top { flex-wrap: wrap; } body.phone.tall #top #toggleP { order: 1; margin-left: auto; } body.phone.tall #top #timeseg { order: 2; } body.phone.tall #top #flybtn { order: 3; min-height: 40px; }
+body.phone.tall #timeseg::before { content: ''; } body.phone.tall #top #intchip { flex: none; }
+body.phone.tall #rhandle { top: calc(104px + env(safe-area-inset-top)); } body.phone.tall #right { top: calc(150px + env(safe-area-inset-top)); }
+body.phone.tall #hud #panel { left: 0; right: 0; top: 44%; bottom: 0; width: auto; max-width: none; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+body.phone.tall #hud.collapsed #panel { transform: translateY(110%); } body.phone.tall #dockbtn { display: none; }
+body.phone.tall .rep { grid-template-columns: 1fr; }
+
+/* flying on a phone: stick under the left thumb, fire cluster and throttle under the right, nothing overlapping */
+body.phone { --stick: min(150px, 38vw); }
+body.phone.piloting #timeseg button:not(:first-child), body.phone.piloting #camlabel, body.phone.piloting #tele, body.phone.piloting #toggleP { display: none; }
+body.phone.piloting #cams { display: none; }
+body.phone #stick { width: var(--stick); height: var(--stick); left: calc(16px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); }
+body.phone #throttle { width: 50px; height: 172px; right: calc(12px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+body.phone #pbtns { width: 210px; right: calc(72px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); gap: 6px; }
+body.phone #pbtns button { min-height: 48px; padding: 4px 2px; font-size: 12px; } body.phone #pbtns #pfire { min-height: 64px; font-size: 15px; }
+body.phone #ptele { font-size: 10px; padding: 4px 8px; top: calc(50px + env(safe-area-inset-top)); }
+body.phone.piloting:not(.tall) #right { top: calc(50px + env(safe-area-inset-top)); right: auto; left: calc(12px + env(safe-area-inset-left)); }
+body.phone.piloting:not(.tall) #hud.dock-right #right { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+body.phone.piloting:not(.tall) #radar { align-self: flex-start; }
+body.phone.tall.piloting #right { top: calc(50px + env(safe-area-inset-top)); }
+body.phone.tall #ptele { left: 8px; right: 134px; transform: none; text-align: left; }
+body.phone.tall #pbtns { width: auto; left: calc(28px + var(--stick)); }
+/* very small phones */
+@media (max-width: 350px) { body.phone.tall .seg button { min-width: 34px; padding: 4px 3px; font-size: 11px; } body.phone.tall #top { gap: 4px; } body.phone.tall #flybtn { padding: 4px 9px; } }
+@media (max-height: 350px) { body.phone { --stick: min(130px, 38vw); } body.phone #radar { width: 92px; height: 92px; } body.phone.piloting:not(.tall) #stick { bottom: 12px; } body.phone.piloting:not(.tall) #pbtns { width: 172px; bottom: 10px; } body.phone.piloting:not(.tall) #throttle { bottom: 10px; } }
+@media (max-width: 640px) { body.phone:not(.tall) #top .seg button { min-width: 36px; padding: 4px 3px; font-size: 11px; } body.phone:not(.tall) #top .chip { font-size: 10px; padding: 4px 6px; } body.phone:not(.tall) #intchip { display: none; } body.phone:not(.tall) #panel { max-width: 62vw; } body.phone:not(.tall) #panel nav button { padding: 6px 1px; font-size: 9px; letter-spacing: 0; min-width: 34px; } }
+/* tablet held upright: flight info sits left of the radar */
+body.tall:not(.phone) #ptele { left: 16px; right: 224px; width: fit-content; transform: none; text-align: left; }
+#pbtns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } @media (max-width: 350px) { body.phone #pbtns button { font-size: 10px; letter-spacing: -.02em; } }

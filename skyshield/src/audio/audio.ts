@@ -20,6 +20,8 @@ export class AudioEngine {
 
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
+    // switching apps or locking the phone must silence the sirens
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.ctx?.suspend(); else this.ctx?.resume(); });
     const ctx = new AudioContext({ latencyHint: 'interactive' }); this.ctx = ctx; this.hq = this.game.settings.quality !== 'LOW';
     this.comp = ctx.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 6; this.comp.attack.value = 0.003; this.comp.release.value = 0.25;
     this.master = ctx.createGain(); this.master.gain.value = this.game.settings.volume; this.master.connect(this.comp).connect(ctx.destination);
