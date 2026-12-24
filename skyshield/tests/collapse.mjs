@@ -19,7 +19,8 @@ try {
   const lowStatic0 = await ev(() => window.__b.collapse.chunks.filter(c => c.layer === 0 && c.state === 0).length);
   for (const [t, name] of [[0.8, 'a-fail'], [2.5, 'b-lean'], [5, 'c-pancake'], [9, 'd-falling']]) {
     await ev((t) => { const g = window.game; const c = window.__b.collapse; if (c) g.stepSim(t - c.t, 1 / 30); }, t);
-    if (name === 'b-lean') ok(await ev(() => window.__b.collapse.chunks.filter(c => c.layer === 0 && c.state === 0).length) > 0, 'lower storeys still standing while the top falls (progressive, not instant)');
+    if (name === 'c-pancake' || name === 'd-falling') console.log(name, await ev(() => { const c = window.__b.collapse; return c && !c.done ? 'layers left standing: ' + (c.next + 1) : 'settled'; }));
+    if (name === 'b-lean') ok(await ev(() => window.__b.collapse.chunks.some(c => c.layer === 0 && !c.stump && c.state === 0) && window.__b.collapse.chunks.some(c => c.state === 1)), 'lower storeys still standing while the top falls (progressive, not instant)');
     await page.waitForTimeout(4500); await page.screenshot({ path: `${out}/collapse-${name}.png` });
   }
   void lowStatic0;

@@ -20,9 +20,9 @@ const tmpBox = new THREE.Box3();
 export class Collapse {
   chunks: Chunk[] = []; done = false; t = 0;
   private layers: number; private next: number; private layerH: number; private pile: Float32Array; private pileN: number; private pileCell = 2.5; private pileOrigin: THREE.Vector2;
-  private group = new THREE.Group(); private dustT = 0;
+  private group = new THREE.Group(); private dustT = 0; private gap = 0;
   constructor(private game: Game, public b: Building, hitY: number) {
-    const d = b.def; const prof = game.profile; const maxChunks = prof.debris >= 1000 ? 64 : prof.debris >= 600 ? 44 : 22;
+    const d = b.def; const prof = game.profile; const maxChunks = prof.debris >= 1000 ? 64 : prof.debris >= 600 ? 44 : 32;
     let ny = clamp(Math.round(d.h / 9), 1, 12); let nx = d.w > 26 ? 3 : d.w > 10 ? 2 : 1; let nz = d.d > 26 ? 3 : d.d > 10 ? 2 : 1;
     while (nx * nz * ny > maxChunks) { if (nx > 2 || nz > 2) { nx = Math.min(nx, 2); nz = Math.min(nz, 2); } else ny = Math.max(1, ny - 1); if (nx * nz * ny <= maxChunks || ny === 1) break; }
     this.layers = ny; this.layerH = d.h / ny;
@@ -90,8 +90,11 @@ export class Collapse {
     // progressive pancake: the next storey down gives way when falling mass reaches it
     let lowest = Infinity;
     for (const c of this.chunks) if (c.state === 1 && Math.abs(c.mesh.position.x - d.x) < d.w / 2 + 2 && Math.abs(c.mesh.position.z - d.z) < d.d / 2 + 2) lowest = Math.min(lowest, c.mesh.position.y - c.hh);
-    while (this.next >= 0 && lowest <= this.layerH * (this.next + 1) + 0.3) {
-      const ly = this.next--; const y = this.layerH * (ly + 0.5);
+    // a storey only fails once the mass above has crushed a few metres into it. Touching is not enough: storeys start out
+    // touching, so that would drop the whole tower at once. The time limit covers a top that slides off to the side.
+    this.gap += dt; const crush = Math.min(5, this.layerH * 0.3);
+    if (this.next >= 0 && (lowest <= this.layerH * (this.next + 1) - crush || this.gap > 1.4)) {
+      this.gap = 0; const ly = this.next--; const y = this.layerH * (ly + 0.5);
       for (const c of this.chunks) {
         if (c.state === 1) c.vel.y *= 0.55; // crushing a storey absorbs energy
         if (c.layer !== ly || c.state !== 0 || c.stump) continue;
