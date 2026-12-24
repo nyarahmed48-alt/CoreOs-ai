@@ -183,3 +183,5 @@ dialog#plan{width:min(1240px,calc(100vw - 24px));max-width:none}#plan-body{overf
 @media (max-width:860px){#plan-body .plan{max-height:none}}
 #btn-sound,#btn-sound[aria-pressed=true]{background:var(--paper);border-color:var(--rule);color:var(--ink);padding:0}#btn-sound .cross,#btn-sound.off .waves{display:none}#btn-sound.off .cross{display:inline}#btn-sound.off{color:var(--red)}
 #btn-sound[hidden]{display:none}#sound{margin-top:6px}#sound input:disabled{opacity:.4}#sound .ctl{margin:0}
+.seg.cyls{grid-template-columns:repeat(var(--n),1fr)}.seg.cyls span{padding:0}
+.cylbars{display:grid;gap:5px;margin:6px 0 0}.cylbars>div{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:center}.cylbars dt,.cylbars dd{margin:0;font-size:15px}.cylbars dd{display:grid;grid-template-columns:1fr 76px;gap:8px;align-items:center}.cylbars b{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--rule)}.cylbars i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--blue)}.cylbars span{text-align:right;font-variant-numeric:tabular-nums}.cylbars .warn span{color:var(--red);font-weight:600}

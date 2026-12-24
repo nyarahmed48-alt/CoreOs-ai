@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PI, V, Builder, turned, rbox } from '../core/geo.js';
 import { itemBox } from '../core/select.js';
 import { num } from '../core/store.js';
-import { skin, dressAll, hot, followCut, useCut } from './skin.js';
+import { skin, dressAll, hot, followCut, useCut, freeCut } from './skin.js';
 
 const UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp, lower = (t) => (/^[A-Z]{2}|^\d/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
 export const TOOLS = [
@@ -32,10 +32,10 @@ function boltGeometry(s, d, len, cross) {
 export class Machine {
   // def: { root, pre, parts, closed, inside, moving, carry, fix, worn, cutBox, noun, timing, tray }
   constructor(shop, bench, def, sim, cut, extra) {
-    this.shop = shop; this.def = def; this.cut = cut; this.sim = sim; sim.onEvent = (t) => this.say(t); sim.damage = (w, a) => this.hurt(w, a);
-    this.root = new THREE.Group(); this.root.position.set(bench.x, bench.top + bench.up, bench.z); shop.scene.add(this.root);
+    this.shop = shop; this.def = def; this.cut = cut; this.sim = sim; sim.onEvent = (t) => this.say(t); sim.damage = (w, a, i) => this.hurt(w, a, i); this.k = def.scale || 1;
+    this.root = new THREE.Group(); this.root.position.set(bench.x, bench.top + bench.up, bench.z); this.root.scale.setScalar(this.k); shop.scene.add(this.root);
     this.core = new THREE.Group(); this.root.add(this.core);      // everything that shakes with the engine
-    this.table = -bench.up; this.mat = bench.mat;
+    this.table = -bench.up / this.k; this.mat = bench.mat;
     this.parts = new Map(); this.bolts = []; this.moves = []; this.jobs = []; this.tool = 'socket'; this.setTorque = 10; this.guides = true;
     this.rate = 1; this.paused = false; this.explode = 0; this.explodeNow = 0; this.cutAxis = 'z'; this.cutPos = { ...def.cutBox.at }; this.cutFlip = false; this.gasOn = true;
     this.dirtyPose = true; this.held = null; this.shadowN = 0;
@@ -67,7 +67,8 @@ export class Machine {
     for (const p of this.parts.values()) p.meshes.forEach(followCut);
     this.refit();
   }
-  at(x, y, z) { return V(x, y, z).add(this.root.position); }
+  at(x, y, z) { return V(x, y, z).multiplyScalar(this.k).add(this.root.position); }
+  local(v) { return v.sub(this.root.position).divideScalar(this.k); } // from the workshop to this machine's own measurements
   register(p) {
     const self = this, id = p.id;
     this.shop.item(id, p.group, {
@@ -118,7 +119,7 @@ export class Machine {
     this.shop.item(f.id, f.node, {
       name: `${f.part.name}, ${what}${f.n > 1 ? ` ${f.i + 1}` : ''}`, kind: 'Fastener', machine: this, engine: true, bolt: f, small: true, skip: true,
       get text() { return f.state === 'snapped' ? 'Sheared off. Take out what is left and fit a new one.' : f.state === 'stretched' ? 'Pulled past its limit. The metal has stretched for good and will not hold its clamping force, so it needs replacing.' : `Holds the ${low}. Tightening stretches it like a stiff spring, and that pull is what clamps the joint.`; },
-      size: `M${Math.round(f.d * 1000)} × ${Math.round(f.len * 1000)} mm`, facts: [['Specified torque', `${f.spec} Nm`], ['Fits', f.tool === 'screwdriver' ? 'Screwdriver' : `${Math.round(f.s * 1000)} mm socket or wrench`]],
+      size: `M${Math.round(f.d * 1000 * this.k)} × ${Math.round(f.len * 1000 * this.k)} mm`, facts: [['Specified torque', `${f.spec} Nm`], ['Fits', f.tool === 'screwdriver' ? 'Screwdriver' : `${Math.round(f.s * 1000 * this.k)} mm socket or wrench`]],
       get controls() { return self.boltControls(f); }, sig: () => self.boltSig(f),
       get view() { const t = f.node.getWorldPosition(V()), o = f.dir.clone().applyQuaternion(f.node.parent.getWorldQuaternion(new THREE.Quaternion())); return f.out ? { t, th: 0.2, ph: 0.8, fit: 0.07 } : { t, th: o.z < -0.4 ? PI - 0.45 : o.x < -0.6 ? -0.8 : o.x > 0.6 ? 0.85 : 0.45, ph: o.y < -0.6 ? 1.66 : 1.05, fit: 0.10 }; },
     });
@@ -145,7 +146,7 @@ export class Machine {
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.lay || (p.outv.z > 0.5 ? [-PI / 2, 0, 0] : [0, 0, 0])))), was = [p.group.parent, p.group.position.clone(), p.group.quaternion.clone()];
       this.root.add(p.group); p.group.position.set(0, 0, 0); p.group.quaternion.copy(q); p.group.updateMatrixWorld(true);
       const b = new THREE.Box3(), t = new THREE.Box3(); const walk = (q, fn) => { q.meshes.forEach(fn); for (const k of this.kids(q.id)) if (!(p.by || []).includes(k.id)) walk(k, fn); }; walk(p, (o) => { { if (o.isInstancedMesh) { if (!p.span) return; t.set(V(...p.span[0]), V(...p.span[1])).applyMatrix4(o.matrixWorld); } else { o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); } b.union(t); } });
-      b.translate(this.root.position.clone().negate()); // counts whatever stays bolted to it when it comes off
+      this.local(b.min); this.local(b.max); // counts whatever stays bolted to it when it comes off
       was[0].add(p.group); p.group.position.copy(was[1]); p.group.quaternion.copy(was[2]);
       items.push({ p, q, b, w: b.max.x - b.min.x, d: b.max.z - b.min.z });
     }
@@ -154,7 +155,7 @@ export class Machine {
     const tray = this.def.tray; this.tray = { x: M.x0, z: M.z1 - tray.d, ...tray };
     const fill = (c, r, w, h) => { for (let j = r; j < r + h; j++) for (let i = c; i < c + w; i++) used[j * cols + i] = 1; };
     fill(0, rows - Math.ceil(tray.d / cell), Math.ceil(tray.w / cell) + 1, Math.ceil(tray.d / cell));
-    for (const it of items) {
+    if (this.def.snug) this.nest(items, M, y0); else for (const it of items) {
       let w, h, spot = null;
       for (const turn of [false, true]) { // a quarter turn if it will not go the first way
         if (turn) { if (spot) break; const { min: a, max: c } = it.b; it.b = new THREE.Box3(V(a.z, a.y, -c.x), V(c.z, c.y, -a.x)); it.q = new THREE.Quaternion().setFromAxisAngle(UP, PI / 2).multiply(it.q); [it.w, it.d] = [it.d, it.w]; }
@@ -171,6 +172,27 @@ export class Machine {
     let x = T.x + 0.016, z = T.z + 0.012, row = 0; const flat = new THREE.Quaternion().setFromUnitVectors(UP, V(0, 0, 1));
     for (const f of this.bolts.filter((q) => !q.self).sort((a, b) => b.len - a.len || b.s - a.s)) { const step = f.s * 1.42 + 0.0015; if (x + step > T.x + T.w - 0.006) { x = T.x + 0.016; z += row + 0.004; row = 0; } row = Math.max(row, f.len + f.s * 0.7); f.spot = { p: V(x, y0 + 0.004 + f.s * 0.70, z + f.len), q: flat }; x += step; }
     this.trayOver = z + row > T.z + T.d;
+  }
+  // Packs by true outline instead of by box, so a valve can lie in the crook of an exhaust. For machines with a great many parts.
+  nest(items, M, y0) {
+    const cell = 0.006, cols = Math.floor((M.x1 - M.x0) / cell), rows = Math.floor((M.z1 - M.z0) / cell), used = new Uint8Array(cols * rows), T = this.tray, v = V(), tw = Math.ceil((T.w + 0.012) / cell), td = Math.ceil((T.d + 0.012) / cell), from = new Map();
+    for (let j = rows - td; j < rows; j++) for (let i = 0; i < tw; i++) used[j * cols + i] = 1;
+    for (const it of items) {
+      const w = Math.ceil(it.w / cell) + 3, h = Math.ceil(it.d / cell) + 3, mask = new Uint8Array(w * h), g = it.p.group, was = [g.parent, g.position.clone(), g.quaternion.clone()], put = (x, z) => { mask[(Math.floor((z - it.b.min.z) / cell) + 1) * w + Math.floor((x - it.b.min.x) / cell) + 1] = 1; };
+      this.root.add(g); g.position.set(0, 0, 0); g.quaternion.copy(it.q); g.updateMatrixWorld(true);
+      const walk = (p) => { for (const o of p.meshes) { if (o.isInstancedMesh) { mask.fill(1); continue; } const a = o.geometry.attributes.position, ix = o.geometry.index, P = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { this.local(v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); P[i * 2] = v.x; P[i * 2 + 1] = v.z; }
+        for (let k = 0; k < ix.count; k += 3) { const A = ix.getX(k) * 2, B = ix.getX(k + 1) * 2, C = ix.getX(k + 2) * 2, n = Math.max(1, Math.ceil(Math.max(Math.abs(P[A] - P[B]), Math.abs(P[A + 1] - P[B + 1]), Math.abs(P[A] - P[C]), Math.abs(P[A + 1] - P[C + 1])) / cell)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const s = i / n, t = j / n; put(P[A] + (P[B] - P[A]) * s + (P[C] - P[A]) * t, P[A + 1] + (P[B + 1] - P[A + 1]) * s + (P[C + 1] - P[A + 1]) * t); } } }
+        for (const k of this.kids(p.id)) if (!(p.by || []).includes(k.id)) walk(k); }; walk(it.p); was[0].add(g); g.position.copy(was[1]); g.quaternion.copy(was[2]);
+      const cells = (turn) => { const out = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let on = mask[j * w + i]; if (!on) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + a >= 0 && i + a < w && j + b >= 0 && j + b < h && mask[(j + b) * w + i + a]) on = 1; if (on) out.push(turn ? [j, w - 1 - i] : [i, j]); } return out; }; // one cell of clear space all round
+      const kind = it.p.id.replace(/\d+$/, ''), start = from.get(kind) || 0; let best = null;
+      for (const turn of [false, true]) {
+        const W = turn ? h : w, H = turn ? w : h, list = cells(turn), edge = list.filter((_, i) => i % 7 === 0).concat(list); // a scattered few first: most places fail at once
+        for (let c = 0; c + W <= cols && !best; c++) { if (turn ? false : c < start) continue; for (let r = 0; r + H <= rows; r++) { let ok = true; for (const [i, j] of edge) if (used[(r + j) * cols + c + i]) { ok = false; break; } if (ok) { best = { c, r, turn, list }; break; } } } if (best) break;
+      }
+      if (!best) { this.unplaced++; it.p.spot = { p: V(M.x1 - it.b.max.x, y0 - it.b.min.y, M.z0 - it.b.min.z), q: it.q }; continue; }
+      if (!best.turn) from.set(kind, best.c); for (const [i, j] of best.list) used[(best.r + j) * cols + best.c + i] = 1; let b = it.b, q = it.q; if (best.turn) { b = new THREE.Box3(V(b.min.z, b.min.y, -b.max.x), V(b.max.z, b.max.y, -b.min.x)); q = new THREE.Quaternion().setFromAxisAngle(UP, PI / 2).multiply(q); }
+      it.p.spot = { p: V(M.x0 + (best.c + 1) * cell - b.min.x, y0 - b.min.y, M.z0 + (best.r + (best.turn ? 2 : 1)) * cell - b.min.z), q };
+    }
   }
   makeTools() {
     const mk = (fn) => { const g = new THREE.Group(), b = new Builder(); fn(b); b.build(g); g.traverse((o) => { o.userData.noPick = true; }); g.visible = false; this.root.add(g); return g; };
@@ -231,6 +253,11 @@ export class Machine {
     const w = this.why(p, false); if (w) { if (!quiet) this.say(w); return false; }
     this.travel(p, null, 'on'); return true;
   }
+  // Takes the whole machine out of the workshop, so another can stand in its place.
+  dispose() {
+    const S = this.shop, gone = (o) => { o.geometry?.dispose(); o.dispose?.(); }; for (const [id, it] of S.items) if (it.machine === this) S.items.delete(id);
+    for (const { fitted, loose } of this.pools.values()) for (const m of [fitted, loose]) { S.scene.remove(m); gone(m); } this.root.traverse(gone); S.scene.remove(this.root); freeCut(this.cut);
+  }
   land(p) {
     p.host.attach(p.group); p.attached = true; p.move = null; this.home(p, p.group.position); p.group.quaternion.copy(p.home.q); this.wearLoose(p);
     this.landed(p);
@@ -241,7 +268,7 @@ export class Machine {
   poseTarget() {}
   travel(p, spot, dir) { // straight out along its own line, then across to the bench (or the reverse)
     const from = { p: p.group.position.clone(), q: p.group.quaternion.clone() }, m = { p, dir, t: 0, dur: dir === 'on' || spot ? 0.95 : 0.4, from };
-    const size = Math.max(0.10, itemBox(p.group).getSize(V()).length() * 0.55);
+    const size = Math.max(0.10, (itemBox(p.group).getSize(V()).length() * 0.55) / this.k);
     if (dir === 'off') { const w = p.outv.clone().applyQuaternion(p.host.getWorldQuaternion(new THREE.Quaternion())); m.via = from.p.clone().addScaledVector(w, p.outv.y < -0.5 ? 0.065 : Math.min(0.30, size)); m.to = spot; }
     if (p.group.parent !== this.root) this.root.attach(p.group);
     this.moves.push(m); p.move = m;
@@ -271,7 +298,7 @@ export class Machine {
   canGrab(id) { const p = this.parts.get(id); if (!p || p.move || p.fixed || !this.still || this.explodeNow > 0.01) return false; return p.attached ? !this.why(p, true) && !this.boltsIn(p).length && !p.self : true; }
   grab(id) { const p = this.get(id); if (!this.canGrab(id)) return false; if (p.attached) this.detach(p); this.held = p; p.group.updateMatrixWorld(true); this.heldFrom = p.group.position.clone(); this.showGhost(p); return true; }
   dragTo(world) {
-    const p = this.held, g = p.group; g.position.copy(world).sub(this.root.position); g.position.y = Math.max(this.table + 0.01, g.position.y);
+    const p = this.held, g = p.group; this.local(g.position.copy(world)); g.position.y = Math.max(this.table + 0.01, g.position.y);
     const h = this.homeWorld(p), d = g.position.distanceTo(h.p), near = clamp(1 - (d - 0.05) / 0.30, 0, 1); g.quaternion.slerpQuaternions(p.spot.q, h.q, ease(near));
     this.near = d < this.reach && !this.why(p, false); this.ghostMat.opacity = this.near ? 0.5 : 0.24;
   }
@@ -372,7 +399,7 @@ export class Machine {
   // --- view modes -------------------------------------------------------------------------
   setCut(o) {
     Object.assign(this, o); const cut = this.cut, B = this.def.cutBox, n = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) }[this.cutAxis], sgn = this.cutFlip ? -1 : 1, at = this.cutPos[this.cutAxis];
-    cut.plane.normal.copy(n).multiplyScalar(-sgn); cut.plane.constant = sgn * (at + this.root.position[this.cutAxis]); cut.n.value.copy(n).multiplyScalar(sgn);
+    cut.plane.normal.copy(n).multiplyScalar(-sgn); cut.plane.constant = sgn * (at * this.k + this.root.position[this.cutAxis]); cut.n.value.copy(n).multiplyScalar(sgn);
     const f = this.frameLine; f.visible = cut.on; f.position.set(B.c[0], B.c[1], B.c[2]); f.position[this.cutAxis] = at; f.rotation.set(this.cutAxis === 'y' ? PI / 2 : 0, this.cutAxis === 'x' ? PI / 2 : 0, 0); f.scale.set(this.cutAxis === 'x' ? B.h[2] : B.h[0], this.cutAxis === 'y' ? B.h[2] : B.h[1], 1);
     this.dirtyPose = true; this.shadowWanted = true;
   }
@@ -399,7 +426,7 @@ export class Machine {
   poseTool() {
     const { head, arm } = this.toolMeshes; for (const g of [...Object.values(head), ...Object.values(arm)]) g.visible = false;
     const j = this.jobs[0]; if (!j || j.f.move || j.f.out) return; const f = j.f, h = head[this.tool === 'torque' ? 'socket' : this.tool], a = arm[this.tool]; if (!a) return;
-    const n = f.self ? f.part.group : f.node, p = n.getWorldPosition(V()).sub(this.root.position), q = n.getWorldQuaternion(new THREE.Quaternion()), up = UP.clone().applyQuaternion(q); if (f.self) p.addScaledVector(up, f.seat.y + (f.part.build ? 0.004 : 0));
+    const n = f.self ? f.part.group : f.node, p = this.local(n.getWorldPosition(V())), q = n.getWorldQuaternion(new THREE.Quaternion()), up = UP.clone().applyQuaternion(q); if (f.self) p.addScaledVector(up, f.seat.y + (f.part.build ? 0.004 : 0));
     const base = new THREE.Quaternion().setFromUnitVectors(UP, up), swing = this.tool === 'screwdriver' ? 0 : Math.asin(Math.sin((f.turns - f.over) * 2 * PI * 1.5)) * 0.5;
     if (h) { h.visible = true; h.position.copy(p).addScaledVector(up, f.s * 0.62); h.quaternion.copy(q); h.scale.setScalar(f.s); }
     a.visible = true; a.position.copy(p).addScaledVector(up, this.tool === 'screwdriver' ? f.s * 0.4 : this.tool === 'wrench' ? f.s * 0.45 : f.s * 1.6); a.quaternion.copy(this.tool === 'screwdriver' ? q : base).multiply(new THREE.Quaternion().setFromAxisAngle(UP, swing + 0.6));
@@ -440,7 +467,7 @@ export class Machine {
     if (w) { c.push({ type: 'note', text: w }); return c; }
     if (f.state !== 'sound' && f.out) btn('Fit a new bolt', () => this.newBolt(f));
     if (!this.toolOk(f)) { c.push(this.pickUp(f)); return c; }
-    if (this.tool === 'torque') c.push({ type: 'slider', label: 'Wrench set to', unit: 'Nm', min: 1, max: 120, step: 1, get: () => this.setTorque, set: (v) => { this.setTorque = v; } });
+    if (this.tool === 'torque') c.push({ type: 'slider', label: 'Wrench set to', unit: 'Nm', min: 1, max: Math.max(120, Math.ceil(f.spec * 1.4)), step: 1, get: () => this.setTorque, set: (v) => { this.setTorque = v; } });
     c.push({ type: 'group', label: f.out ? 'Put it back' : 'Turn it', items: [{ label: 'Loosen', start: () => this.hold(f, -1), stop: () => this.letGo() }, { label: 'Tighten', start: () => this.hold(f, 1), stop: () => this.letGo() }] });
     const inn = mates.filter((q) => !q.out), loose = mates.filter((q) => q.out || q.T < q.spec * 0.98);
     if (this.tool !== 'torque' && !f.out) btn('Take it out', () => this.quick([f], -1));

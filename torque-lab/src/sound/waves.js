@@ -18,8 +18,8 @@ export function engineLoops(sr, spec) {
   const make = () => new Float32Array(n), out = { exhaust: make(), intake: make(), ticks: make(), knock: make() };
   const hiss = lowpassLoop(make().map(() => rnd()), 0.42), soft = lowpassLoop(make().map(() => rnd()), 0.16);
   const add = (a, at, len, f) => { const i0 = floor(at / deg), m = floor(len / deg); for (let i = 0; i < m; i++) { const k = (((i0 + i) % n) + n) % n; a[k] += f(i * deg, k); } };
-  for (let c = 0; c < N; c++) for (const f of fires) {
-    const t = c * 720 + f, g = 1 + rnd() * 0.10, w = rnd() * 2.0;
+  for (let c = 0; c < N; c++) for (const [i, f] of fires.entries()) {
+    const t = c * 720 + f, g = (1 + rnd() * 0.10) * (spec.gains?.[i] ?? 1), w = rnd() * 2.0;
     // Valve opens: the leftover pressure bursts out, then the piston pushes the rest, then the pipe pulls back
     add(out.exhaust, t + EVO + w, 330, (d, k) => { const blow = (1 - exp(-d / 3.5)) * exp(-d / 26), push = d < 230 ? sin((d / 230) * PI) : 0, pull = d > 60 ? exp(-(d - 60) / 60) * (1 - exp(-(d - 60) / 20)) : 0; return g * (blow * (1 + 0.55 * hiss[k]) + 0.16 * push * (1 + 0.8 * hiss[k]) - 0.30 * pull); });
     add(out.intake, t + IVO, 230, (d, k) => { const e = sin((d / 230) * PI); return g * e * (0.45 * sin((d / 230) * TAU) + 0.9 * soft[k] * 2); });

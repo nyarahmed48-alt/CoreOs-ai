@@ -19,7 +19,7 @@ export const SPEC = {
   mount: { m: 34, k: 9.5e4, c: 420, J: 0.55, kr: 900, cr: 5 },
   hot: 470, idle: 950, limit: 6200, tank: 1.0, oil: 1.1, coolant: 1.6,
 };
-const wrap720 = (d) => ((d % 720) + 720) % 720;
+export const wrap720 = (d) => ((d % 720) + 720) % 720;
 // Everything that follows from the dimensions of one cylinder.
 export function geometry(S) {
   const CR = S.stroke / 2, L = S.rod, AP = (PI * S.bore ** 2) / 4, VD = AP * S.stroke, c = S.cam;
@@ -42,15 +42,15 @@ export const { VD, VC, RATIO, pinHeight, rodAngle, drop, dDrop, volume, camLift,
 
 // Compressible flow through an orifice (kg/s) from pressure pu, temperature Tu to pd.
 const G = 1.35, PCR = pow(2 / (G + 1), G / (G - 1)), CHOKE = sqrt(G) * pow(2 / (G + 1), (G + 1) / (2 * (G - 1)));
-function orifice(A, pu, Tu, pd) {
+export function orifice(A, pu, Tu, pd) {
   if (A <= 0 || pu <= pd) return 0;
   const pr = pd / pu, k = (A * pu) / sqrt(R * Tu);
   if (pr <= PCR) return k * CHOKE;
   const a = pow(pr, 1 / G);
   return k * sqrt(((2 * G) / (G - 1)) * a * (a - pr));
 }
-const cv = (T) => 700 + 0.11 * T;
-const visc = (T) => clamp(0.0125 * exp(-(T - 90) / 30), 0.0025, 0.4); // engine oil, Pa s
+export const cv = (T) => 700 + 0.11 * T;
+export const visc = (T) => clamp(0.0125 * exp(-(T - 90) / 30), 0.0025, 0.4); // engine oil, Pa s
 
 // What the assembly reports about the hardware. Every entry has a physical effect below.
 export const sound = () => ({
@@ -295,8 +295,8 @@ export class EngineSim {
     // Idle air valve: proportional and integral on speed
     if (this.S.governed) this.idleA = this.S.idleA;
     else if (this.ign && this.out.fired && this.rpm > 300 && this.throttle < 0.02) {
-      const e = (this.S.idle - this.rpm) / 1000; this.idleI = clamp(this.idleI + e * dt * 1.1e-5, -1.0e-5, 4.0e-5); this.idleA = clamp(1.5e-5 + this.idleI + e * 1.6e-5, 1e-6, 9e-5);
-    } else if (this.throttle >= 0.02) this.idleA += (1.5e-5 + max(0, this.idleI) - this.idleA) * k; else this.idleA = this.S.idleA;
+      const e = (this.S.idle - this.rpm) / 1000, z = this.S.idleK || 1; this.idleI = clamp(this.idleI + e * dt * 1.1e-5 * z, -1.0e-5 * z, 4.0e-5 * z); this.idleA = clamp(1.5e-5 * z + this.idleI + e * 1.6e-5 * z, 1e-6, 9e-5 * z);
+    } else if (this.throttle >= 0.02) this.idleA += (1.5e-5 * (this.S.idleK || 1) + max(0, this.idleI) - this.idleA) * k; else this.idleA = this.S.idleA;
     // Oil pump: flow against bearing clearance, capped by the relief valve
     if (this.S.splash) this.oilP = 0;
     const pick = h.sump && this.oil > 0.25 ? clamp((this.oil - 0.25) / 0.2, 0, 1) : 0, gap = 1 + 2.6 * h.w.bearings + (h.shells ? 0 : 6);
@@ -343,16 +343,16 @@ export class EngineSim {
     // Coolant loop
     const lvl = clamp(this.coolant / this.S.coolant, 0, 1), pump = h.waterPump && h.belt ? clamp(this.rpm / 2200, 0, 1.6) * (1 - 0.85 * h.w.waterPump) * (0.2 + 0.8 * h.c.pulley) : 0;
     this.flow = h.hoses ? pump * clamp(lvl * 1.6 - 0.4, 0, 1) : 0;
-    const wet = clamp(lvl * 1.4, 0, 1), hA = wet * (90 + 420 * min(1.2, this.flow)), stat = clamp((this.Tc - 353) / 10, 0, 1);
-    const Cw = 3900, Cc = 300 + 5900 * lvl, Co = 200 + 1500 * clamp(this.oil / this.S.oil, 0, 1);
+    const z = this.S.size || 1, wet = clamp(lvl * 1.4, 0, 1), hA = z * wet * (90 + 420 * min(1.2, this.flow)), stat = clamp((this.Tc - 353) / 10, 0, 1);
+    const Cw = 3900 * z, Cc = (300 + 5900 * lvl) * z, Co = (200 + 1500 * clamp(this.oil / this.S.oil, 0, 1)) * z;
     const n = max(1, ceil(H / 0.5)), s = H / n;
     for (let i = 0; i < n; i++) {
-      const toC = hA * (this.Tw - this.Tc), toO = 28 * (this.Tw - this.To);
-      this.Tw += (Qw / n + (Qf * 0.35) / n - (toC + toO + 5 * (this.Tw - amb)) * s) / Cw;
-      this.Tc += ((toC - (3 + 300 * this.flow * stat) * (this.Tc - amb)) * s) / Cc;
-      this.To += ((Qf * 0.65) / n + (toO + (1 + 13 * this.film) * (this.Tb - this.To) - 9 * (this.To - amb)) * s) / Co;
-      this.Tb += (Qb / n + (3 + 23 * this.film) * (this.To - this.Tb) * s) / 190;
-      this.Tx += (Qx * 0.3 / n - (1.6 * (this.Tx - amb) + 2.0e-9 * (this.Tx ** 4 - amb ** 4)) * s) / 480;
+      const toC = hA * (this.Tw - this.Tc), toO = 28 * z * (this.Tw - this.To);
+      this.Tw += (Qw / n + (Qf * 0.35) / n - (toC + toO + 5 * z * (this.Tw - amb)) * s) / Cw;
+      this.Tc += ((toC - z * (3 + 300 * this.flow * stat) * (this.Tc - amb)) * s) / Cc;
+      this.To += ((Qf * 0.65) / n + (toO + z * (1 + 13 * this.film) * (this.Tb - this.To) - z * 9 * (this.To - amb)) * s) / Co;
+      this.Tb += (Qb / n + z * (3 + 23 * this.film) * (this.To - this.Tb) * s) / (190 * z);
+      this.Tx += (Qx * 0.3 / n - z * (1.6 * (this.Tx - amb) + 2.0e-9 * (this.Tx ** 4 - amb ** 4)) * s) / (480 * z);
     }
     // Boiling carries water away as steam
     this.steam = 0;

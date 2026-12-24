@@ -33,7 +33,7 @@ class App {
     this.rig.cinematic = this.settings.cinematic; this.rig.speed = this.settings.speed;
     this.views = [
       { name: 'Workshop', t: V(-0.15, 1.42, -0.6), th: 0.46, ph: 1.515, r: 5.2, fit: 1.9 },
-      { name: 'Test engine', id: 'e-rig' }, { name: 'Generator', id: 'g-frame' }, { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
+      { name: 'Test engine', id: 'e-rig' }, { name: 'Generator', id: 'g-frame' }, { name: 'Car engine', id: 'c-rig' }, { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
       { name: 'Hoist', id: 'hoist' }, { name: 'Electronics', id: 'ebench' }, { name: 'Circuit trainer', id: 'trainer' }, { name: 'Wiring board', id: 'wiring' }, { name: 'Door', id: 'door' },
     ];
     this.selected = null; this.hover = null; this.dirty = true; this.acc = 0; this.last = 0; this.saveT = 0; this.drawn = 0; this.anchor = V(0, 0, 0);
@@ -49,6 +49,8 @@ class App {
       await breathe();
       steps[i][1]();
     }
+    this.shop.onSwap = (m) => { if (this.items?.get(this.selected)?.machine === m) this.select(null); this.setHover(null); };
+    this.shop.onSwapped = (m, was) => { m.fx.size0(this.view.r.domElement.height, this.rig.camera.fov); m.root.traverse((o) => { if (o.isLight) o.layers.enableAll(); }); this.ui?.deck.swap(m, was); this.ears?.swap(m, was); this.view.r.shadowMap.needsUpdate = true; this.dirty = true; };
     this.shop.onNotice = (t) => this.ui?.notice(t);
     this.shop.onSelect = (id) => { this.select(id); this.focus(id); };
     this.shop.onGone = (id) => { if (this.selected === id) this.select(null); if (this.hover === id) this.setHover(null); }; this.shop.onTouch = () => { this.touched(); this.ui?.refresh(); this.ui?.deck.refresh(true); };

@@ -9,6 +9,7 @@ import { M4, inward, drilledBox, patchSurface, sleeve, duct, inset, gear, loopPa
 import { canvasTexture } from '../core/textures.js';
 
 export const CROWN = 0.032, DECK = SPEC.stroke / 2 + SPEC.rod + CROWN + SPEC.squish, D = DECK + SPEC.gasket;
+export const RDOMEY = () => YC;
 const RB = SPEC.bore / 2, T = SPEC.valve.tilt, VX = SPEC.valve.x, S = Math.sin(T), C = Math.cos(T);
 const RDOME = SPEC.dome, YC = D - Math.sqrt(RDOME * RDOME - RB * RB); // centre of the chamber roof
 export const VY = YC + Math.sqrt(RDOME * RDOME - VX * VX);
@@ -20,13 +21,13 @@ export const PLUG = { p: [0, D + 0.0125, -0.022], d: [0, 0.5, -0.866] };
 export const chainLoop = loopPath([[0, 0, R19], [-CAM.x, CAM.y, R38], [CAM.x, CAM.y, R38]]);
 export const beltLoop = loopPath([[0, 0, PULLEY], [PUMP.x, PUMP.y, PUMP.r]]);
 
-const sh = (n) => skin('shell', n), fx = (n) => skin('fixed', n), mv = (n) => skin('move', n), ht = (n) => skin('hot', n);
+export const sh = (n) => skin('shell', n), fx = (n) => skin('fixed', n), mv = (n) => skin('move', n), ht = (n) => skin('hot', n);
 const Z = PI / 2;
-const mirrorY = (pts) => [...pts, ...pts.slice().reverse().map(([x, y]) => [-x, y])];
-const arcPts = (r, a0, a1, n, cx = 0, cy = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
-const B = (fn) => { const b = new Builder(), g = new THREE.Group(); fn(b, g); b.build(g); return g; };
-const tilt = (s) => M4(s * VX, VY, 0, 0, 0, -s * T);                           // valve frame, y along the stem
-const onTilt = (s, m) => tilt(s).multiply(m);
+export const mirrorY = (pts) => [...pts, ...pts.slice().reverse().map(([x, y]) => [-x, y])];
+export const arcPts = (r, a0, a1, n, cx = 0, cy = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+export const B = (fn) => { const b = new Builder(), g = new THREE.Group(); fn(b, g); b.build(g); return g; };
+export const tilt = (s) => M4(s * VX, VY, 0, 0, 0, -s * T);                           // valve frame, y along the stem
+export const onTilt = (s, m) => tilt(s).multiply(m);
 
 // ---- fixed castings ----
 const block = () => B((b) => {
@@ -115,7 +116,7 @@ const rockerCover = () => B((b) => {
   b.add(cyl(0.019, 0.010, 28), sh('graphite'), 0.054, y + 0.078, 0.036); b.add(turned([[0, 0.012], [0.017, 0.012], [0.018, 0.010], [0.018, 0], [0, 0]], 28), sh('plasticAmber'), 0.054, y + 0.083, 0.036); // oil filler
   b.add(rbox(0.022, 0.006, 0.006, 0.002), sh('plasticAmber'), 0.054, y + 0.097, 0.036);
 });
-const COVER = [[-0.068, -0.055], [0.068, -0.055], [0.069, 0.06], [0.082, 0.16], [0.108, 0.29], [0.108, D + 0.150], [0.088, D + 0.176], [-0.088, D + 0.176], [-0.108, D + 0.150], [-0.108, 0.29], [-0.082, 0.16], [-0.069, 0.06]];
+export const COVER = [[-0.068, -0.055], [0.068, -0.055], [0.069, 0.06], [0.082, 0.16], [0.108, 0.29], [0.108, D + 0.150], [0.088, D + 0.176], [-0.088, D + 0.176], [-0.108, D + 0.150], [-0.108, 0.29], [-0.082, 0.16], [-0.069, 0.06]];
 export const COVERBOLTS = [[-0.058, -0.045], [0.058, -0.045], [-0.066, 0.13], [0.066, 0.13], [-0.094, 0.34], [0.094, 0.34]];
 const timingCover = () => B((b) => {
   const A = sh('castAlu'), rim = poly(COVER); rim.holes.push(new THREE.Path(inset(COVER, 0.006).reverse().map(([x, y]) => new THREE.Vector2(x, y))));
@@ -134,16 +135,16 @@ const sump = () => B((b) => {
   b.add(cyl(0.013, 0.010, 20), G, 0.098, -0.118, 0.022, 0, 0, Z);
 });
 // ---- valve gear (built in the valve frame, y along the stem) ----
-const valve = (r, mat) => () => B((b) => b.add(turned([[0, -0.0004], [r - 0.001, -0.0004], [r, 0.0002], [r, 0.0012], [r - 0.0026, 0.0036], [r * 0.52, 0.0065], [0.0052, 0.0120], [0.0032, 0.0200], [0.0030, 0.0250], [0.0030, 0.0840], [0.0026, 0.0850], [0.0026, 0.0865], [0.0030, 0.0875], [0.0030, 0.0945], [0.0024, 0.0950], [0, 0.0950]], 36), mv(mat)));
+export const valve = (r, mat) => () => B((b) => b.add(turned([[0, -0.0004], [r - 0.001, -0.0004], [r, 0.0002], [r, 0.0012], [r - 0.0026, 0.0036], [r * 0.52, 0.0065], [0.0052, 0.0120], [0.0032, 0.0200], [0.0030, 0.0250], [0.0030, 0.0840], [0.0026, 0.0850], [0.0026, 0.0865], [0.0030, 0.0875], [0.0030, 0.0945], [0.0024, 0.0950], [0, 0.0950]], 36), mv(mat)));
 export const SPRING = { y0: 0.0516, y1: 0.0862 };
-const spring = () => {
+export const spring = () => {
   const g = new THREE.Group(), H = SPRING.y1 - SPRING.y0, pts = [], n = 6.2;
   for (let i = 0; i <= 150; i++) { const t = i / 150, a = t * n * PI * 2, y = 0.0014 + (H - 0.0028) * THREE.MathUtils.clamp((t - 0.09) / 0.82, 0, 1); pts.push(V(Math.cos(a) * 0.0096, y, Math.sin(a) * 0.0096)); }
   const coil = B((b) => b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 190, 0.0014, 7), mv('blackOxide'))); coil.position.y = SPRING.y0;
   const top = B((b) => { b.add(turned([[0.0036, 0.0862], [0.0118, 0.0862], [0.0118, 0.0880], [0.0075, 0.0900], [0.0042, 0.0905], [0.0036, 0.0862]], 28), mv('steel')); b.add(sleeve(0.0029, 0.0040, 0.0864, 0.0915, 18), mv('brass')); });
   g.add(coil, top); g.userData.coil = coil; g.userData.top = top; return g;
 };
-const bucket = () => B((b) => b.add(turned([[0.0155, 0.0795], [0.0168, 0.0795], [0.0168, 0.0972], [0.0162, 0.0980], [0, 0.0980], [0, 0.0952], [0.0155, 0.0945], [0.0155, 0.0795]].map(([r, y]) => [r, y]), 36), mv('machined')));
+export const bucket = () => B((b) => b.add(turned([[0.0155, 0.0795], [0.0168, 0.0795], [0.0168, 0.0972], [0.0162, 0.0980], [0, 0.0980], [0, 0.0952], [0.0155, 0.0945], [0.0155, 0.0795]].map(([r, y]) => [r, y]), 36), mv('machined')));
 export function camProfile() { // envelope of a flat follower, so the drawn lobe really does push the bucket by the simulated lift
   const p = []; for (let i = 0; i < 180; i++) { const a = (i / 180) * PI * 2, u = a > PI ? a - PI * 2 : a, h = SPEC.cam.base + camLift(u), k = camSlope(u); p.push([h * Math.sin(a) + k * Math.cos(a), h * Math.cos(a) - k * Math.sin(a)]); }
   return p.reverse();
@@ -160,8 +161,8 @@ const camLadder = () => B((b) => {
   for (const z of [-0.040, 0.040]) { const t = [[0.079, CAM.y], [0.076, CAM.y + 0.014], [-0.076, CAM.y + 0.014], [-0.079, CAM.y], ...arcPts(0.0131, PI, 0, 14, -CAM.x, CAM.y), ...arcPts(0.0131, PI, 0, 14, CAM.x, CAM.y)]; b.add(ext(poly(t), 0.013, 0), A, 0, 0, z); }
   b.add(rbox(0.030, 0.008, 0.080, 0.002), A, 0, CAM.y + 0.009, 0);
 });
-const mark = (b, x, y, z) => b.add(cyl(0.0021, 0.0004, 12), mv('white'), x, y, z, Z);
-const camSprocket = () => B((b) => {
+export const mark = (b, x, y, z) => b.add(cyl(0.0021, 0.0004, 12), mv('white'), x, y, z, Z);
+export const camSprocket = () => B((b) => {
   const holes = Array.from({ length: 6 }, (_, i) => hole(Math.sin((i / 6) * PI * 2) * 0.025, Math.cos((i / 6) * PI * 2) * 0.025, 0.0068));
   b.add(gear(38, R38 + 0.0018, R38 - 0.0022, 0.0052, 0.0038, holes), mv('steel'), 0, 0, CHAINZ); b.add(sleeve(0.0052, 0.015, -0.0035, 0.0035, 28), mv('machined'), 0, 0, CHAINZ, Z); mark(b, 0, 0.036, CHAINZ + 0.0021);
 });
@@ -176,8 +177,8 @@ const crank = () => B((b) => {
   b.add(cyl(0.036, 0.012, 40), M, 0, 0, -0.0765, Z);
 });
 const mains = () => B((b) => { for (const s of [-1, 1]) { b.add(sleeve(0.0248, 0.0285, -0.011, 0.011, 40), fx('copper'), 0, 0, s * 0.057, Z); b.add(box(0.0580, 0.0004, 0.0222), fx('blackOxide'), 0, 0, s * 0.057).add(cyl(0.0002, 0.0002, 6), fx('copper'), 0, 0, 0); } });
-const ringSector = (r0, r1, a0, a1) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, a0, a1, false); s.absarc(0, 0, r0, a1, a0, true); s.closePath(); return s; };
-const rod = () => B((b) => { // origin at the small end
+export const ringSector = (r0, r1, a0, a1) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, a0, a1, false); s.absarc(0, 0, r0, a1, a0, true); s.closePath(); return s; };
+export const rod = () => B((b) => { // origin at the small end
   const F = mv('steel'), L = SPEC.rod;
   b.add(sleeve(0.0112, 0.0172, -0.0125, 0.0125, 32), F, 0, 0, 0, Z); b.add(sleeve(0.0106, 0.0113, -0.0125, 0.0125, 28), mv('brass'), 0, 0, 0, Z);
   b.add(ext(poly([[-0.0085, -0.014], [-0.0120, -L + 0.031], [0.0120, -L + 0.031], [0.0085, -0.014]]), 0.006, 0), F);
@@ -185,9 +186,9 @@ const rod = () => B((b) => { // origin at the small end
   b.add(ext(ringSector(0.0248, 0.0325, 0, PI), 0.024, 0, 24), F, 0, -L, 0);
   for (const s of [-1, 1]) b.add(rbox(0.012, 0.020, 0.0235, 0.002), F, s * 0.0318, -L + 0.0101, 0);
 });
-const rodCap = () => B((b) => { const F = mv('steel'), L = SPEC.rod; b.add(ext(ringSector(0.0248, 0.0325, PI, PI * 2), 0.024, 0, 24), F, 0, -L, 0); for (const s of [-1, 1]) b.add(rbox(0.012, 0.018, 0.0235, 0.002), F, s * 0.0318, -L - 0.0091, 0); });
-const shells = () => B((b) => b.add(sleeve(0.0224, 0.0247, -0.0115, 0.0115, 40), mv('copper'), 0, -SPEC.rod, 0, Z));
-const piston = () => B((b) => {
+export const rodCap = () => B((b) => { const F = mv('steel'), L = SPEC.rod; b.add(ext(ringSector(0.0248, 0.0325, PI, PI * 2), 0.024, 0, 24), F, 0, -L, 0); for (const s of [-1, 1]) b.add(rbox(0.012, 0.018, 0.0235, 0.002), F, s * 0.0318, -L - 0.0091, 0); });
+export const shells = () => B((b) => b.add(sleeve(0.0224, 0.0247, -0.0115, 0.0115, 40), mv('copper'), 0, -SPEC.rod, 0, Z));
+export const piston = () => B((b) => {
   const A = mv('castAlu'), P = mv('machined'), R = 0.0417, g = 0.0384, pin = V(0, 0, 0), side = (p) => Math.hypot(p.x, p.y) < 0.0113;
   b.add(turned([[R, 0.0090], [R, 0.0122], [g, 0.0122], [g, 0.0150], [R, 0.0150], [R, 0.0186], [g, 0.0186], [g, 0.0204], [R, 0.0204], [R, 0.0242], [g, 0.0242], [g, 0.0260], [R, 0.0260], [R - 0.0003, 0.0312], [R - 0.0011, CROWN]], 56), P);
   b.add(turned([[R - 0.0011, CROWN], [0.030, CROWN], [0.028, CROWN - 0.0016], [0, CROWN - 0.0016]], 56), A);
@@ -196,10 +197,10 @@ const piston = () => B((b) => {
   b.add(turned([[0.0365, -0.030], [R, -0.030]], 56), P); b.add(turned([[0, 0.016], [0.0365, 0.016]].map(([r, y]) => [r, y]), 48), A);
   for (const s of [-1, 1]) b.add(sleeve(0.0106, 0.0158, -0.0118, 0.0118, 28), A, 0, 0, s * 0.0268, Z);
 });
-const pin = () => B((b) => b.add(sleeve(0.0062, 0.0105, -0.0395, 0.0395, 28), mv('chrome'), 0, 0, 0, Z));
-const ring = (y, h, gapAt, mat) => () => B((b) => b.add(ext(ringSector(0.0386, 0.0420, gapAt + 0.02, gapAt + PI * 2 - 0.02), h, 0, 56), mv(mat), 0, y, 0, Z));
-const oilRing = () => B((b) => { for (const y of [0.0127, 0.0145]) b.add(ext(ringSector(0.0386, 0.0420, 0.02, PI * 2 - 0.02), 0.0006, 0, 56), mv('chrome'), 0, y, 0, Z); b.add(new THREE.TorusGeometry(0.0398, 0.0006, 6, 60, PI * 2 - 0.06), mv('steel'), 0, 0.0136, 0, Z); });
-const flywheel = () => B((b) => {
+export const pin = () => B((b) => b.add(sleeve(0.0062, 0.0105, -0.0395, 0.0395, 28), mv('chrome'), 0, 0, 0, Z));
+export const ring = (y, h, gapAt, mat) => () => B((b) => b.add(ext(ringSector(0.0386, 0.0420, gapAt + 0.02, gapAt + PI * 2 - 0.02), h, 0, 56), mv(mat), 0, y, 0, Z));
+export const oilRing = () => B((b) => { for (const y of [0.0127, 0.0145]) b.add(ext(ringSector(0.0386, 0.0420, 0.02, PI * 2 - 0.02), 0.0006, 0, 56), mv('chrome'), 0, y, 0, Z); b.add(new THREE.TorusGeometry(0.0398, 0.0006, 6, 60, PI * 2 - 0.06), mv('steel'), 0, 0.0136, 0, Z); });
+export const flywheel = () => B((b) => {
   const I = mv('castIron'), M = mv('machined'), holes = Array.from({ length: 5 }, (_, i) => hole(Math.sin((i / 5) * PI * 2) * 0.024, Math.cos((i / 5) * PI * 2) * 0.024, 0.0046));
   const p = []; const N = 104; for (let i = 0; i < N; i++) for (const [f, r] of [[0, 0.1305], [0.24, 0.1305], [0.4, 0.1352], [0.6, 0.1352], [0.76, 0.1305]]) { const a = ((i + f) / N) * PI * 2; p.push([Math.cos(a) * r, Math.sin(a) * r]); }
   b.add(ext(poly(p, [hole(0, 0, 0.1260)]), 0.010, 0), mv('steel'), 0, 0, -0.0895);
@@ -211,42 +212,42 @@ const flywheel = () => B((b) => {
 // ---- front drive ----
 const LINK = () => { const b = new Builder(), F = mv('steel'), s = ext(roundRect(PITCH * 0.98 + 0.0050, 0.0050, 0.00249), 0.0008, 0, 4); for (const z of [-1, 1]) b.add(s.clone(), F, 0, 0, z * 0.0027); b.add(cyl(0.0020, 0.0052, 8), mv('blackOxide'), PITCH / 2, 0, 0, Z); return b.build(); };
 export const LINKS = Math.round(chainLoop.length / PITCH);
-const chain = () => { const g = new THREE.Group(), proto = LINK(); g.userData.links = proto.children.map((m) => { const i = new THREE.InstancedMesh(m.geometry, m.material, LINKS); i.castShadow = true; i.receiveShadow = true; i.frustumCulled = false; g.add(i); return i; }); return g; };
-const strip = (a, b0, bow, mat) => { const [ax, ay] = a, [bx, by] = b0, n = 16, L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L, ny = (bx - ax) / L, up = [], lo = []; for (let i = 0; i <= n; i++) { const t = i / n, h = bow * 4 * t * (1 - t); up.push([ax + (bx - ax) * t + nx * h, ay + (by - ay) * t + ny * h]); lo.push([up[i][0] + nx * 0.007, up[i][1] + ny * 0.007]); } const p = [...up, ...lo.reverse()]; return [ext(poly(THREE.ShapeUtils.area(p.map(([x, y]) => new THREE.Vector2(x, y))) > 0 ? p : p.reverse()), 0.010, 0.001), mat]; };
+export const chain = () => { const g = new THREE.Group(), proto = LINK(); g.userData.links = proto.children.map((m) => { const i = new THREE.InstancedMesh(m.geometry, m.material, LINKS); i.castShadow = true; i.receiveShadow = true; i.frustumCulled = false; g.add(i); return i; }); return g; };
+export const strip = (a, b0, bow, mat) => { const [ax, ay] = a, [bx, by] = b0, n = 16, L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L, ny = (bx - ax) / L, up = [], lo = []; for (let i = 0; i <= n; i++) { const t = i / n, h = bow * 4 * t * (1 - t); up.push([ax + (bx - ax) * t + nx * h, ay + (by - ay) * t + ny * h]); lo.push([up[i][0] + nx * 0.007, up[i][1] + ny * 0.007]); } const p = [...up, ...lo.reverse()]; return [ext(poly(THREE.ShapeUtils.area(p.map(([x, y]) => new THREE.Vector2(x, y))) > 0 ? p : p.reverse()), 0.010, 0.001), mat]; };
 const side = (s, t) => { const x0 = s * (R19 + 0.0065), x1 = s * (CAM.x + R38 + 0.004), y0 = -0.004, y1 = CAM.y - 0.01; return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]; };
 export const GUIDEBOLTS = [side(1, 0.42), side(1, 0.66)].map(([x, y]) => [Math.min(x, 0.060) - 0.024, y]), TENSBOLTS = [[-0.046, 0.150], [-0.030, 0.185]];
-const guide = () => B((b) => { b.add(...strip(side(1, 0.72), side(1, 0.22), 0.0, fx('plastic')), 0.002, 0, CHAINZ); for (const [x, y] of GUIDEBOLTS) { b.beam([x, y, 0.078], [x + 0.030, y, 0.084], 0.012, 0.006, fx('steel')); b.add(cyl(0.008, 0.012, 18), fx('steel'), x, y, 0.076, Z); } });
-const tensioner = () => B((b) => {
+export const guide = () => B((b) => { b.add(...strip(side(1, 0.72), side(1, 0.22), 0.0, fx('plastic')), 0.002, 0, CHAINZ); for (const [x, y] of GUIDEBOLTS) { b.beam([x, y, 0.078], [x + 0.030, y, 0.084], 0.012, 0.006, fx('steel')); b.add(cyl(0.008, 0.012, 18), fx('steel'), x, y, 0.076, Z); } });
+export const tensioner = () => B((b) => {
   b.add(...strip(side(-1, 0.22), side(-1, 0.74), 0.0, fx('plasticAmber')), -0.002, 0, CHAINZ);
   b.add(rbox(0.040, 0.054, 0.012, 0.003), fx('castAlu'), -0.038, 0.1675, 0.0762); b.rod([-0.046, 0.1675, 0.083], [-0.069, 0.171, 0.087], 0.0055, fx('machined')); b.add(cyl(0.009, 0.014, 20), fx('castAlu'), -0.045, 0.1675, 0.084, 0, 0, Z);
 });
-const pulley = () => B((b) => {
+export const pulley = () => B((b) => {
   b.add(turned([[0.0147, -0.010], [0.038, -0.010], [0.0415, -0.009], [0.0415, -0.0075], [0.0392, -0.0065], [0.0392, 0.0065], [0.0415, 0.0075], [0.0415, 0.009], [0.038, 0.010], [0.034, 0.010], [0.032, 0.004], [0.020, 0.004], [0.018, 0.011], [0.0065, 0.011]], 48), mv('blackOxide'), 0, 0, BELTZ, Z);
   b.add(cyl(0.0145, 0.004, 28), mv('blackOxide'), 0, 0, BELTZ - 0.008, Z); b.add(box(0.0018, 0.0006, 0.016), mv('white'), 0, 0.0416, BELTZ);
 });
 let beltMap = null;
-const belt = () => {
+export const belt = (beltLoop0 = beltLoop) => {
   const n = 160, w = 0.0125, t = 0.0034, pos = [], nor = [], uv = [], idx = [], ring4 = [[0, -w / 2], [0, w / 2], [t, w / 2], [t, -w / 2]];
-  for (let i = 0; i <= n; i++) { const [x, y, a] = beltLoop.at((i / n) * beltLoop.length * 0.999999), nx = Math.cos(a), ny = Math.sin(a); for (let f = 0; f < 4; f++) for (const k of [f, (f + 1) % 4]) { const [r, z] = ring4[k], N = [[-1, 0], [0, 1], [1, 0], [0, -1]][f]; pos.push(x + nx * (r - 0.0006), y + ny * (r - 0.0006), BELTZ + z); nor.push(nx * N[0], ny * N[0], N[1]); uv.push((i / n) * 24, k / 3); } }
+  for (let i = 0; i <= n; i++) { const [x, y, a] = beltLoop0.at((i / n) * beltLoop0.length * 0.999999), nx = Math.cos(a), ny = Math.sin(a); for (let f = 0; f < 4; f++) for (const k of [f, (f + 1) % 4]) { const [r, z] = ring4[k], N = [[-1, 0], [0, 1], [1, 0], [0, -1]][f]; pos.push(x + nx * (r - 0.0006), y + ny * (r - 0.0006), BELTZ + z); nor.push(nx * N[0], ny * N[0], N[1]); uv.push((i / n) * 24, k / 3); } }
   for (let i = 0; i < n; i++) for (let f = 0; f < 4; f++) { const a = i * 8 + f * 2, c = a + 8; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   beltMap = canvasTexture(128, 16, (c, W, H) => { c.fillStyle = '#5a5c5d'; c.fillRect(0, 0, W, H); c.fillStyle = '#2b2c2d'; for (let i = 0; i < 4; i++) c.fillRect(i * 32, 0, 14, H); c.fillStyle = '#d8d6c8'; c.fillRect(0, 4, 5, 8); }); beltMap.wrapS = THREE.RepeatWrapping;
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: beltMap, roughness: 0.8, side: THREE.DoubleSide, name: 'belt' })); m.castShadow = m.receiveShadow = true;
   const o = new THREE.Group(); o.add(m); o.userData.map = beltMap; return o;
 };
-const waterPump = () => {
+export const waterPump = (PUMP0 = PUMP) => {
   const g = B((b) => {
-    const A = sh('castAlu'), { x, y } = PUMP;
+    const A = sh('castAlu'), { x, y } = PUMP0;
     b.add(turned([[0, 0.070], [0.032, 0.070], [0.032, 0.084], [0.026, 0.094], [0.013, 0.100], [0.013, 0.108], [0, 0.108]], 36), A, x, y, 0, Z);
     for (const [dx, dy] of PUMPBOLTS) { b.add(cyl(0.009, 0.010, 18), A, x + dx, y + dy, 0.0752, Z); b.beam([x + dx * 0.6, y + dy * 0.6, 0.075], [x + dx, y + dy, 0.075], 0.013, 0.009, A); }
     b.add(sleeve(0.0085, 0.0118, 0, 0.034, 24), A, x - 0.026, y - 0.004, 0.082, 0, 0, Z); b.add(torus(0.0118, 0.0014, 24, 8), A, x - 0.057, y - 0.004, 0.082, 0, Z);
   });
   const spin = B((b) => { b.add(turned([[0.004, -0.009], [0.028, -0.009], [0.0315, -0.008], [0.0315, -0.007], [0.0292, -0.006], [0.0292, 0.006], [0.0315, 0.007], [0.0315, 0.008], [0.028, 0.009], [0.025, 0.009], [0.024, 0.002], [0.010, 0.002], [0.009, 0.006], [0, 0.006]], 40), mv('blackOxide'), 0, 0, 0, Z); b.add(box(0.0018, 0.012, 0.0006), mv('white'), 0, 0.018, 0.0024); });
-  spin.position.set(PUMP.x, PUMP.y, BELTZ); g.add(spin); g.userData.spin = spin; return g;
+  spin.position.set(PUMP0.x, PUMP0.y, BELTZ); g.add(spin); g.userData.spin = spin; return g;
 };
 export const PUMPBOLTS = [[0, 0.041], [-0.0385, 0.016], [-0.008, -0.041]];
 export const OILPUMP = { x: 0.040, y: -0.0240 }; export const OILBOLTS = [[0.022, 0.012], [0.018, -0.0145], [-0.012, -0.0185]].map(([x, y]) => [OILPUMP.x + x, OILPUMP.y + y]);
-const oilPump = () => {
+export const oilPump = () => {
   const { x, y } = OILPUMP, g = B((b) => { b.add(cyl(0.0205, 0.0070, 32), fx('castAlu'), x, y, 0.0737, Z); for (const [u, v] of OILBOLTS) { b.add(cyl(0.0068, 0.0070, 16), fx('castAlu'), u, v, 0.0737, Z); } });
   const spin = B((b) => { b.add(gear(25, 0.0258, 0.0231, 0.004, 0.0045, Array.from({ length: 5 }, (_, i) => hole(Math.sin(i * 1.2566) * 0.0145, Math.cos(i * 1.2566) * 0.0145, 0.004))), mv('steel')); b.add(cyl(0.005, 0.010, 16), mv('machined'), 0, 0, 0, Z); }); spin.position.set(x, y, 0.0800); g.add(spin); g.userData.spin = spin; return g;
 };
@@ -263,7 +264,7 @@ const intake = () => {
   });
   const flap = B((b) => b.add(cyl(0.0177, 0.0014, 32), mv('brass'), 0, 0, 0)); flap.position.set(-0.186, y + 0.012, 0); g.add(flap); g.userData.flap = flap; return g;
 };
-const filter = () => B((b) => {
+export const filter = () => B((b) => {
   const y = D + 0.046, x = -0.213;
   b.add(sleeve(0.0250, 0.0285, -0.004, 0.022, 32), fx('rubber'), x + 0.002, y, 0, 0, 0, Z); b.add(sleeve(0.0285, 0.0302, 0.002, 0.010, 32), fx('steel'), x + 0.002, y, 0, 0, 0, Z);
   const p = []; for (let i = 0; i < 48; i++) { const a = (i / 48) * PI * 2, r = i % 2 ? 0.050 : 0.044; p.push([Math.cos(a) * r, Math.sin(a) * r]); }
@@ -278,16 +279,16 @@ const exhaust = () => B((b) => {
   b.add(turned([[0.0125, 0.14], [0.030, 0.145], [0.036, 0.155], [0.036, 0.325], [0.030, 0.335], [0.0155, 0.34], [0.0155, 0.425], [0.0125, 0.425], [0.0125, 0.14]], 36), fx('steel'), 0.205, y, -0.165);
   b.add(rbox(0.050, 0.010, 0.010, 0.002), fx('blackOxide'), 0.205, y + 0.235, -0.165 - 0.038);
 });
-const injector = () => B((b) => { const m = M4(...INJ.p, 0, 0, INJ.a), A = (g, k, y) => b.addM(g, fx(k), m.clone().multiply(M4(0, y, 0))); A(cyl(0.0032, 0.020, 14), 'steel', 0.002); A(cyl(0.0060, 0.010, 18), 'brass', 0.017); A(rbox(0.015, 0.026, 0.015, 0.003), 'plasticBlue', 0.034); A(cyl(0.0055, 0.014, 18), 'steel', 0.053); A(torus(0.0055, 0.0015, 18, 8).rotateX(Z), 'rubber', 0.056); b.addM(rbox(0.012, 0.010, 0.016, 0.002), fx('plastic'), m.clone().multiply(M4(-0.011, 0.038, 0, 0, 0, 0.6))); });
+export const injector = () => B((b) => { const m = M4(...INJ.p, 0, 0, INJ.a), A = (g, k, y) => b.addM(g, fx(k), m.clone().multiply(M4(0, y, 0))); A(cyl(0.0032, 0.020, 14), 'steel', 0.002); A(cyl(0.0060, 0.010, 18), 'brass', 0.017); A(rbox(0.015, 0.026, 0.015, 0.003), 'plasticBlue', 0.034); A(cyl(0.0055, 0.014, 18), 'steel', 0.053); A(torus(0.0055, 0.0015, 18, 8).rotateX(Z), 'rubber', 0.056); b.addM(rbox(0.012, 0.010, 0.016, 0.002), fx('plastic'), m.clone().multiply(M4(-0.011, 0.038, 0, 0, 0, 0.6))); });
 const plugM = () => new THREE.Matrix4().compose(V(...PLUG.p), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(...PLUG.d)), V(1, 1, 1));
 const coil = () => B((b) => { const m = plugM(), A = (g, k, x, y, z) => b.addM(g, fx(k), m.clone().multiply(M4(x, y, z))); A(turned([[0.0062, 0.040], [0.0100, 0.040], [0.0105, 0.090], [0.0062, 0.090], [0.0062, 0.040]], 22), 'rubber', 0, 0, 0); A(rbox(0.036, 0.030, 0.030, 0.004), 'plastic', 0, 0.104, 0); A(rbox(0.018, 0.012, 0.016, 0.002), 'plasticGrey', 0, 0.112, 0.020); A(rbox(0.044, 0.005, 0.018, 0.002), 'plastic', 0.030, 0.092, 0); A(cyl(0.007, 0.040, 16), 'blackOxide', 0.042, 0.073, 0); });
-const plugPart = () => B((b) => { const A = (g, k) => b.add(g, fx(k)); // y along the plug, seat at y = 0.019
+export const plugPart = () => B((b) => { const A = (g, k) => b.add(g, fx(k)); // y along the plug, seat at y = 0.019
   A(turned([[0.0028, -0.001], [0.0055, -0.001], ...Array.from({ length: 16 }, (_, i) => [i % 2 ? 0.0061 : 0.0068, i * 0.0012]), [0.0068, 0.019], [0.0098, 0.019], [0.0098, 0.0225], [0.0088, 0.0235]], 22), 'steel'); b.add(cyl(0.0098, 0.010, 6), fx('steel'), 0, 0.0282, 0); A(turned([[0.0078, 0.033], [0.0070, 0.036], [0.0052, 0.037], [0.0054, 0.041], [0.0046, 0.042], [0.0048, 0.046], [0.0040, 0.047], [0.0040, 0.056], [0, 0.056]], 22), 'white'); b.add(cyl(0.0026, 0.007, 14), fx('brass'), 0, 0.0592, 0);
   b.add(cyl(0.0022, 0.004, 12), fx('white'), 0, -0.001, 0); b.add(cyl(0.0011, 0.004, 10), fx('chrome'), 0, -0.0035, 0); b.add(box(0.0022, 0.0055, 0.0012), fx('steel'), 0, -0.0040, 0.0058); b.add(box(0.0022, 0.0011, 0.0070), fx('steel'), 0, -0.0071, 0.0028); });
 export const hosePath = { T: [[-0.080, D + 0.024, -0.050], [-0.105, D + 0.024, -0.052], [-0.150, D + 0.020, -0.095], [-0.200, D + 0.005, -0.200], [-0.215, 0.214, -0.280], [-0.215, 0.205, -0.300]], B: [[-0.178, 0.096, 0.082], [-0.205, 0.094, 0.080], [-0.260, 0.060, 0.045], [-0.330, -0.020, -0.080], [-0.385, -0.060, -0.200], [-0.390, -0.065, -0.300]] };
 const hose = (p) => () => B((b) => { for (const g of duct(p, 0.0160, 0.0122, 18, 48)) b.add(g, fx('rubber')); const c = new THREE.CatmullRomCurve3(p.map((q) => V(...q)), false, 'centripetal'); for (const t of [0.035, 0.965]) { const m = new THREE.Matrix4().compose(c.getPointAt(t), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), c.getTangentAt(t)), V(1, 1, 1)); b.addM(sleeve(0.0158, 0.0170, -0.0045, 0.0045, 28), fx('steel'), m); } });
 export const clampAt = (p, t) => { const c = new THREE.CatmullRomCurve3(p.map((q) => V(...q)), false, 'centripetal'), a = c.getPointAt(t); return [a.x, a.y + 0.0170, a.z]; };
-const starter = () => {
+export const starter = () => {
   const x = 0.120, y = -0.084, g = B((b) => { b.add(turned([[0, 0.040], [0.018, 0.040], [0.0245, 0.034], [0.0245, -0.062], [0.021, -0.0695], [0, -0.0695]].reverse(), 32), fx('graphite'), x, y, 0, Z); b.add(torus(0.0246, 0.0014, 32, 8), fx('steel'), x, y, 0.028); b.add(torus(0.0246, 0.0014, 32, 8), fx('steel'), x, y, -0.050);
     b.add(ext(poly([[x - 0.013, y - 0.042], [x + 0.013, y - 0.042], [x + 0.027, y], [x + 0.013, y + 0.040], [x - 0.013, y + 0.040], [x - 0.027, y]]), 0.006, 0.001), fx('castAlu'), 0, 0, -0.0668); b.add(cyl(0.011, 0.070, 22), fx('blackOxide'), x + 0.024, y - 0.026, -0.020, Z); b.add(cyl(0.003, 0.012, 10), fx('copper'), x + 0.024, y - 0.026, 0.018, Z); });
   const pinion = B((b) => { b.add(gear(11, 0.0150, 0.0112, 0.004, 0.011), mv('steel')); b.add(cyl(0.006, 0.030, 18), mv('machined'), 0, 0, 0.012, Z); }); pinion.position.set(x, y, -0.074); g.add(pinion); g.userData.pinion = pinion; return g;
@@ -334,11 +335,11 @@ export const PARTS = [
   { id: 'e-coil', name: 'Ignition coil', kind: 'Ignition', on: 'e-head', build: coil, out: PLUG.d, ex: [0, 0.08, -0.14], lay: [-1.05, 0, 0], text: 'Steps 12 V up to about 25,000 V. It charges for a few milliseconds, then the current is cut and the collapsing magnetic field throws a spark across the plug gap.', facts: [['Output', '25 kV'], ['Spark timing', '9 to 28° before top dead centre']], bolts: [8, 8, 5, 22, 'socket', [0.042, PLUG.p[1] + 0.0945 * 0.5, PLUG.p[2] - 0.0945 * 0.866, PLUG.d]] },
   { id: 'e-plug', name: 'Spark plug', kind: 'Ignition', on: 'e-head', by: ['e-coil'], build: plugPart, at: PLUG, thread: [25, 16, 12, 19, 'socket', 0.019], out: PLUG.d, ex: [0, 0.035, -0.06], lay: [0, 0, PI / 2], wear: 'plug', dirty: true, small: true, text: 'The spark jumps the 0.8 mm gap at its tip and lights the mixture. A worn or sooty tip lets some sparks miss, which you feel as a stumble. Take it out and the cylinder cannot hold pressure at all.', facts: [['Gap', '0.8 mm'], ['Thread', 'M12']] },
   { id: 'e-rocker', name: 'Cam cover', kind: 'Cover', on: 'e-head', build: rockerCover, out: U, ex: [0, 0.23, 0], big: true, text: 'Keeps oil in and dirt out of the valve gear. Lift it to see both camshafts.', facts: [['Material', 'Painted aluminium']], bolts: [10, 10, 6, 20, 'socket', ...[[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([x, z]) => [x * 0.092, D + 0.0912, z * 0.045, U])] },
-  { id: 'e-belt', need: ['e-pulley', 'e-water'], name: 'Drive belt', kind: 'Cooling', on: 'e-block', build: belt, out: N, ex: [0, 0, 0.42], text: 'Turns the water pump from the crankshaft pulley. If it is missing the pump stops, the coolant stands still, and the engine boils within minutes.', facts: [['Ratio', '1 to 1.33']] },
+  { id: 'e-belt', need: ['e-pulley', 'e-water'], name: 'Drive belt', kind: 'Cooling', on: 'e-block', build: () => belt(), out: N, ex: [0, 0, 0.42], text: 'Turns the water pump from the crankshaft pulley. If it is missing the pump stops, the coolant stands still, and the engine boils within minutes.', facts: [['Ratio', '1 to 1.33']] },
   { id: 'e-pulley', name: 'Crankshaft pulley', kind: 'Cooling', on: 'e-crank', by: ['e-belt'], build: pulley, out: N, ex: [0, 0, 0.30], text: 'Keyed to the front of the crankshaft. Its single large bolt carries the drive, so it is tightened harder than anything else on this engine.', facts: [['Diameter', '80 mm']], bolts: [90, 17, 10, 26, 'socket', [0, 0, BELTZ + 0.011, N]] },
   { id: 'e-hoseT', need: ['e-head'], name: 'Top hose', kind: 'Cooling', on: 'e-block', build: hose(hosePath.T), out: [-0.4, 1, 0], ex: [-0.05, 0.06, -0.03], lay: [0.3, 0, 0], text: 'Hot coolant leaves the head here and flows to the top of the radiator. Take it off and the coolant drains out.', facts: [['Bore', '24 mm']], bolts: [3, 7, 4, 10, 'screwdriver', ...hosesT.map((t) => [...clampAt(hosePath.T, t), U])] },
   { id: 'e-hoseB', need: ['e-water'], name: 'Bottom hose', kind: 'Cooling', on: 'e-block', build: hose(hosePath.B), out: [-0.8, 0.5, 0.2], ex: [-0.09, 0, 0.05], lay: [0.2, 0, 0], text: 'Cooled water returns from the bottom of the radiator to the pump inlet.', facts: [['Bore', '24 mm']], bolts: [3, 7, 4, 10, 'screwdriver', ...hosesT.map((t) => [...clampAt(hosePath.B, t), U])] },
-  { id: 'e-water', name: 'Water pump', kind: 'Cooling', on: 'e-block', by: ['e-belt', 'e-hoseB'], build: waterPump, out: N, ex: [-0.06, 0, 0.14], lay: [-PI / 2, 0, 0], wear: 'waterPump', text: 'A small impeller pushes coolant round the engine and radiator. Flow rises with engine speed, just as the heat does.', facts: [['Drive', 'Belt'], ['Coolant', '1.6 litres']], bolts: [10, 10, 6, 22, 'socket', ...PUMPBOLTS.map(([x, y]) => [PUMP.x + x, PUMP.y + y, 0.0802, N])] },
+  { id: 'e-water', name: 'Water pump', kind: 'Cooling', on: 'e-block', by: ['e-belt', 'e-hoseB'], build: () => waterPump(), out: N, ex: [-0.06, 0, 0.14], lay: [-PI / 2, 0, 0], wear: 'waterPump', text: 'A small impeller pushes coolant round the engine and radiator. Flow rises with engine speed, just as the heat does.', facts: [['Drive', 'Belt'], ['Coolant', '1.6 litres']], bolts: [10, 10, 6, 22, 'socket', ...PUMPBOLTS.map(([x, y]) => [PUMP.x + x, PUMP.y + y, 0.0802, N])] },
   { id: 'e-timing', name: 'Timing cover', kind: 'Cover', on: 'e-block', by: ['e-pulley', 'e-belt'], build: timingCover, out: N, ex: [0, 0, 0.30], lay: [-PI / 2, 0, PI / 2], big: true, text: 'Seals the chain drive at the front of the engine. The rubber lip around the crankshaft stops oil from following it out.', facts: [['Material', 'Cast aluminium']], bolts: [10, 10, 6, 34, 'socket', ...[0, 5, 1, 4, 2, 3].map((i) => [...COVERBOLTS[i], 0.1092, N])] },
   { id: 'e-tension', need: ['e-chain'], name: 'Chain tensioner', kind: 'Timing drive', on: 'e-block', by: ['e-timing'], build: tensioner, out: N, ex: [-0.05, 0, 0.14], lay: [-PI / 2, 0, 0], text: 'Oil pressure pushes the amber shoe against the slack side of the chain, taking up wear as the links stretch.', facts: [['Type', 'Hydraulic']], bolts: [10, 10, 6, 22, 'socket', ...TENSBOLTS.map(([x, y]) => [x, y, 0.0823, N])] },
   { id: 'e-guide', name: 'Chain guide', kind: 'Timing drive', on: 'e-block', by: ['e-timing'], build: guide, out: N, ex: [0.05, 0, 0.11], lay: [-PI / 2, 0, 0], text: 'Keeps the tight side of the chain running straight so it cannot whip.', facts: [['Material', 'Nylon on steel']], bolts: [10, 10, 6, 22, 'socket', ...GUIDEBOLTS.map(([x, y]) => [x, y, 0.0823, N])] },

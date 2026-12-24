@@ -1,7 +1,7 @@
 // The engine's own control panel: running it, taking it apart, looking inside, and reading what it does.
-import { SPEC, VC, volume } from '../engine/physics.js';
 import { TOOLS } from '../engine/machine.js';
 import { genRun, genRead } from './genPanel.js';
+import { CARS, order } from '../engine/multi.js';
 import { hint, wireTab, meterTab, planTab } from './wirePanel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +35,7 @@ export class Deck {
       tabs.append(b);
     }
   }
+  swap(m, was) { if (this.e !== was) return; this.ui.stopHold?.(); this.e = m; this.build(); }
   use(m) { if (m === this.e) return; this.ui.stopHold?.(); const was = this.list; (this.was ||= new Map()).set(was, this.tab); this.e = m; if (this.list !== was) { this.tab = this.was.get(this.list) || this.list[0][0]; this.tabs(); } this.build(); }
   // Small screens show either this panel or the part sheet, never both.
   get small() { return matchMedia('(max-width:1080px), (max-height:480px)').matches; }
@@ -62,7 +63,7 @@ export class Deck {
   arm(label, sure, run) { const b = el('button', { type: 'button', textContent: label }); let t = 0; const calm = () => { clearTimeout(t); t = 0; b.textContent = label; b.classList.remove('armed'); }; b.onclick = () => { if (t) { calm(); run(); this.app.touched(); this.refresh(true); } else { b.textContent = sure; b.classList.add('armed', 'danger'); t = setTimeout(() => { calm(); b.classList.remove('danger'); }, 4000); } }; return b; }
 
   // --- Run ---
-  dial(max = 7000, red = SPEC.limit) {
+  dial(max = 7000, red = this.e.sim.S.limit) {
     const a0 = -210 * RAD, a1 = 30 * RAD, at = (v) => a0 + (a1 - a0) * Math.min(1, v / max), P = (a, r) => [100 + Math.cos(a) * r, 92 + Math.sin(a) * r], arc = (v0, v1, r) => { const [x0, y0] = P(at(v0), r), [x1, y1] = P(at(v1), r); return `M${x0} ${y0}A${r} ${r} 0 ${at(v1) - at(v0) > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
     const s = svg('svg', { viewBox: '0 0 200 156', class: 'dial', role: 'img', 'aria-label': 'Engine speed' });
     s.append(svg('path', { d: arc(0, max, 80), class: 'scale' }), svg('path', { d: arc(red, max, 80), class: 'redline' }));
@@ -77,6 +78,7 @@ export class Deck {
     const start = this.ui.holdButton({ label: 'Start', start: () => { e.crankIt(true); }, stop: () => e.crankIt(false) }, 'Starter motor'); start.className = 'start'; start.textContent = 'Hold to start';
     this.live.push(() => { start.disabled = s.out.fired && s.rpm > 600; if (start.disabled && s.starter) { s.starter = false; } });
     return [
+      e.key ? this.pick('car', Object.entries(CARS).map(([k, c]) => [k, c.name]), () => e.key, (k) => { if (!e.still) return e.say('Stop the engine first.'); if (e.moves.length || e.jobs.length || e.held) return e.say('Finish what you are doing first.'); this.app.shop.setCar(k); e.say(`${CARS[k].name} on the bench. Firing order ${order(CARS[k]).join(', ')}.`); }) : null,
       el('div', { className: 'gauges' }, this.dial(), el('dl', { className: 'facts' },
         this.row('Torque', () => `${live() ? Math.round(o.torque) + 0 : 0} Nm`), this.row('Power', () => `${live() ? Math.max(0, (o.torque * s.rpm) / 9549).toFixed(1) : 0} kW`),
         this.row('Oil', () => `${(s.oilP / 1e5).toFixed(1)} bar`, () => (s.rpm > 500 && s.oilP < 4e4 ? ['bad', 'No pressure'] : null)),
@@ -84,7 +86,7 @@ export class Deck {
       hint(this, () => engineNext(e)),
       el('div', { className: 'pairline' }, this.control({ type: 'toggle', label: 'Ignition', get: () => s.ign, set: (v) => { if (v && s.seized) return e.say('The engine is seized. It will not run until the damaged parts are replaced.'); s.ign = v; } }), start),
       this.control({ type: 'slider', label: 'Throttle', unit: '%', min: 0, max: 100, step: 1, get: () => s.throttle * 100, set: (v) => { s.throttle = v / 100; e.dirtyPose = true; } }),
-      this.control({ type: 'slider', label: 'Brake load', unit: 'Nm', min: 0, max: 45, step: 1, get: () => s.brake, set: (v) => { s.brake = v; } }),
+      this.control({ type: 'slider', label: 'Brake load', unit: 'Nm', min: 0, max: s.S.brakeMax || 45, step: 1, get: () => s.brake, set: (v) => { s.brake = v; } }),
       this.speed(),
       el('div', { className: 'steps' }, step(-10), step(-1), this.button(() => (e.paused ? 'Resume' : 'Pause'), () => { e.paused = !e.paused; }, 'mid'), step(1), step(10)),
       el('dl', { className: 'facts' }, this.row('Crank angle', () => `${Math.round(s.phi)}° of 720°`), this.row('Stroke', () => s.stroke)),
@@ -98,7 +100,7 @@ export class Deck {
     const e = this.e, s = e.sim, tools = el('div', { className: 'seg tools4' });
     for (const t of TOOLS) { const i = el('input', { type: 'radio', name: 'tool', value: t.id }); i.onchange = () => { e.tool = t.id; this.app.touched(); this.refresh(true); this.ui.refresh(); }; this.live.push(() => { i.checked = e.tool === t.id; }); tools.append(el('label', {}, i, el('span', { textContent: t.name }))); }
     const go = (build) => { const n = e.next(build); if (!n) return e.say(build ? 'Everything is on and tight.' : 'Everything is off.'); this.app.select(n.id); this.app.focus(n.id); e.say(`${n.text}.`); };
-    const tq = this.control({ type: 'slider', label: 'Torque wrench set to', unit: 'Nm', min: 1, max: 120, step: 1, get: () => e.setTorque, set: (v) => { e.setTorque = v; } }); this.live.push(() => { tq.hidden = e.tool !== 'torque'; });
+    const tq = this.control({ type: 'slider', label: 'Torque wrench set to', unit: 'Nm', min: 1, max: e.def.torqueMax || 120, step: 1, get: () => e.setTorque, set: (v) => { e.setTorque = v; } }); this.live.push(() => { tq.hidden = e.tool !== 'torque'; });
     const fluid = (label, what, get, full) => el('div', { className: 'fluid' }, el('span', { textContent: label }), this.output(() => `${get().toFixed(1)} of ${full} litres`), this.button('Fill', () => e.fill(what)));
     return [
       this.head('Tool in hand'), tools, tq,
@@ -110,6 +112,8 @@ export class Deck {
       this.head(`Whole ${e.def.noun}`), el('div', { className: 'stack' }, this.arm('Lay every part out', 'Tap again to strip it', () => { this.app.select(null); e.strip(); }), this.arm('Build it for me', 'Tap again to rebuild it', () => { this.app.select(null); e.assemble(false); }), this.arm(`Bring in a worn ${e.def.noun}`, 'Tap again to swap it', () => { this.app.select(null); e.assemble(true); e.say(`A tired ${e.def.noun} is on the bench. Find what is worn and put it right.`); })),
     ];
   }
+  // One choice out of a few, side by side
+  pick(name, opts, get, set) { const seg = el('div', { className: 'seg three' }); for (const [v, t] of opts) { const i = el('input', { type: 'radio', name, value: v }); i.onchange = () => { set(v); this.app.touched(); this.refresh(true); }; this.live.push(() => { i.checked = get() === v; }); seg.append(el('label', {}, i, el('span', { textContent: t }))); } return seg; }
   output(get) { const o = el('output'); this.live.push(() => { o.textContent = get(); }); return o; }
 
   // --- View ---
@@ -149,13 +153,20 @@ export class Deck {
     return el('figure', {}, el('figcaption', { textContent: title }), s, out);
   }
   read() { return this.e.def.ui === 'genset' ? genRead(this) : this.engineRead(); }
+  // Which cylinder the charts follow
+  watchCyl() { const s = this.e.sim, seg = this.pick('cyl', s.cyl.map((c) => [String(c.i), String(c.i + 1)]), () => String(s.watch), (v) => { s.watch = +v; s.p720.fill(101325); s.last720.fill(101325); }); seg.className = 'seg cyls'; seg.style.setProperty('--n', s.cyl.length); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Cylinder shown in the charts'); return el('div', {}, el('p', { className: 'lab', textContent: 'Cylinder shown in the charts' }), seg); }
+  // The work of each cylinder side by side, so a weak one stands out
+  cylBars() {
+    const s = this.e.sim, max = s.S.diesel ? 20 : 14, box = el('dl', { className: 'cylbars' }); for (const c of s.cyl) { const fill = el('i'), o = el('span'), row = el('div', {}, el('dt', { textContent: `Cylinder ${c.i + 1}` }), el('dd', {}, el('b', {}, fill), o)); box.append(row); this.live.push(() => { const on = s.turning && s.out.rpm > 0, v = on ? c.out.imep / 1e5 : 0, dead = on && s.ign && s.rpm > 400 && !c.out.fired; fill.style.width = `${Math.max(0, Math.min(100, (v / max) * 100))}%`; o.textContent = dead ? 'Not firing' : `${v.toFixed(1)} bar`; row.className = dead ? 'warn' : ''; }); } return el('figure', {}, el('figcaption', { textContent: 'Push from each cylinder, mean pressure' }), box);
+  }
   engineRead() {
     const e = this.e, s = e.sim, o = s.out, live = () => s.turning && o.rpm > 0, or = (f) => () => (live() ? f() : 'None');
-    const trace = () => { const a = []; for (let i = 0; i < 720; i += 4) { const p = i < s.phi ? s.p720[i] : s.last720[i]; a.push([i, p / 1e5]); } return a; }, top = (pts) => { const m = Math.max(...pts.map((p) => p[1])); return [4, 8, 20, 40, 60, 80, 120].find((v) => v >= m * 1.03) || 160; };
-    const cc = (i) => volume(i * RAD) * 1e6, vm = VC * 1e6 + 499;
+    const trace = () => { const a = []; for (let i = 0; i < 720; i += 4) { const p = i < ph() ? s.p720[i] : s.last720[i]; a.push([i, p / 1e5]); } return a; }, top = (pts) => { const m = Math.max(...pts.map((p) => p[1])); return [4, 8, 20, 40, 60, 80, 120].find((v) => v >= m * 1.03) || 160; };
+    const cc = (i) => (s.G.VC + s.G.AP * s.G.drop(i * RAD)) * 1e6, vm = (s.G.VC + s.G.VD) * 1e6, many = s.cyl?.length, ph = () => (many ? s.at(s.cyl[s.watch]) : s.phi);
     return [
-      this.chart({ title: 'Cylinder pressure, bar', name: 'Cylinder pressure against crank angle', xs: [0, 720], xt: [[90, 'Power'], [270, 'Exhaust'], [450, 'Intake'], [630, 'Squeeze']], xl: 'One full cycle, 720° of crank', marks: [180, 360, 540], ymax: top, line: () => ({ pts: trace(), now: [s.phi, s.p / 1e5] }), tip: (q) => `${q[0]}° ${q[1].toFixed(1)} bar` }),
-      this.chart({ title: 'Pressure against volume, bar', name: 'Cylinder pressure against volume', xs: [0, Math.ceil(vm / 50) * 50], xt: [[0, '0'], [200, '200'], [400, '400']], xl: 'Volume, cm³. The area inside the loop is work done.', ymax: top, line: () => ({ pts: trace().map(([i, p]) => [cc(i), p]), now: [cc(s.phi), s.p / 1e5] }), tip: (q) => `${Math.round(q[0])} cm³ ${q[1].toFixed(1)} bar` }),
+      many ? this.watchCyl() : null, many ? this.cylBars() : null,
+      this.chart({ title: many ? 'Pressure in this cylinder, bar' : 'Cylinder pressure, bar', name: 'Cylinder pressure against crank angle', xs: [0, 720], xt: [[90, 'Power'], [270, 'Exhaust'], [450, 'Intake'], [630, 'Squeeze']], xl: 'One full cycle, 720° of crank', marks: [180, 360, 540], ymax: top, line: () => ({ pts: trace(), now: [ph(), s.p / 1e5] }), tip: (q) => `${q[0]}° ${q[1].toFixed(1)} bar` }),
+      this.chart({ title: 'Pressure against volume, bar', name: 'Cylinder pressure against volume', xs: [0, Math.ceil(vm / 50) * 50], xt: [[0, '0'], [200, '200'], [400, '400']], xl: 'Volume, cm³. The area inside the loop is work done.', ymax: top, line: () => ({ pts: trace().map(([i, p]) => [cc(i), p]), now: [cc(ph()), s.p / 1e5] }), tip: (q) => `${Math.round(q[0])} cm³ ${q[1].toFixed(1)} bar` }),
       el('dl', { className: 'facts' },
         this.row('Peak pressure', or(() => `${(o.peak / 1e5).toFixed(0)} bar`)), this.row('Mean effective pressure', or(() => `${(o.imep / 1e5).toFixed(1)} bar`)), this.row('Friction', or(() => `${o.friction.toFixed(1)} Nm`)),
         this.row('Efficiency', or(() => `${Math.max(0, o.eff * 100).toFixed(0)}%`)), this.row('Cylinder filling', or(() => `${(o.ve * 100).toFixed(0)}%`)), this.row('Air to fuel', or(() => (o.lambda ? `${(o.lambda * 14.7).toFixed(1)} to 1` : 'No fuel'))), this.row('Fuel use', or(() => `${((o.fuel * 3600) / 0.745).toFixed(2)} l/h`)),

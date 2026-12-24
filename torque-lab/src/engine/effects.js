@@ -27,11 +27,11 @@ export class Particles {
   size0(h, fov) { this.pu.uK.value = h / (2 * Math.tan((fov * Math.PI) / 360)); }
 }
 
-export class Effects extends Particles {
-  // o: { rb bore radius, dome radius, roof height of the dome centre, y1 top of the chamber, crown of the piston above its pin, plug: { p, tip } }
-  constructor(eng, o) {
-    super(eng.root); this.e = eng; this.o = o; const RB = o.rb;
-    // The charge in the cylinder: a short ray-march through the actual gas volume, with a flame ball growing from the plug.
+// The charge in one cylinder: a short ray-march through the actual gas volume, with a flame ball growing from the plug.
+// o: { rb bore radius, dome radius, roof height of the dome centre, y1 top of the chamber, crown of the piston above its pin, plug, spark, pin(angle) }
+export class Gas {
+  constructor(eng, o, parent) {
+    this.e = eng; this.o = o; this.parent = parent; const RB = o.rb;
     this.u = { uY0: { value: 0 }, uY1: { value: 0 }, uPlug: { value: V(...o.plug) }, uFlame: { value: 0 }, uHeat: { value: 0 }, uCol: { value: new THREE.Color() }, uDen: { value: 0 }, uSpark: { value: 0 }, uCam: { value: V() }, uRoof: { value: o.roof } };
     const m = new THREE.ShaderMaterial({
       name: 'glass', uniforms: this.u, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -53,22 +53,29 @@ export class Effects extends Particles {
           #include <colorspace_fragment>
         }`,
     });
-    this.gas = new THREE.Mesh(new THREE.CylinderGeometry(RB, RB, 1, 40, 1).translate(0, 0.5, 0), m); this.gas.renderOrder = 5; this.gas.userData.noPick = true; this.gas.raycast = () => {}; this.gas.visible = false;
+    this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(RB, RB, 1, 40, 1).translate(0, 0.5, 0), m); this.mesh.renderOrder = 5; this.mesh.userData.noPick = true; this.mesh.raycast = () => {}; this.mesh.visible = false;
     // The shader works in engine space, so bake the scale into positions each frame.
-    this.base = this.gas.geometry.attributes.position.array.slice(); this.gas.frustumCulled = false; eng.core.add(this.gas);
-    const sg = new THREE.SphereGeometry(0.0022, 10, 8); this.spark = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 7, 10), name: 'glass' })); this.spark.position.set(...o.spark); this.spark.visible = false; this.spark.raycast = () => {}; eng.core.add(this.spark);
+    this.base = this.mesh.geometry.attributes.position.array.slice(); this.mesh.frustumCulled = false; parent.add(this.mesh);
+    const sg = new THREE.SphereGeometry(0.0022, 10, 8); this.spark = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 7, 10), name: 'glass' })); this.spark.position.set(...o.spark); this.spark.visible = false; this.spark.raycast = () => {}; parent.add(this.spark);
   }
+  // phi is this cylinder's own crank angle; c holds its gas; odo counts turns, so a spark is seen for a moment only.
+  update(show, phi, c, odo, turning) {
+    this.mesh.visible = !!show; const lit = show && this.o.arc !== false && c.sparkAt >= 0 && odo - c.sparkAt < 0.035 && turning; this.spark.visible = !!lit; if (!show) return;
+    const y0 = this.o.pin((phi * Math.PI) / 180) + this.o.crown - 0.0010, y1 = this.o.y1, u = this.u, pos = this.mesh.geometry.attributes.position; for (let i = 0; i < pos.count; i++) pos.setY(i, y0 + this.base[i * 3 + 1] * (y1 - y0)); pos.needsUpdate = true;
+    this.parent.updateWorldMatrix(true, false); u.uCam.value.copy(this.e.shop.camera.position); this.parent.worldToLocal(u.uCam.value); u.uY0.value = y0; u.uY1.value = y1;
+    // Flame radius from the fraction burned: a ball of that share of the volume
+    const heat = clamp((c.T - 900) / 1500, 0, 1), dense = clamp(c.p / 9e5, 0.16, 1), m = c.ma + c.mf + c.mb, burnt = m > 0 ? c.mb / m : 0; u.uFlame.value = c.burn ? 0.004 + 0.062 * Math.cbrt(c.mfb) : heat > 0.02 && burnt > 0.5 ? 0.2 : 0; u.uHeat.value = heat * (c.burn ? 1 : clamp((c.p - 1.5e5) / 12e5, 0.05, 1));
+    u.uCol.value.setRGB(0.25 + 0.30 * burnt, 0.55 - 0.18 * burnt, 0.95 - 0.60 * burnt).multiplyScalar(0.55); u.uDen.value = 0.012 + 0.055 * dense; u.uSpark.value = lit ? 1 : 0;
+  }
+}
+
+export class Effects extends Particles {
+  constructor(eng, o) { super(eng.root); this.e = eng; this.o = o; this.view = new Gas(eng, { pin: eng.sim.G.pinHeight, ...o }, eng.core); this.gas = this.view.mesh; this.spark = this.view.spark; this.u = this.view.u; }
+  get inside() { const e = this.e, cut = e.cut; return e.gasOn && (cut.on || cut.xray) && !cut.moving && e.explodeNow < 0.002; }
   frame(dt) {
     const e = this.e, s = e.sim, on = s.turning && !e.paused, t = dt * (on || s.starter ? e.rate : e.paused && s.turning ? 0 : 1);
     this.gasFrame(); this.flow(on, t, dt); return this.stepParticles(dt, t);
   }
   flow() {}
-  gasFrame() {
-    const e = this.e, s = e.sim, cut = e.cut, show = e.gasOn && (cut.on || cut.xray) && !cut.moving && e.explodeNow < 0.002 && s.hw.piston && s.hw.head && s.hw.liner; this.gas.visible = !!show; const a = this.e.shownPhi ?? s.phi, lit = show && s.sparkAt >= 0 && s.odo - s.sparkAt < 0.035 && s.turning; this.spark.visible = !!lit; if (!show) return;
-    const y0 = s.G.pinHeight((a * Math.PI) / 180) + this.o.crown - 0.0010, y1 = this.o.y1, u = this.u, pos = this.gas.geometry.attributes.position; for (let i = 0; i < pos.count; i++) pos.setY(i, y0 + this.base[i * 3 + 1] * (y1 - y0)); pos.needsUpdate = true;
-    e.core.updateMatrixWorld(); u.uCam.value.copy(e.shop.camera.position); e.core.worldToLocal(u.uCam.value); u.uY0.value = y0; u.uY1.value = y1;
-    // Flame radius from the fraction burned: a ball of that share of the volume
-    const heat = clamp((s.T - 900) / 1500, 0, 1), dense = clamp(s.p / 9e5, 0.16, 1), m = s.ma + s.mf + s.mb, burnt = m > 0 ? s.mb / m : 0; u.uFlame.value = s.burn ? 0.004 + 0.062 * Math.cbrt(s.mfb) : heat > 0.02 && burnt > 0.5 ? 0.2 : 0; u.uHeat.value = heat * (s.burn ? 1 : clamp((s.p - 1.5e5) / 12e5, 0.05, 1));
-    u.uCol.value.setRGB(0.25 + 0.30 * burnt, 0.55 - 0.18 * burnt, 0.95 - 0.60 * burnt).multiplyScalar(0.55); u.uDen.value = 0.012 + 0.055 * dense; u.uSpark.value = lit ? 1 : 0;
-  }
+  gasFrame() { const e = this.e, s = e.sim, h = s.hw; this.view.update(this.inside && h.piston && h.head && h.liner, e.shownPhi ?? s.phi, s, s.odo, s.turning); }
 }

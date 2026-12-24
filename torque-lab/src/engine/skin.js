@@ -53,6 +53,7 @@ function dress(m) {
   m.needsUpdate = true;
 }
 export function dressAll(cut) { for (const m of cache.values()) if (m.userData.cut === cut) dress(m); }
+export function freeCut(cut) { for (const [k, m] of cache) if (m.userData.cut === cut && m.userData.set !== 'loose') { m.dispose(); cache.delete(k); } }
 export const hot = (cut) => [...cache.values()].filter((m) => m.userData.set === 'hot' && m.userData.cut === cut);
 // True when a point on this mesh has been cut away, so clicks pass through to what is behind.
 export function removed(mesh, point) { return !!mesh.material?.clippingPlanes?.length && mesh.material.userData.cut.plane.distanceToPoint(point) < 0; }

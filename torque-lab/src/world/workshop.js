@@ -11,6 +11,8 @@ import * as T from './tools.js';
 import { Single } from '../engine/single.js';
 import { Trainer } from '../electric/trainer.js';
 import { Wiring } from '../electric/wiring.js';
+import { Multi } from '../engine/multi3d.js';
+import { CARS } from '../engine/multi.js';
 import { Portable } from '../generator/portable.js';
 import { buildBlock, buildCrank, buildFlywheel, addPistonRod, I4 } from './parts.js';
 
@@ -43,6 +45,7 @@ export class Workshop {
       ['Mounting the engine block', () => this.stand()],
       ['Building the test engine', () => this.engineBench()],
       ['Wiring up the generator', () => this.generatorBench()],
+      ['Lowering in the car engine', () => this.carBench()],
       ['Hanging the circuit trainer', () => { this.trainer = new Trainer(this, -2.45, 1.46, 4.455, PI); }],
       ['Fitting the wiring board', () => { this.wiring = new Wiring(this, 0.35, 1.48, 4.455, PI); }],
       ['Rigging the hoist and door', () => this.lifting()],
@@ -297,6 +300,20 @@ export class Workshop {
     const ex = x - W / 2 + 0.80; this.gen = new Portable(this, { x: ex, z, top: H, up: 0.1360, mat: { x0: 0.42, x1: x + W / 2 - 0.02 - ex, z0: -D / 2 + 0.02, z1: D / 2 - 0.02 } });
     this.machines = [this.engine, this.gen]; this.active = this.engine; this.benchOf = { testbench: this.engine, genbench: this.gen };
   }
+  // A deep bench for the car engines. One stands on it at a time, and the others wait their turn with everything done to them remembered.
+  carBench() {
+    const W = 3.44, D = 1.44, H = 0.72, x = 3.84, z = 2.10, g = new THREE.Group(), b = new Builder(), mat = 2.42;
+    b.add(rbox(W, 0.050, D, 0.006), 'graphite', 0, H - 0.025, 0); b.add(rbox(mat, 0.006, D - 0.03, 0.002), 'mat', W / 2 - mat / 2 - 0.015, H + 0.003, 0);
+    for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) { b.add(rbox(0.08, H - 0.08, 0.08, 0.005), 'green', sx * (W / 2 - 0.10), (H - 0.05) / 2 + 0.015, sz * (D / 2 - 0.10)); b.add(cyl(0.040, 0.03, 20), 'rubber', sx * (W / 2 - 0.10), 0.015, sz * (D / 2 - 0.10)); }
+    for (const sz of [-1, 1]) b.add(rbox(W - 0.12, 0.08, 0.04, 0.004), 'green', 0, H - 0.09, sz * (D / 2 - 0.10)); for (const sx of [-1, 0, 1]) b.add(rbox(0.04, 0.08, D - 0.24, 0.004), 'green', sx * (W / 2 - 0.10), H - 0.09, 0); b.add(rbox(W - 0.20, 0.028, D - 0.22, 0.004), 'galv', 0, 0.20, 0);
+    b.build(g); g.add(contactPatch(W + 0.3, D + 0.3)); this.item('carbench', this.place(g, x, 0, z), { name: 'Car engine bench', kind: 'Bench', text: 'Room for one car engine and every piece of it. Swap between an inline-4, a V6 and a V8 in the Run tab. Each one stays exactly as you left it.', facts: [['Top', 'Steel plate'], ['Working height', '720 mm']], view: { t: V(x, H + 0.12, z), th: 0.10, ph: 0.95, fit: 0.92, wide: 1.72 }, big: true });
+    const ex = x - W / 2 + 0.50; this.carAt = { x: ex, z: z + 0.10, top: H, up: 0.24, mat: { x0: W - 0.50 - mat - 0.015 + 0.01, x1: W - 0.50 - 0.02, z0: -D / 2 - 0.10 + 0.02, z1: D / 2 - 0.10 - 0.02 } }; this.garage = {}; this.setCar('i4');
+  }
+  setCar(key, data) {
+    const was = this.car; if (was?.key === key && data === undefined) return was; if (was) { if (data === undefined) this.garage[was.key] = was.state(); was.stopNow(); this.onSwap?.(was); was.dispose(); }
+    const m = new Multi(this, this.carAt, CARS[key], 'c'); m.key = key; this.car = m; this.benchOf.carbench = m; const i = this.machines.indexOf(was); if (i < 0) this.machines.push(m); else this.machines[i] = m;
+    m.restore(data === undefined ? this.garage[key] : data); if (this.active === was) this.active = m; this.onSwapped?.(m, was); return m;
+  }
   turnControl() {
     return { type: 'slider', id: 'turn', label: 'Turn on stand', unit: '°', min: -180, max: 180, step: 1, get: () => (this.standRig.drive.target * 180) / PI, set: (d) => this.standRig.drive.set(deg(d)) };
   }
@@ -494,7 +511,7 @@ export class Workshop {
   // --- save data ---------------------------------------------------------------
   state() {
     return {
-      engine: this.engine.state(), gen: this.gen.state(), trainer: this.trainer.state(), wiring: this.wiring.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
+      engine: this.engine.state(), gen: this.gen.state(), car: { key: this.car.key, garage: { ...this.garage, [this.car.key]: this.car.state() } }, trainer: this.trainer.state(), wiring: this.wiring.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
       hoist: [+this.hoist.trolley.x.toFixed(3), +this.hoist.chain.x.toFixed(3)], door: this.door.drive.target > 0.5 ? 1 : 0,
       drawers: this.chest.drives.map((d) => (d.target > 0.1 ? 1 : 0)), lights: [this.lightsOn, this.benchOn], iron: [this.iron.on, this.iron.set],
       hidden: [...this.items.values()].filter((i) => !i.group.visible).map((i) => i.id),
@@ -518,7 +535,7 @@ export class Workshop {
     this.iron.on = ir[0] === true; this.iron.set = num(ir[1], 200, 450, 350); this.drawIron();
     const hid = Array.isArray(s.hidden) ? s.hidden : [];
     for (const i of this.items.values()) i.group.visible = !hid.includes(i.id);
-    this.engine.restore(s.engine); this.gen.restore(s.gen); this.trainer.restore(s.trainer); this.wiring.restore(s.wiring);
+    this.engine.restore(s.engine); this.gen.restore(s.gen); { const c = s.car && typeof s.car === 'object' ? s.car : {}, G = c.garage && typeof c.garage === 'object' ? c.garage : {}, key = Object.hasOwn(CARS, c.key) ? c.key : 'i4'; this.garage = {}; for (const k of Object.keys(CARS)) if (G[k] && typeof G[k] === 'object') this.garage[k] = G[k]; this.car = this.setCar(key, this.garage[key] ?? null); } this.trainer.restore(s.trainer); this.wiring.restore(s.wiring);
     this.applyLights();
   }
 }
