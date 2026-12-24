@@ -12,6 +12,8 @@ npm run build        # static build in dist/
 npm run test:smoke   # headless end-to-end test (Playwright)
 node tests/pilot.mjs  # pilot mode on an emulated Android tablet (touch)
 node tests/cities.mjs # boots all six cities
+node tests/missile.mjs # player-steered missiles
+node tests/glare.mjs   # daytime exposure check
 npm run test:all      # every suite, three at a time
 ```
 

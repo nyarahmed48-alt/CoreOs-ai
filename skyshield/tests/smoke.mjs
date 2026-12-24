@@ -16,7 +16,7 @@ page.on('pageerror', e => errors.push('pageerror: ' + e.message + '\n' + e.stack
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 const origClick = page.click.bind(page); page.click = async (sel) => { await page.evaluate(() => document.querySelector('#modal:not(.hidden) button[data-act="closemodal"]')?.click()); return origClick(sel); };
 const step = async (name, fn) => { const t = Date.now(); try { await fn(); console.log(`✓ ${name} (${Date.now() - t} ms)`); } catch (e) { errors.push(`${name}: ${e.message}`); console.log(`✖ ${name}: ${e.message}`); } };
-const sim = (sec) => page.evaluate(async (s) => { const g = window.game; const t0 = g.time; const until = t0 + s; while (g.time < until) await new Promise(r => setTimeout(r, 50)); }, sec);
+const sim = (sec) => page.evaluate(async (s) => { const g = window.game; const until = g.time + s; const live = g.time + Math.min(s, 1.5); while (g.time < live) await new Promise(r => setTimeout(r, 50)); /* rendered live, then fast-forward the same simulation */ while (g.time < until) { g.stepSim(Math.min(2, Math.max(0.1, until - g.time))); await new Promise(r => setTimeout(r, 0)); } }, sec);
 const closeModal = () => page.evaluate(() => document.querySelector('#modal:not(.hidden) button[data-act="closemodal"]')?.click());
 const shot = (n) => page.screenshot({ path: `${out}/${city}-${n}.png` });
 

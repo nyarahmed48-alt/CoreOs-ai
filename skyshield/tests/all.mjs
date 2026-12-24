@@ -1,6 +1,6 @@
 // Runs every suite, 3 at a time (each has its own port), reporting real exit codes. Build first: npm run build
 import { spawn } from 'node:child_process';
-const jobs = [['war.mjs'], ['smoke.mjs', 'metro', 'LOW'], ['ops.mjs'], ['arsenal.mjs'], ['collapse.mjs'], ['ux.mjs'], ['pilot.mjs'], ['fire.mjs'],
+const jobs = [['smoke.mjs', 'metro', 'LOW'], ['ux.mjs'], ['war.mjs'], ['missile.mjs'], ['glare.mjs'], ['ops.mjs'], ['arsenal.mjs'], ['collapse.mjs'], ['pilot.mjs'], ['fire.mjs'],
   ['cities.mjs', 'HIGH', 'metro,desert,port', '5198'], ['cities.mjs', 'HIGH', 'industrial,european,suburb', '5182']];
 let failed = 0; const queue = [...jobs];
 const run = ([file, ...args]) => new Promise(done => {

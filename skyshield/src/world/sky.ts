@@ -5,6 +5,22 @@ import type { Weather } from '../core/settings';
 import { clamp, lerp, rand } from '../core/rng';
 import { cloudLayer } from './shaders';
 
+/** The stock sky writes radiance far above display white in every direction. Compress it (hue-preserving) under a ceiling and keep a small sun. */
+function calmSky(sky: Sky) {
+  const m = sky.material; const from = 'gl_FragColor = vec4( texColor, 1.0 );';
+  if (!m.fragmentShader.includes(from)) console.warn('Sky shader changed: glare fix not applied');
+  m.fragmentShader = m.fragmentShader.replace(from, `
+    float peak = max( max( texColor.r, texColor.g ), max( texColor.b, 1e-5 ) );
+    texColor = min( texColor, vec3( 1e4 ) ) / peak * ( SKY_MAX * ( 1.0 - exp( -peak / SKY_MAX ) ) );
+    float day = smoothstep( -0.05, 0.15, vSunDirection.y ); float cs = max( cosTheta, 0.0 );
+    texColor = mix( texColor, texColor * vec3( 0.8, 0.9, 1.0 ), day * smoothstep( 0.0, 0.6, direction.y ) );
+    texColor += day * showSunDisc * vec3( 1.0, 0.86, 0.62 ) * ( 2.5 * smoothstep( 0.99985, 0.99993, cs ) + 0.22 * pow( cs, 900.0 ) );
+    gl_FragColor = vec4( texColor, 1.0 );`);
+  m.defines = { ...m.defines, SKY_MAX: '0.68' };
+  if (m.uniforms.cloudCoverage) m.uniforms.cloudCoverage.value = 0; // we draw our own weather-driven cloud deck
+  m.needsUpdate = true;
+}
+
 /** Physically-based sky (Rayleigh/Mie scattering), sun/moon cycle, weather, environment map for PBR reflections. */
 export class SkySystem {
   sky = new Sky(); sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xbcd2ff, 0x4a4438, 0.6);
@@ -14,7 +30,7 @@ export class SkySystem {
   private storm = false; private fogDensity = 0.0002; private clouds = cloudLayer(); private cloudT = 0;
 
   constructor(private game: Game) {
-    const s = game.scene;
+    const s = game.scene; calmSky(this.sky); calmSky(this.envSky); this.envSky.material.uniforms.showSunDisc.value = 0;
     this.sky.scale.setScalar(450000); s.add(this.sky);
     this.envSky.scale.setScalar(10000); this.envScene.add(this.envSky);
     this.sun.castShadow = game.profile.shadows;
@@ -53,7 +69,7 @@ export class SkySystem {
     const warm = clamp(1 - sunUp * 3, 0, 1); // golden hour
     if (this.night < 1) {
       this.sun.color.setRGB(1, lerp(0.96, 0.62, warm), lerp(0.9, 0.38, warm));
-      this.sun.intensity = 2.7 * dayI;
+      this.sun.intensity = 4.6 * dayI;
       this.sun.position.copy(this.sunDir).multiplyScalar(1500);
     }
     if (this.night > 0.3) { // moonlight
@@ -61,7 +77,7 @@ export class SkySystem {
       this.sun.position.set(-600, 1100, 400);
     }
     const t = g.cams.target; this.sun.position.add(t); this.sun.target.position.copy(t);
-    this.hemi.intensity = lerp(0.22, 0.42, 1 - this.night) * (1 - cloudy * 0.25);
+    this.hemi.intensity = lerp(0.22, 1.25, 1 - this.night) * (1 - cloudy * 0.25);
     this.hemi.color.setRGB(lerp(0.25, 0.75, 1 - this.night), lerp(0.3, 0.82, 1 - this.night), lerp(0.5, 1, 1 - this.night));
     this.hemi.groundColor.setHex(g.city.biome.id === 'desert' ? 0x6b5536 : 0x3f3c33);
     this.ambientLevel = lerp(0.18, 1, 1 - this.night) * (1 - cloudy * 0.3);
@@ -73,7 +89,7 @@ export class SkySystem {
     this.fogDensity = lerp(this.fogDensity, dens, 1 - Math.exp(-dt * 2));
     const fog = g.scene.fog as THREE.FogExp2; fog.density = this.fogDensity;
     fog.color.copy(fogC).multiplyScalar(lerp(0.05, 1, 1 - this.night) * (1 - cloudy * 0.3)).lerp(new THREE.Color(1, 0.6, 0.35), warm * 0.25 * (1 - this.night));
-    g.renderer.toneMappingExposure = lerp(0.85, 0.7, 1 - this.night);
+    g.renderer.toneMappingExposure = lerp(0.85, 0.66, 1 - this.night) * g.settings.brightness;
     // building window glow strength: interior lights read much stronger at night
     g.cityUniforms.uNight.value = lerp(0.025, 1.0, this.night) + cloudy * 0.12;
     // environment map for reflections (rebuilt when lighting changes noticeably)
@@ -101,6 +117,6 @@ export class SkySystem {
     this.envRT?.dispose();
     this.envRT = this.pmrem.fromScene(this.envScene, 0, 1, 20000);
     this.game.scene.environment = this.envRT.texture;
-    this.game.scene.environmentIntensity = lerp(0.08, 0.5, 1 - this.night);
+    this.game.scene.environmentIntensity = lerp(0.08, 1.7, 1 - this.night);
   }
 }

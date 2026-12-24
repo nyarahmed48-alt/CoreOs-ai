@@ -242,7 +242,7 @@ export class ThreatSystem {
     g.traffic.ignite(p, r); g.peds.blast(p, r * 0.5);
   }
   /** Dispenser opens above the target: cluster bomblets or incendiary submunitions rain down. */
-  private burst(th: Threat) {
+  burst(th: Threat) {
     const g = this.game; this.dropBeacon(th); th.alive = false; g.scene.remove(th.model.root); const p = th.pos.clone(); const T = th.target.pos; const fire = th.def.effect === 'incendiary';
     g.fx.airburst(p, fire ? 8 : 6); const n = fire ? 9 : 14; const R = th.def.blastR;
     for (let k = 0; k < n; k++) {

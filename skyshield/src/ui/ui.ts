@@ -9,7 +9,7 @@ import { BIOMES, CityId } from '../world/biomes';
 import type { NpcMode, Quality, Weather } from '../core/settings';
 import { RadarScope } from './radar';
 import { relaunch } from '../core/settings';
-import { PILOTABLE } from '../combat/pilot';
+import { PILOTABLE, STEERABLE } from '../combat/pilot';
 import { AIR_LABEL, AirKind } from '../sim/air';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -89,7 +89,9 @@ export class UI {
         <p class="hint">Tanks, IFVs, troop trucks and rocket artillery enter on a highway, smash roadblocks and shell defences, infrastructure and buildings. Your army, gunships and fighters respond.</p>
         <h3>🎮 Pilot a Drone</h3>
         <div class="grid3">${PILOTABLE.map(k => `<button data-pilot="${k}"><i style="background:${THREATS[k].color}"></i> ${THREATS[k].short}</button>`).join('')}</div>
-        <div class="grid2"><button data-act="takesel">Take control of selected drone</button><button data-act="hostile" class="${g.pilot.hostile ? 'on' : ''}">Defences target me: ${g.pilot.hostile ? 'ON' : 'OFF'}</button></div>
+        <h3>🚀 Steer a Missile</h3>
+        <div class="grid3">${STEERABLE.map(k => `<button data-pilot="${k}"><i style="background:${THREATS[k].color}"></i> ${THREATS[k].short}</button>`).join('')}</div>
+        <div class="grid2"><button data-act="takesel">Take control of selected drone / missile</button><button data-act="hostile" class="${g.pilot.hostile ? 'on' : ''}">Defences target me: ${g.pilot.hostile ? 'ON' : 'OFF'}</button></div>
         <p class="hint">Left stick: climb/dive & turn · right slider: throttle · FIRE: bomb (UAV/UCAV) or strike · keys: WASD/arrows, R/F throttle, Shift boost, Space fire, C camera, Esc exit.</p>
         <p class="hint">${THREATS[this.attackKind].name}: ${Math.round(THREATS[this.attackKind].speed * 3.6)} km/h · RCS ${THREATS[this.attackKind].rcs} m² · warhead radius ${THREATS[this.attackKind].blastR || 'carries glide bombs'}${THREATS[this.attackKind].blastR ? ' m' : ''}</p>`; break;
       case 'DEFENCE': b.innerHTML = `
@@ -134,6 +136,7 @@ export class UI {
         <h3>Environment & Graphics</h3>
         <label>Time of day <output id="todv">${hh(g.sky.hour)}</output></label><input type="range" id="tod" min="0" max="24" step="0.05" value="${g.sky.hour}">
         <div class="grid4"><button data-hour="6.3">Sunrise</button><button data-hour="12">Noon</button><button data-hour="18.4">Sunset</button><button data-hour="0.5">Midnight</button></div>
+        <label>Brightness <output id="briv">${Math.round(st.brightness * 100)}%</output></label><input type="range" id="bri" min="0.4" max="1.5" step="0.05" value="${st.brightness}">
         <label>Weather</label><div class="grid3">${(['CLEAR', 'OVERCAST', 'RAIN', 'STORM', 'FOG', 'DUST'] as Weather[]).map(w => `<button data-weather="${w}" class="${g.sky.weather === w ? 'on' : ''}">${w === 'STORM' ? 'THUNDERSTORM' : w === 'DUST' ? 'DUST STORM' : w}</button>`).join('')}</div>
         <label>Graphics preset <small>(reloads)</small></label><div class="grid3">${(['LOW', 'HIGH', 'ULTRA'] as Quality[]).map(q => `<button data-quality="${q}" class="${st.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div>
         <div class="grid2"><button data-act="dynres" class="${st.dynamicRes ? 'on' : ''}">Dynamic resolution: ${st.dynamicRes ? 'ON' : 'OFF'}</button><button data-act="pip" class="${st.pip ? 'on' : ''}">Picture-in-picture: ${st.pip ? 'ON' : 'OFF'}</button></div>
@@ -205,7 +208,7 @@ export class UI {
       case 'save': g.save(); break;
       case 'load': g.load(); break;
       case 'report': if (g.lastReport) this.showReport(g.lastReport); else this.toast('No wave completed yet', 'warn'); break;
-      case 'takesel': { const th = g.selected; if (!th || !th.alive || th.def.cls !== 'drone') { this.toast('Select a flying drone first (tap it)', 'warn'); break; } this.setPanel(false); g.pilot.take(th); break; }
+      case 'takesel': { const th = g.selected; if (!th || !th.alive || ![...PILOTABLE, ...STEERABLE].includes(th.kind)) { this.toast('Select a flying drone or missile first (tap it)', 'warn'); break; } this.setPanel(false); g.pilot.take(th); break; }
       case 'column': this.toast(g.ground.spawnColumn(this.colSize), 'alert'); break;
       case 'airsupport': g.waves.spawnManual('attackheli', 2); g.waves.spawnManual('strikejet', 1); this.toast('Enemy attack helicopters and a strike jet inbound', 'alert'); break;
       case 'autosiren': g.settings.autoSirens = !g.settings.autoSirens; g.saveSettings(); if (!g.settings.autoSirens && g.sirens.state !== 'STANDBY') g.sirens.set('STANDBY'); this.renderTab(); break;
@@ -224,6 +227,7 @@ export class UI {
     if (t.id === 'salvo') { this.salvo = v; $('#salvov').textContent = String(v); }
     if (t.id === 'tod') { g.sky.setTime(v); g.settings.timeOfDay = v; $('#todv').textContent = hh(v); if (e.type === 'change') g.saveSettings(); }
     if (t.id === 'uiscale') { g.settings.uiScale = v; this.root.style.setProperty('--ui', String(v)); g.saveSettings(); }
+    if (t.id === 'bri') { g.settings.brightness = v; $('#briv').textContent = `${Math.round(v * 100)}%`; if (e.type === 'change') g.saveSettings(); }
     if (t.id === 'vol') { g.settings.volume = v; g.saveSettings(); }
     const ak = t.dataset.air as AirKind | undefined; if (ak) { $(`#ai-${ak}`).textContent = String(v); if (e.type === 'change') { g.settings.air[ak] = v; g.saveSettings(); g.air.setFleet(ak, v); } }
     const rk = t.dataset.army as 'tank' | 'ifv' | undefined; if (rk) { $(`#ar-${rk}`).textContent = String(v); if (e.type === 'change') { g.settings.army[rk] = v; g.saveSettings(); g.ground.setArmy(rk, v); } }
@@ -276,7 +280,8 @@ export class UI {
   hangar() {
     const g = this.game; const m = $('#modal'); m.classList.remove('hidden');
     const role: Record<string, string> = { fpv: 'Racing kamikaze quad · fastest turns · hovers · tiny radar signature', firedrone: 'Incendiary kamikaze · sets buildings on fire instead of exploding', vtol: 'Quadplane · hovers like a quad, flies like a plane · 2 glide bombs', micro: 'Agile quadcopter · hovers · small warhead · hard to detect', loiter: 'Delta-wing kamikaze · swarm munition · strikes what you aim at', jetdrone: 'Fast turbojet attacker · boost · big warhead', heavy: 'Large armed UAV · slow & stable · 4 guided glide bombs', stealth: 'Stealth flying wing · near-invisible to radar · 2 heavy bombs' };
-    m.innerHTML = `<div class="card"><h2>🎮 Drone Hangar — choose what to fly</h2><div class="hangar">${PILOTABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${role[k]}</span><em>${Math.round(THREATS[k].speed * 3.6)} km/h</em></button>`).join('')}</div>
+    m.innerHTML = `<div class="card"><h2>🎮 Hangar — choose what to fly</h2><div class="hangar">${PILOTABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${role[k]}</span><em>${Math.round(THREATS[k].speed * 3.6)} km/h</em></button>`).join('')}</div>
+      <h2>🚀 Steer a missile</h2><div class="hangar">${STEERABLE.map(k => `<button data-hangar="${k}"><i style="background:${THREATS[k].color}"></i><b>${THREATS[k].name}</b><span>${{ firemissile: 'FIRE bursts it in the air and rains burning thermite on your crosshair', cruise: 'Low and nimble · weave between towers · big warhead', cluster: 'FIRE splits it into 14 bomblets over your crosshair', supersonic: 'Very fast · wide turns · heavy hit', ballistic: 'Starts 3 km up · dive it straight down · huge blast', hypersonic: 'Fastest · hard to steer · huge blast' }[k as 'cruise']}</span></button>`).join('')}</div>
       <div class="grid2"><button data-act="hostile" class="${g.pilot.hostile ? 'on' : ''}">Defences shoot at me: ${g.pilot.hostile ? 'ON (harder)' : 'OFF (free flight)'}</button><button data-act="closemodal">Cancel</button></div>
       <p class="hint"><b>Touch:</b> left stick = climb / dive and turn · right slider = speed · FIRE = strike or drop bomb on the crosshair · BOOST · CAM = behind / cockpit view · EXIT.<br><b>Keyboard:</b> W/S climb-dive · A/D turn · R/F speed · Shift boost · Space fire · C camera · Esc exit.<br>Tip: you can also tap any enemy drone in the sky, then ATTACK → “Take control of selected drone”.</p></div>`;
   }
@@ -299,7 +304,7 @@ export class UI {
   private pilotFrame() {
     const g = this.game; const p = g.pilot; const t = p.th; if (!t || !t.alive) return;
     const bomber = t.kind === 'heavy' || t.kind === 'stealth' || t.kind === 'vtol';
-    $('#pfire').textContent = bomber ? `💣 BOMB (${t.bombs})` : t.def.effect === 'incendiary' ? '🔥 IGNITE' : '💥 STRIKE'; $('#pdet').style.display = bomber ? '' : 'none';
+    $('#pfire').textContent = bomber ? `💣 BOMB (${t.bombs})` : t.kind === 'firemissile' ? '🔥 RAIN FIRE' : t.kind === 'cluster' ? '💥 SPLIT' : t.def.effect === 'incendiary' ? '🔥 IGNITE' : p.missile ? '💥 DETONATE' : '💥 STRIKE'; $('#pdet').style.display = bomber ? '' : 'none';
     const hd = ((-p.yaw * 180 / Math.PI) % 360 + 540) % 360;
     $('#ptele').innerHTML = `<b>${t.label}</b> ${t.def.name}<br>ALT ${Math.round(t.pos.y)} m · AGL ${Math.round(t.pos.y - g.city.heightAt(t.pos.x, t.pos.z))} m · ${Math.round(t.vel.length() * 3.6)} km/h · HDG ${Math.round(hd)}° · HP ${Math.max(0, Math.round(t.hp / t.def.hp * 100))}%${p.aim ? `<br>AIM ${Math.round(p.aim.distanceTo(t.pos))} m · ${g.targetAt(p.aim).label}` : ''}`;
     const w: string[] = []; if (p.missileInbound) w.push('⚠ MISSILE INBOUND'); else if (t.detected) w.push('RADAR TRACKING'); if (t.pos.y - g.city.heightAt(t.pos.x, t.pos.z) < 30 && t.vel.y < -2) w.push('PULL UP');

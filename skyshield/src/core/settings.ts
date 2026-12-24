@@ -18,7 +18,7 @@ export interface Settings {
   dynamicRes: boolean; rerouting: boolean; autoDirector: boolean; volume: number; pip: boolean;
   panelW: number; panelRight: boolean; panelOpen: boolean; radarOpen: boolean;
   /** emergency vehicles per station */ fleet: Record<'fire' | 'ladder' | 'police' | 'ems' | 'dot' | 'utility' | 'engineer', number>; svcHighlight: boolean; autoRebuild: boolean; autoSirens: boolean;
-  fleetV: number; autoEngineers: boolean;
+  fleetV: number; autoEngineers: boolean; brightness: number;
   /** aircraft per base */ air: Record<'firehelo' | 'airtanker' | 'medevac' | 'policeheli' | 'gunship' | 'fighter', number>; army: Record<'tank' | 'ifv', number>;
 }
 
@@ -27,7 +27,7 @@ export const defaultSettings = (): Settings => ({
   dynamicRes: true, rerouting: true, autoDirector: false, volume: 0.8, pip: false,
   panelW: 340, panelRight: false, panelOpen: innerWidth >= 900, radarOpen: true,
   fleet: { fire: 4, ladder: 2, police: 4, ems: 6, dot: 8, utility: 4, engineer: 3 }, svcHighlight: true, autoRebuild: true, autoSirens: true,
-  fleetV: 2, autoEngineers: true, air: { firehelo: 3, airtanker: 2, medevac: 2, policeheli: 1, gunship: 2, fighter: 2 }, army: { tank: 3, ifv: 4 },
+  fleetV: 2, autoEngineers: true, brightness: 1, air: { firehelo: 3, airtanker: 2, medevac: 2, policeheli: 1, gunship: 2, fighter: 2 }, army: { tank: 3, ifv: 4 },
 });
 
 function detectQuality(): Quality {

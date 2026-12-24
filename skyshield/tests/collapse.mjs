@@ -10,7 +10,7 @@ page.on('pageerror', e => errors.push(e.message + e.stack)); page.on('console', 
 const ev = (f, a) => page.evaluate(f, a); const ok = (c, m) => { console.log(c ? '✓' : '✖', m); if (!c) errors.push('ASSERT ' + m); };
 try {
   await page.goto('http://localhost:5191/?city=metro&q=HIGH&autostart'); await page.waitForFunction(() => window.game && window.game.time > 0.3, null, { timeout: 240000 });
-  const info = await ev(() => { const g = window.game; document.getElementById('hud').classList.add('collapsed'); document.getElementById('right').style.display = 'none';
+  const info = await ev(() => { const g = window.game; g.setScale(0); /* only stepSim advances time, so checkpoints are exact under load */ document.getElementById('hud').classList.add('collapsed'); document.getElementById('right').style.display = 'none';
     const b = [...g.city.buildings].filter(b => b.def.h > 120 && b.def.h < 220).sort((a, b) => b.def.h - a.def.h)[0]; window.__b = b;
     b.hitY = b.def.h * 0.55; g.city.startCollapse(b);
     g.cams.set('orbit'); g.cams.target.set(b.def.x, b.def.h * 0.35, b.def.z); g.cams.dist = b.def.h * 2.1; g.cams.pitch = 0.42; g.cams.yaw = 0.9; g.cams.snap(); return { h: Math.round(b.def.h), chunks: b.collapse.chunks.length }; });
