@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Game } from '../core/game';
 import type { Building } from './city';
@@ -13,7 +14,7 @@ import { rand, clamp } from '../core/rng';
  */
 interface Chunk { mesh: THREE.Mesh; vel: THREE.Vector3; spin: THREE.Vector3; layer: number; state: 0 | 1 | 2; hw: number; hh: number; hd: number; stump: boolean } // 0 static, 1 falling, 2 settled
 
-const slabMat = new THREE.MeshStandardMaterial({ color: 0x6d6963, roughness: 1, vertexColors: true });
+let slabCache: THREE.MeshStandardMaterial | undefined; const slabMat = () => slabCache ??= std({ color: 0x6d6963, roughness: 1, vertexColors: true });
 const tmpBox = new THREE.Box3();
 
 export class Collapse {
@@ -35,7 +36,7 @@ export class Collapse {
     for (let ly = 0; ly < ny; ly++) for (let ix = 0; ix < nx; ix++) for (let iz = 0; iz < nz; iz++) {
       const cx = d.x - d.w / 2 + cw * (ix + 0.5), cz = d.z - d.d / 2 + cd * (iz + 0.5), cy = this.layerH * (ly + 0.5);
       const geo = this.chunkGeometry(cw * 0.985, this.layerH * 0.985, cd * 0.985, cx, cy, cz, uvs, d.district, ly === 0);
-      const mesh = new THREE.Mesh(geo, [fmat, slabMat]); mesh.position.set(cx, cy, cz); mesh.castShadow = true; mesh.receiveShadow = true; this.group.add(mesh);
+      const mesh = new THREE.Mesh(geo, [fmat, slabMat()]); mesh.position.set(cx, cy, cz); mesh.castShadow = true; mesh.receiveShadow = true; this.group.add(mesh);
       const edge = ix === 0 || iz === 0 || ix === nx - 1 || iz === nz - 1;
       const stump = ly === 0 && edge && Math.random() < 0.35 && ny > 1;
       const c: Chunk = { mesh, vel: new THREE.Vector3(), spin: new THREE.Vector3(), layer: ly, state: 0, hw: cw / 2, hh: this.layerH / 2, hd: cd / 2, stump };
@@ -138,7 +139,7 @@ export class Collapse {
     this.game.scene.remove(this.group);
     const d = this.b.def; const fmat = facadeMaterial(d.style); const out = new THREE.Group();
     if (sides.length) { const m = new THREE.Mesh(mergeGeometries(sides)!, fmat); m.castShadow = m.receiveShadow = true; out.add(m); }
-    if (slabs.length) { const m = new THREE.Mesh(mergeGeometries(slabs)!, slabMat); m.castShadow = m.receiveShadow = true; out.add(m); }
+    if (slabs.length) { const m = new THREE.Mesh(mergeGeometries(slabs)!, slabMat()); m.castShadow = m.receiveShadow = true; out.add(m); }
     this.game.city.rubbleGroup.add(out); this.b.rubble = out;
     for (let j = 0; j < this.pileN; j++) for (let i = 0; i < this.pileN; i++) { const h = this.pile[j * this.pileN + i]; if (h > 0.5) this.game.city.stampHeight(this.pileOrigin.x + (i + 0.5) * this.pileCell, this.pileOrigin.y + (j + 0.5) * this.pileCell, this.pileCell / 2, this.pileCell / 2, h, 'set'); }
   }

@@ -178,3 +178,5 @@ body.phone.tall #pbtns { width: auto; left: calc(28px + var(--stick)); }
 /* tablet held upright: flight info sits left of the radar */
 body.tall:not(.phone) #ptele { left: 16px; right: 224px; width: fit-content; transform: none; text-align: left; }
 #pbtns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } @media (max-width: 350px) { body.phone #pbtns button { font-size: 10px; letter-spacing: -.02em; } }
+
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 6px; } .modes button { text-align: left; display: flex; flex-direction: column; gap: 3px; } .modes span { color: var(--dim); font-size: 11px; }

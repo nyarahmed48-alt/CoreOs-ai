@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isLite } from '../core/materials';
 import { Sky } from 'three/addons/objects/Sky.js';
 import type { Game } from '../core/game';
 import type { Weather } from '../core/settings';
@@ -77,7 +78,7 @@ export class SkySystem {
       this.sun.position.set(-600, 1100, 400);
     }
     const t = g.cams.target; this.sun.position.add(t); this.sun.target.position.copy(t);
-    this.hemi.intensity = lerp(0.22, 1.25, 1 - this.night) * (1 - cloudy * 0.25);
+    this.hemi.intensity = lerp(isLite() ? 0.4 : 0.22, isLite() ? 3.6 : 1.25, 1 - this.night) * (1 - cloudy * 0.25);
     this.hemi.color.setRGB(lerp(0.25, 0.75, 1 - this.night), lerp(0.3, 0.82, 1 - this.night), lerp(0.5, 1, 1 - this.night));
     this.hemi.groundColor.setHex(g.city.biome.id === 'desert' ? 0x6b5536 : 0x3f3c33);
     this.ambientLevel = lerp(0.18, 1, 1 - this.night) * (1 - cloudy * 0.3);
@@ -111,6 +112,7 @@ export class SkySystem {
     setTimeout(() => { this.lightningLight.intensity = 6; }, 90);
   }
   private rebuildEnv() {
+    if (isLite()) return; // no reflective materials: the sky light above is raised instead
     const u = this.envSky.material.uniforms, s = this.sky.material.uniforms;
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) u[k].value = s[k].value;
     u.sunPosition.value.copy(s.sunPosition.value);

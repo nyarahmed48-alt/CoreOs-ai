@@ -14,6 +14,7 @@ node tests/pilot.mjs  # pilot mode on an emulated Android tablet (touch)
 node tests/cities.mjs # boots all six cities
 node tests/missile.mjs # player-steered missiles
 node tests/glare.mjs   # daytime exposure check
+node tests/modes.mjs   # the two graphics modes and the light mode's weight limit
 node tests/phone.mjs   # nine phone/tablet screens: nothing off screen, tiny or covered; multi-touch
 npm run test:all      # every suite, three at a time
 ```
@@ -31,6 +32,13 @@ Open **ATTACK → Pilot a Drone**, choose a micro quadcopter, loitering munition
 - **Tablet:** left virtual stick = climb/dive and turn · right slider = throttle · **FIRE** = strike (kamikaze types) or drop a guided glide bomb on the crosshair (UAV/UCAV) · **BOOST** · **CAM** switches chase/FPV · **EXIT**.
 - **Keyboard:** WASD/arrows · R/F throttle · Shift boost · Space fire · X detonate · C camera · Esc exit.
 - The HUD shows altitude, height above ground, speed, heading, airframe health, the aim point and warnings (radar tracking, missile inbound, pull up). The air defences engage you like any other threat; switch **Defences target me** off to fly freely. That also aborts interceptors already in flight.
+
+## Two graphics modes
+Pick on the start screen or in **☰ → SYSTEM**. Phones start on the first, everything else on the second.
+- **📱 Normal phone** (`q=LOW`): diffuse materials instead of PBR, half-size textures, simpler buildings/trees, 2-octave terrain noise, plain depth buffer, merged vehicle bodies, no shadows or post-processing. `tests/modes.mjs` holds it to a draw-call, triangle and texture limit.
+- **🚀 High performance** (`q=HIGH`): everything below. `q=ULTRA` adds more detail for strong computers.
+
+In both, detailed buildings are generated only when the camera gets close or something hits them. Measure loading with `node tests/load.mjs LOW,HIGH 4`.
 
 ## Graphics
 - **Lighting & materials:** physically based sky (Rayleigh/Mie) with a PMREM environment for reflections. Procedural PBR facades include sky-reflecting glass, blinds and lit windows tied to district power. Buildings have vertex ambient occlusion with darker storefront levels, plus rooftop parapets and plant.

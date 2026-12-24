@@ -2,14 +2,15 @@
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const out = 'tests/shots'; mkdirSync(out, { recursive: true });
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '5191', '--strictPort'], { stdio: 'pipe' });
-await new Promise(r => server.stdout.on('data', d => { if (String(d).includes('5191')) r(); }));
+const PORT = process.env.PORT || '5191';
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', PORT, '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => server.stdout.on('data', d => { if (String(d).includes(PORT)) r(); }));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); const errors = [];
 page.on('pageerror', e => errors.push(e.message + e.stack)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const ev = (f, a) => page.evaluate(f, a); const ok = (c, m) => { console.log(c ? '✓' : '✖', m); if (!c) errors.push('ASSERT ' + m); };
 try {
-  await page.goto('http://localhost:5191/?city=metro&q=HIGH&autostart'); await page.waitForFunction(() => window.game && window.game.time > 0.3, null, { timeout: 240000 });
+  await page.goto('http://localhost:' + PORT + '/?city=metro&q=' + (process.argv[2] || 'HIGH') + '&autostart'); await page.waitForFunction(() => window.game && window.game.time > 0.3, null, { timeout: 240000 });
   const info = await ev(() => { const g = window.game; g.setScale(0); /* only stepSim advances time, so checkpoints are exact under load */ document.getElementById('hud').classList.add('collapsed'); document.getElementById('right').style.display = 'none';
     const b = [...g.city.buildings].filter(b => b.def.h > 120 && b.def.h < 220).sort((a, b) => b.def.h - a.def.h)[0]; window.__b = b;
     b.hitY = b.def.h * 0.55; g.city.startCollapse(b);

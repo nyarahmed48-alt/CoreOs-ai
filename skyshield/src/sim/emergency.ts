@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import type { Game } from '../core/game';
 import { serviceVehicle, ServiceKind, Model, jerseyBarrier, trafficCone, roadClosedSign } from '../models/models';
 import type { Facility } from '../world/infrastructure';
@@ -234,7 +235,7 @@ export class Emergency {
     if (u.crew) { u.crew.position.copy(u.pos).add(new THREE.Vector3(Math.cos(u.yaw) * 3.5, 0.1, -Math.sin(u.yaw) * 3.5)); u.crew.rotation.y = u.yaw; }
   }
   private crewGroup(color: number) {
-    const k = new Kit(); const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
+    const k = new Kit(); const mat = std({ color, roughness: 0.7 });
     for (let i = 0; i < 3; i++) { k.cyl(0.2, 0.18, 1.1, mat, i * 1.1 - 1.1, 1.0, i % 2, 0, 0, 0, 6); k.sphere(0.16, MAT.offwhite, i * 1.1 - 1.1, 1.75, i % 2, 1, 1, 1, 6); }
     return k.build();
   }

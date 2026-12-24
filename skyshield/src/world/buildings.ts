@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std, isLite } from '../core/materials';
 import { facade, FacadeStyle } from './textures';
 import { RNG } from '../core/rng';
 
@@ -33,7 +34,7 @@ const matCache = new Map<string, THREE.MeshStandardMaterial>();
 export function facadeMaterial(style: FacadeStyle): THREE.MeshStandardMaterial {
   const k = 'f' + style; if (matCache.has(k)) return matCache.get(k)!;
   const set = facade(style, 1);
-  const m = new THREE.MeshStandardMaterial({
+  const m = std({
     map: set.map, emissiveMap: set.emissive, emissive: 0xffffff, emissiveIntensity: 1.6,
     roughnessMap: set.rm, metalnessMap: set.rm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.1,
   });
@@ -46,30 +47,29 @@ export function roofMaterial(key: RoofKey): THREE.MeshStandardMaterial {
     roofTile: { color: 0x9a4a32, roughness: 0.75 }, domeCopper: { color: 0x5f9c88, metalness: 0.55, roughness: 0.4 },
     domeWhite: { color: 0xece6d8, roughness: 0.5 }, domeGold: { color: 0xc9a54a, metalness: 1, roughness: 0.28 },
   };
-  const m = new THREE.MeshStandardMaterial({ ...o[key], vertexColors: true }); patch(m, false); matCache.set(key, m); return m;
+  const m = std({ ...o[key], vertexColors: true }); patch(m, false); matCache.set(key, m); return m;
 }
 export function facadeUV(style: FacadeStyle) { const s = facade(style, 1); return { u: 1 / (s.bayW * 4), v: 1 / (s.floorH * 4) }; }
 
 /** Growable vertex stream for one material in one chunk. */
 export class Stream {
-  pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = []; dis: number[] = [];
-  get count() { return this.pos.length / 3; }
-  tri(a: number[], b: number[], c: number[], n: number[], ua: number[], ub: number[], uc: number[], d: number, shade: number | number[] = 1) {
-    this.pos.push(...a, ...b, ...c); this.nrm.push(...n, ...n, ...n); this.uv.push(...ua, ...ub, ...uc);
-    for (let i = 0; i < 3; i++) { const s = typeof shade === 'number' ? shade : shade[i]; this.col.push(s, s, s * 0.985); this.dis.push(d); }
+  private cap = 768; count = 0;
+  private pos = new Float32Array(this.cap * 3); private nrm = new Float32Array(this.cap * 3); private uv = new Float32Array(this.cap * 2); private col = new Float32Array(this.cap * 3); private dis = new Float32Array(this.cap);
+  private grow() { this.cap *= 2; const up = (a: Float32Array<ArrayBuffer>, n: number) => { const b = new Float32Array(this.cap * n); b.set(a); return b; }; this.pos = up(this.pos, 3); this.nrm = up(this.nrm, 3); this.uv = up(this.uv, 2); this.col = up(this.col, 3); this.dis = up(this.dis, 1); }
+  private v(p: number[], n: number[], u: number, w: number, d: number, s: number) {
+    if (this.count >= this.cap) this.grow(); const i = this.count++, k = i * 3, P = this.pos, N = this.nrm, C = this.col;
+    P[k] = p[0]; P[k + 1] = p[1]; P[k + 2] = p[2]; N[k] = n[0]; N[k + 1] = n[1]; N[k + 2] = n[2]; C[k] = s; C[k + 1] = s; C[k + 2] = s * 0.985; this.uv[i * 2] = u; this.uv[i * 2 + 1] = w; this.dis[i] = d;
   }
+  tri(a: number[], b: number[], c: number[], n: number[], ua: number[], ub: number[], uc: number[], d: number) { this.v(a, n, ua[0], ua[1], d, 1); this.v(b, n, ub[0], ub[1], d, 1); this.v(c, n, uc[0], uc[1], d, 1); }
   quad(p0: number[], p1: number[], p2: number[], p3: number[], n: number[], u0: number, v0: number, u1: number, v1: number, d: number, shade = 1) {
     // p0 bottom-left, p1 bottom-right, p2 top-right, p3 top-left (CCW seen from outside)
     const sb = ao(p0[1]) * shade, st = ao(p2[1]) * shade;
-    this.tri(p0, p1, p2, n, [u0, v0], [u1, v0], [u1, v1], d, [sb, sb, st]); this.tri(p0, p2, p3, n, [u0, v0], [u1, v1], [u0, v1], d, [sb, st, st]);
+    this.v(p0, n, u0, v0, d, sb); this.v(p1, n, u1, v0, d, sb); this.v(p2, n, u1, v1, d, st); this.v(p0, n, u0, v0, d, sb); this.v(p2, n, u1, v1, d, st); this.v(p3, n, u0, v1, d, st);
   }
   toGeometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aDistrict', new THREE.Float32BufferAttribute(this.dis, 1));
+    const g = new THREE.BufferGeometry(); const n = this.count; const at = (a: Float32Array<ArrayBuffer>, k: number) => new THREE.BufferAttribute(a.slice(0, n * k), k);
+    g.setAttribute('position', at(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', at(this.nrm, 3)); g.setAttribute('uv', at(this.uv, 2));
+    g.setAttribute('color', at(this.col, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aDistrict', at(this.dis, 1));
     g.computeBoundingSphere(); return g;
   }
 }
@@ -82,8 +82,8 @@ const S = (m: Streams, k: string) => { let s = m.get(k); if (!s) { s = new Strea
 /** Wall between ground points (x0,z0)->(x1,z1), heights y0..y1, subdivided for local damage colouring. */
 function wall(st: Stream, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, uvs: { u: number; v: number }, uOff: number, d: number, detail: boolean) {
   const len = Math.hypot(x1 - x0, z1 - z0); const nx = -(z1 - z0) / len, nz = (x1 - x0) / len; const n = [nx, 0, nz];
-  const cols = detail ? Math.max(1, Math.min(6, Math.round(len / 12))) : 1;
-  const rows = detail ? Math.max(1, Math.min(14, Math.round((y1 - y0) / 9))) : 1;
+  const cols = detail ? Math.max(1, Math.min(isLite() ? 3 : 6, Math.round(len / (isLite() ? 18 : 12)))) : 1;
+  const rows = detail ? Math.max(1, Math.min(isLite() ? 8 : 14, Math.round((y1 - y0) / (isLite() ? 15 : 9)))) : 1;
   const ys: number[] = []; for (let r = 0; r <= rows; r++) ys.push(y0 + (y1 - y0) * r / rows);
   if (y0 < 4.5 && y1 > 6) { ys.splice(1, 0, 4.5); ys.sort((a, b) => a - b); }
   for (let c = 0; c < cols; c++) for (let r = 0; r < ys.length - 1; r++) {

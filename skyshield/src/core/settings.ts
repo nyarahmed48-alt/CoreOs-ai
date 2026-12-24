@@ -8,7 +8,7 @@ export interface QualityProfile {
 }
 
 export const QUALITY: Record<Quality, QualityProfile> = {
-  LOW:   { pixelRatioMax: 1.0, shadows: false, shadowMap: 1024, particles: 5000,  debris: 250,  bloom: false, post: false, pedestrians: 220, cars: 160, drawDistance: 9000,  lodDistance: 550,  pip: false },
+  LOW:   { pixelRatioMax: 1.3, shadows: false, shadowMap: 1024, particles: 3000,  debris: 160,  bloom: false, post: false, pedestrians: 120, cars: 140, drawDistance: 9000,  lodDistance: 550,  pip: false },
   HIGH:  { pixelRatioMax: 1.5, shadows: true,  shadowMap: 2048, particles: 12000, debris: 600,  bloom: true,  post: true,  pedestrians: 450, cars: 300, drawDistance: 16000, lodDistance: 900,  pip: true },
   ULTRA: { pixelRatioMax: 2.0, shadows: true,  shadowMap: 4096, particles: 22000, debris: 1100, bloom: true,  post: true,  pedestrians: 750, cars: 450, drawDistance: 24000, lodDistance: 1400, pip: true },
 };
@@ -18,7 +18,7 @@ export interface Settings {
   dynamicRes: boolean; rerouting: boolean; autoDirector: boolean; volume: number; pip: boolean;
   panelW: number; panelRight: boolean; panelOpen: boolean; radarOpen: boolean;
   /** emergency vehicles per station */ fleet: Record<'fire' | 'ladder' | 'police' | 'ems' | 'dot' | 'utility' | 'engineer', number>; svcHighlight: boolean; autoRebuild: boolean; autoSirens: boolean;
-  fleetV: number; autoEngineers: boolean; brightness: number;
+  fleetV: number; /** 1 = quality chosen under the two-mode menu */ modeV: number; autoEngineers: boolean; brightness: number;
   /** aircraft per base */ air: Record<'firehelo' | 'airtanker' | 'medevac' | 'policeheli' | 'gunship' | 'fighter', number>; army: Record<'tank' | 'ifv', number>;
 }
 
@@ -30,10 +30,17 @@ export const defaultSettings = (): Settings => ({
   dynamicRes: true, rerouting: true, autoDirector: false, volume: 0.8, pip: false,
   panelW: 340, panelRight: false, panelOpen: innerWidth >= 900 && !isPhone(), radarOpen: true,
   fleet: { fire: 4, ladder: 2, police: 4, ems: 6, dot: 8, utility: 4, engineer: 3 }, svcHighlight: true, autoRebuild: true, autoSirens: true,
-  fleetV: 2, autoEngineers: true, brightness: 1, air: { firehelo: 3, airtanker: 2, medevac: 2, policeheli: 1, gunship: 2, fighter: 2 }, army: { tank: 3, ifv: 4 },
+  fleetV: 2, modeV: 1, autoEngineers: true, brightness: 1, air: { firehelo: 3, airtanker: 2, medevac: 2, policeheli: 1, gunship: 2, fighter: 2 }, army: { tank: 3, ifv: 4 },
 });
 
-function detectQuality(): Quality {
+/** The two player-facing modes. ULTRA stays available in SYSTEM for strong computers. */
+export const MODES: { q: Quality; icon: string; name: string; note: string }[] = [
+  { q: 'LOW', icon: '📱', name: 'Normal phone', note: 'Loads fastest · smooth · simpler look' },
+  { q: 'HIGH', icon: '🚀', name: 'High performance', note: 'Shadows, reflections, glow · strong phones, tablets, computers' },
+];
+
+export function detectQuality(): Quality {
+  if (isPhone()) return 'LOW';
   const mobile = /Android|iPad|iPhone|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPads report themselves as Macs
   const mem = (navigator as any).deviceMemory ?? 8;
   if (mobile) return mem >= 8 ? 'HIGH' : 'LOW';

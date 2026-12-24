@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { setLite } from './materials';
+import { applyModeToMaterials } from '../models/kit';
 import { Settings, QUALITY, QualityProfile, defaultSettings, Quality, store, relaunch } from './settings';
 import { Events } from './events';
 import { City } from '../world/city';
@@ -47,8 +49,9 @@ export class Game {
     this.settings = { ...defaultSettings(), ...store.get<Partial<Settings>>(SETTINGS_KEY, {}) }; const D = defaultSettings(); if ((this.settings.fleetV ?? 1) < D.fleetV) { this.settings.fleet = D.fleet; this.settings.fleetV = D.fleetV; } this.settings.fleet = { ...D.fleet, ...(this.settings.fleet ?? {}) }; this.settings.air = { ...D.air, ...(this.settings.air ?? {}) }; this.settings.army = { ...D.army, ...(this.settings.army ?? {}) };
     const qp = new URLSearchParams(location.search).get('q') as Quality | null; if (qp && QUALITY[qp]) this.settings.quality = qp;
     this.profile = QUALITY[this.settings.quality];
-    this.renderer = new THREE.WebGLRenderer({ antialias: this.settings.quality !== 'LOW', powerPreference: 'high-performance', logarithmicDepthBuffer: true });
-    this.pixelRatio = Math.min(devicePixelRatio, this.profile.pixelRatioMax); this.renderer.setPixelRatio(this.pixelRatio);
+    const lite = this.settings.quality === 'LOW'; setLite(lite); applyModeToMaterials();
+    this.renderer = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance', logarithmicDepthBuffer: !lite });
+    this.pixelRatio = Math.min(devicePixelRatio, lite ? 1 : this.profile.pixelRatioMax); this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(innerWidth, innerHeight); this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = this.profile.shadows; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement); this.renderer.domElement.id = 'view';
@@ -80,7 +83,7 @@ export class Game {
     this.post.setSize(innerWidth, innerHeight);
     await progress(0.9, 'Compiling shaders');
     this.wireEvents(); this.ui.build();
-    this.renderer.compile(this.scene, this.camera);
+    await this.renderer.compileAsync(this.scene, this.camera); // compiles in the background where the browser can
     await progress(1, 'Ready');
   }
 
@@ -210,11 +213,11 @@ export class Game {
     this.fx.update(dt, rdt); this.city.update(dt, this.camera);
     this.lightT += rdt; if (this.lightT > 0.1) { this.city.updateLights(this.lightT, this.sky.night, this.infra.districtPower); this.lightT = 0; }
     this.cams.update(rdt); this.sky.update(rdt); this.audio.update(rdt); this.director.update(rdt);
+    this.dynamicRes(rdt); // before drawing: resizing the canvas clears it, so doing this after the draw flashes black
     const stat = this.cams.cctv ? (1 - this.infra.comms) * 1.2 : 0;
     this.post.render(rdt, { ca: this.fx.aberration, heat: this.fx.heat, rain: this.sky.raining && this.cams.mode !== 'orbit', stat, cctv: this.cams.cctv, time: performance.now() / 1000 });
     if (this.settings.pip && this.profile.pip && this.threats.active.length && this.cams.mode !== 'chase') this.renderPip();
     this.ui.update(rdt);
-    this.dynamicRes(rdt);
   }
   private renderPip() {
     const r = this.renderer; const w = Math.round(innerWidth * 0.24), h = Math.round(w * 9 / 16); const x = innerWidth - w - 12, y = 70;
@@ -224,9 +227,9 @@ export class Game {
   private slow = 0;
   private dynamicRes(rdt: number) {
     if (!this.settings.dynamicRes) return; this.resT += rdt; if (this.resT < 2) return; this.resT = 0;
-    const target = this.settings.quality === 'ULTRA' ? 40 : 58; const max = Math.min(devicePixelRatio, this.profile.pixelRatioMax);
+    const target = this.settings.quality === 'ULTRA' ? 40 : 53; /* a 60 Hz screen must be able to climb back up */ const max = Math.min(devicePixelRatio, this.profile.pixelRatioMax);
     // already at the lowest resolution and still choppy for ~10 s: suggest LOW once
-    if (this.settings.quality !== 'LOW' && this.pixelRatio <= 0.56 && this.fps < 24 && this.slow >= 0 && ++this.slow >= 5) { this.slow = -1; this.ui.toast('🐢 Running slowly? Choose LOW graphics in ☰ → SYSTEM', 'warn'); }
+    if (this.settings.quality !== 'LOW' && this.pixelRatio <= 0.56 && this.fps < 24 && this.slow >= 0 && ++this.slow >= 5) { this.slow = -1; this.ui.toast('🐢 Running slowly? Pick “Normal phone” in ☰ → SYSTEM', 'warn'); }
     let pr = this.pixelRatio; if (this.fps < target - 6) pr = Math.max(0.55, pr - 0.1); else if (this.fps > target + 4) pr = Math.min(max, pr + 0.05);
     if (Math.abs(pr - this.pixelRatio) > 0.01) { this.pixelRatio = pr; this.renderer.setPixelRatio(pr); this.post.composer?.setPixelRatio(pr); this.resize(); }
   }

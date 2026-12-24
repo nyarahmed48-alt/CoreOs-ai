@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import type { Game } from '../core/game';
 import { pedestrianGeometry } from '../models/models';
 import { rand } from '../core/rng';
@@ -12,7 +13,7 @@ export class Pedestrians {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private p = new THREE.Vector3(); private s = new THREE.Vector3(1, 1, 1); private c = new THREE.Color();
   constructor(private game: Game) {
     const n = game.profile.pedestrians;
-    this.mesh = new THREE.InstancedMesh(pedestrianGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n); this.mesh.castShadow = true; this.mesh.frustumCulled = false;
+    this.mesh = new THREE.InstancedMesh(pedestrianGeometry(), std({ roughness: 0.8 }), n); this.mesh.castShadow = true; this.mesh.frustumCulled = false;
     const pal = [0x2b3a55, 0x7a1f1f, 0xd8d0c0, 0x3d5a3d, 0x111111, 0x8a6a3a, 0x5a5f66, 0xb04a7a, 0x2f6f8f, 0xe0b040];
     for (let i = 0; i < n; i++) { this.mesh.setColorAt(i, this.c.setHex(pal[i % pal.length])); this.peds.push({ rect: 0, s: 0, speed: rand(1.1, 1.6), dir: Math.random() < 0.5 ? 1 : -1, state: 'walk', x: 0, z: 0, tx: 0, tz: 0, delay: 0, yaw: 0, phase: rand(0, 6) }); }
     game.scene.add(this.mesh);

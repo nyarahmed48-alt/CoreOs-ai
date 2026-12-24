@@ -1,6 +1,6 @@
 import { Game } from './core/game';
 import { BIOMES, CityId } from './world/biomes';
-import { defaultSettings, Quality, store, BOOT_KEY, relaunch } from './core/settings';
+import { defaultSettings, detectQuality, MODES, Quality, store, BOOT_KEY, relaunch } from './core/settings';
 import { loadBlenderAssets } from './models/assets';
 
 // Routing: #city (artifact-safe), with ?city=&q=&seed=&autostart kept for local dev and automated tests.
@@ -16,8 +16,10 @@ const pick = document.getElementById('citypick')!;
 pick.innerHTML = (Object.keys(BIOMES) as CityId[]).map(c => `<button data-c="${c}" class="${c === city ? 'on' : ''}"><b>${BIOMES[c].name}</b><span>${BIOMES[c].tagline}</span></button>`).join('');
 pick.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; city = b.dataset.c as CityId; seed = seedFor(city); pick.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
 const stored = store.get<any>('skyshield.settings.v1', {});
+if (stored.quality && !stored.modeV) stored.quality = detectQuality(); // saved before the two modes existed: pick the right one for this device
+stored.modeV = 1;
 let quality: Quality = (params.get('q') as Quality) || stored.quality || defaultSettings().quality;
-const qp = document.getElementById('qpick')!; qp.innerHTML = (['LOW', 'HIGH', 'ULTRA'] as Quality[]).map(q => `<button data-q="${q}" class="${q === quality ? 'on' : ''}">${q}</button>`).join('');
+const qp = document.getElementById('qpick')!; qp.innerHTML = MODES.map(m => `<button data-q="${m.q}" class="${m.q === quality || (m.q === 'HIGH' && quality === 'ULTRA') ? 'on' : ''}"><b>${m.icon} ${m.name}</b><span>${m.note}</span></button>`).join('');
 qp.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; quality = b.dataset.q as Quality; qp.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
 
 const bar = document.querySelector('#bar i') as HTMLElement, msg = document.getElementById('msg')!, enter = document.getElementById('enter') as HTMLButtonElement;
@@ -38,7 +40,7 @@ async function start(snapshot?: any) {
   } catch (err) { msg.textContent = 'Failed to build world: ' + (err as Error).message; console.error(err); throw err; }
   if (snapshot?.city) g.applySave(snapshot); else if (boot.load) g.load(true);
   hot?.snapshot?.(() => g.saveData()); // a republish reloads the page: keep the city's damage state
-  g.audio.start(); g.start();
+  g.start(); setTimeout(() => g.audio.start(), 400); // sound is synthesised: show the city first
   // audio contexts may start suspended without a gesture (e.g. auto-restored sessions)
   addEventListener('pointerdown', () => g.audio.start(), { once: true });
   document.getElementById('boot')!.classList.add('gone'); setTimeout(() => document.getElementById('boot')?.remove(), 900);

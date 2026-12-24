@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isLite } from './materials';
 import type { Game } from './game';
 import { clamp, damp, rand } from './rng';
 
@@ -143,6 +144,8 @@ export class CameraRig {
     const fovT = this.mode === 'street' ? 68 : this.mode === 'dot' ? 55 : this.mode === 'chase' ? 58 : 50;
     // upright screens: widen the vertical view so the sideways view does not shrink to a slit
     const minH = Math.tan(20 * Math.PI / 180); const fovA = cam.aspect < 1 ? clamp(2 * Math.atan(minH / cam.aspect) * 180 / Math.PI, fovT, 78) : fovT;
+    // light mode has a plain depth buffer: push the near plane out as the camera climbs so distant roads don't flicker
+    if (isLite()) cam.near = this.mode === 'pilot' ? (g.pilot.fpv ? 1 : clamp((cam.position.y - 30) * 0.03, 1, 4)) : clamp((cam.position.y - 40) * 0.03, 0.8, 14);
     cam.fov = damp(cam.fov, fovA, 3, rdt); cam.updateProjectionMatrix();
     // picture-in-picture: chase the most dangerous threat
     const top = g.threats.active.filter(t => t.t >= 0).sort((a, b) => b.def.value - a.def.value)[0];

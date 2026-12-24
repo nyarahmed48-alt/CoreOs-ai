@@ -2,14 +2,15 @@
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const out = 'tests/shots'; mkdirSync(out, { recursive: true }); const tag = process.argv[2] || 'now'; const LIMIT = 0.03;
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '5181', '--strictPort'], { stdio: 'pipe' });
-await new Promise(r => server.stdout.on('data', d => { if (String(d).includes('5181')) r(); }));
+const PORT = process.env.PORT || '5181';
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', PORT, '--strictPort'], { stdio: 'pipe' });
+await new Promise(r => server.stdout.on('data', d => { if (String(d).includes(PORT)) r(); }));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 400 } }); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 let worst = 0, darkest = 255;
 try {
-  await page.goto('http://localhost:5181/?city=metro&q=HIGH&autostart'); await page.waitForFunction(() => window.game && window.game.time > 0.3, null, { timeout: 120000 });
+  await page.goto('http://localhost:' + PORT + '/?city=metro&q=' + (process.argv[3] || 'HIGH') + '&autostart'); await page.waitForFunction(() => window.game && window.game.time > 0.3, null, { timeout: 120000 });
   await page.addStyleTag({ content: '#hud,#boot{display:none!important}' });
   for (const h of [9, 12.5, 16.2]) for (const v of ['sun', 'away', 'street']) {
     await page.evaluate(([h, v]) => { const g = window.game; g.settings.dynamicRes = false; g.sky.setTime(h); g.sky.update(0.05); const s = g.sky.sunDir; const yaw = Math.atan2(s.x, s.z) + (v === 'away' ? Math.PI : 0);

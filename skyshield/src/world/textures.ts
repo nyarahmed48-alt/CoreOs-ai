@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isLite } from '../core/materials';
 import { RNG } from '../core/rng';
 
 // All textures are generated procedurally on canvases (no external downloads), then uploaded with mipmaps
@@ -10,7 +11,8 @@ export type FacadeStyle = 'glass' | 'glassGreen' | 'concrete' | 'sandstone' | 's
 export interface FacadeSet { map: THREE.Texture; emissive: THREE.Texture; rm: THREE.Texture; bayW: number; floorH: number; }
 
 const S = 512;
-function canvas(w = S, h = S) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+/** Light mode paints the same pictures at half size: a quarter of the pixels to draw and upload. */
+function canvas(w = S, h = S) { const k = isLite() ? 0.5 : 1; const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; if (k !== 1) c.getContext('2d', { willReadFrequently: true })!.scale(k, k); return c; }
 let ANISO = 4;
 export function setAnisotropy(a: number) { ANISO = a; }
 
@@ -24,9 +26,9 @@ function tex(c: HTMLCanvasElement, srgb: boolean) {
 }
 
 function noise(ctx: CanvasRenderingContext2D, w: number, h: number, amt: number, rng: RNG, dark = true) {
-  const img = ctx.getImageData(0, 0, w, h); const d = img.data;
+  const img = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height); const d = img.data; let r = rng.int(1, 0x7fffffff);
   for (let i = 0; i < d.length; i += 4) {
-    const n = (rng.next() - 0.5) * amt;
+    r ^= r << 13; r ^= r >>> 17; r ^= r << 5; const n = r * 2.3283064365386963e-10 * amt; // xorshift: one cheap step per pixel
     d[i] += n; d[i + 1] += n; d[i + 2] += n;
   }
   ctx.putImageData(img, 0, 0);
@@ -229,7 +231,7 @@ export function pavingTexture() {
 
 /** Turbulent flame / fireball sprite: hot core, ragged noisy edges (white alpha; colour comes from the particle). */
 export function flameTexture() {
-  const rng = new RNG(31); const N = 128; const c = canvas(N, N); const g = c.getContext('2d')!;
+  const rng = new RNG(31); const N = 128; const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d')!;
   const img = g.createImageData(N, N); const d = img.data;
   const val = (x: number, y: number, f: number, seed: number) => { let s = 0, a = 1, n = 0; for (let o = 0; o < 4; o++) { s += a * (Math.sin(x * f * (o + 1) * 1.7 + seed * 3.1 + o) * Math.cos(y * f * (o + 1) * 1.3 - seed * 1.7 + o * 2.3)); n += a; a *= 0.5; } return s / n; };
   const seed = rng.range(0, 10);

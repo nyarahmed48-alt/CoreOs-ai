@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import type { Game } from '../core/game';
 import { Particles } from './particles';
 import { softPuff, craterTexture, flameTexture, scorchTexture } from '../world/textures';
@@ -33,7 +34,7 @@ export class Effects {
     game.scene.add(this.smoke.mesh, this.fire.mesh);
     // debris chunks
     const dg = new THREE.DodecahedronGeometry(0.5, 0); dg.scale(1.4, 0.7, 1);
-    this.debrisMesh = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), prof.debris);
+    this.debrisMesh = new THREE.InstancedMesh(dg, std({ color: 0xffffff, roughness: 0.9 }), prof.debris);
     this.debrisMesh.castShadow = true; this.debrisMesh.receiveShadow = true; this.debrisMesh.frustumCulled = false;
     for (let i = 0; i < prof.debris; i++) { this.debris.push({ x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, s: 0, life: 0, settled: true, smoke: 0 }); this.m.makeScale(0, 0, 0); this.debrisMesh.setMatrixAt(i, this.m); this.debrisMesh.setColorAt(i, new THREE.Color(0.6, 0.6, 0.6)); }
     game.scene.add(this.debrisMesh);
@@ -61,8 +62,8 @@ gl_FragColor = vec4(vec3(1.0,0.95,0.88)*vF*uA, vF*uA); }` });
     // dynamic fire lights: a fixed pool reassigned each frame to the strongest nearby fires
     for (let i = 0; i < (prof.shadows ? 5 : 2); i++) { const l = new THREE.PointLight(0xff7a30, 0, 220, 1.4); game.scene.add(l); this.fireLights.push(l); }
     // craters
-    const ct = craterTexture(); const cm = new THREE.MeshStandardMaterial({ map: ct, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4 });
-    const sm = new THREE.MeshStandardMaterial({ map: scorchTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 });
+    const ct = craterTexture(); const cm = std({ map: ct, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4 });
+    const sm = std({ map: scorchTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 });
     for (let i = 0; i < 48; i++) { const c = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sm); c.rotation.x = -Math.PI / 2; c.visible = false; c.renderOrder = 1; game.scene.add(c); this.scorches.push(c); }
     for (let i = 0; i < 48; i++) { const c = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cm); c.rotation.x = -Math.PI / 2; c.visible = false; c.renderOrder = 1; game.scene.add(c); this.craters.push(c); }
     // tracers

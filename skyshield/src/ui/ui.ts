@@ -10,7 +10,7 @@ import type { NpcMode, Quality, Weather } from '../core/settings';
 import { RadarScope } from './radar';
 import { relaunch } from '../core/settings';
 import { PILOTABLE, STEERABLE } from '../combat/pilot';
-import { isPhone } from '../core/settings';
+import { isPhone, MODES } from '../core/settings';
 import { AIR_LABEL, AirKind } from '../sim/air';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -140,7 +140,7 @@ export class UI {
         <div class="grid4"><button data-hour="6.3">Sunrise</button><button data-hour="12">Noon</button><button data-hour="18.4">Sunset</button><button data-hour="0.5">Midnight</button></div>
         <label>Brightness <output id="briv">${Math.round(st.brightness * 100)}%</output></label><input type="range" id="bri" min="0.4" max="1.5" step="0.05" value="${st.brightness}">
         <label>Weather</label><div class="grid3">${(['CLEAR', 'OVERCAST', 'RAIN', 'STORM', 'FOG', 'DUST'] as Weather[]).map(w => `<button data-weather="${w}" class="${g.sky.weather === w ? 'on' : ''}">${w === 'STORM' ? 'THUNDERSTORM' : w === 'DUST' ? 'DUST STORM' : w}</button>`).join('')}</div>
-        <label>Graphics preset <small>(reloads)</small></label><div class="grid3">${(['LOW', 'HIGH', 'ULTRA'] as Quality[]).map(q => `<button data-quality="${q}" class="${st.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div>
+        <label>Mode <small>(reloads)</small></label><div class="modes">${MODES.map(m => `<button data-quality="${m.q}" class="${st.quality === m.q ? 'on' : ''}"><b>${m.icon} ${m.name}</b><span>${m.note}</span></button>`).join('')}</div><button data-quality="ULTRA" class="${st.quality === 'ULTRA' ? 'on' : ''}" style="width:100%">Ultra detail (strong computers only)</button>
         <div class="grid2"><button data-act="dynres" class="${st.dynamicRes ? 'on' : ''}">Dynamic resolution: ${st.dynamicRes ? 'ON' : 'OFF'}</button><button data-act="pip" class="${st.pip ? 'on' : ''}">Picture-in-picture: ${st.pip ? 'ON' : 'OFF'}</button></div>
         <label>UI scale <output>${st.uiScale.toFixed(2)}</output></label><input type="range" id="uiscale" min="0.75" max="1.5" step="0.05" value="${st.uiScale}">
         <label>Volume</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${st.volume}">`; break;

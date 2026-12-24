@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import type { Game } from '../core/game';
 import { Kit, MAT, EMIT } from '../models/kit';
 import type { FacilitySite, FacilityKind } from './city';
@@ -18,7 +19,7 @@ export class Infrastructure {
   list: Facility[] = [];
   districtPower: number[] = [1, 1, 1, 1, 1];
   plantOutput = 1; gasPressure = 1; water = 1; comms = 1; grid = 1;
-  private litMat = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xfff0d0, emissiveIntensity: 1.6 });
+  private litMat = std({ color: 0x222222, emissive: 0xfff0d0, emissiveIntensity: 1.6 });
   private steamT = 0;
 
   constructor(private game: Game) {}

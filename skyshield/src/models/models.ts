@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isLite } from '../core/materials';
 import { Kit, MAT, EMIT, instance } from './kit';
 import { overrides } from './assets';
 
@@ -276,24 +277,25 @@ export function pedestrianGeometry(): THREE.BufferGeometry {
 
 // ---------------- STREET FURNITURE ----------------
 export function treeGeometry(): { trunk: THREE.BufferGeometry; crown: THREE.BufferGeometry } {
+  if (isLite()) { const t = new Kit().cyl(0.2, 0.28, 4, MAT.bark, 0, 2, 0, 0, 0, 0, 3), c = new Kit().add(new THREE.IcosahedronGeometry(2.9, 0), MAT.leaf, 0.2, 5.9, 0); return { trunk: t.buildGeometry(), crown: c.buildGeometry() }; }
   const t = new Kit(); t.cyl(0.18, 0.28, 4, MAT.bark, 0, 2, 0, 0, 0, 0, 6);
   const c = new Kit(); c.add(new THREE.IcosahedronGeometry(2.6, 1), MAT.leaf, 0, 5.6, 0, 0, 0, 0, 1, 0.85, 1); c.add(new THREE.IcosahedronGeometry(1.8, 1), MAT.leaf, 0.9, 6.6, 0.4);
   return { trunk: t.buildGeometry(), crown: c.buildGeometry() };
 }
 export function palmGeometry(): { trunk: THREE.BufferGeometry; crown: THREE.BufferGeometry } {
-  const t = new Kit(); t.cyl(0.18, 0.3, 9, MAT.bark, 0, 4.5, 0, 0.05, 0, 0, 6);
+  const t = new Kit(); t.cyl(0.18, 0.3, 9, MAT.bark, 0, 4.5, 0, 0.05, 0, 0, isLite() ? 3 : 6);
   const c = new Kit();
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const g = new THREE.PlaneGeometry(0.9, 4.2, 1, 3); const p = g.attributes.position as THREE.BufferAttribute; for (let v = 0; v < p.count; v++) { const y = p.getY(v); p.setZ(v, -Math.pow((y + 2.1) / 4.2, 2) * 1.6); } c.add(g, MAT.palm, Math.cos(a) * 1.7, 9.2, Math.sin(a) * 1.7, -1.2, -a + Math.PI / 2, 0); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const g = new THREE.PlaneGeometry(0.9, 4.2, 1, isLite() ? 2 : 3); const p = g.attributes.position as THREE.BufferAttribute; for (let v = 0; v < p.count; v++) { const y = p.getY(v); p.setZ(v, -Math.pow((y + 2.1) / 4.2, 2) * 1.6); } c.add(g, MAT.palm, Math.cos(a) * 1.7, 9.2, Math.sin(a) * 1.7, -1.2, -a + Math.PI / 2, 0); }
   return { trunk: t.buildGeometry(), crown: c.buildGeometry() };
 }
 export function streetlightGeometry(): { pole: THREE.BufferGeometry; lamp: THREE.BufferGeometry } {
-  const p = new Kit(); p.cyl(0.09, 0.13, 9, MAT.darkSteel, 0, 4.5, 0, 0, 0, 0, 6); p.box(0.1, 0.1, 2.2, MAT.darkSteel, 0, 8.9, 1.0);
+  const p = new Kit(); p.cyl(0.09, 0.13, 9, MAT.darkSteel, 0, 4.5, 0, 0, 0, 0, isLite() ? 3 : 6); p.box(0.1, 0.1, 2.2, MAT.darkSteel, 0, 8.9, 1.0);
   const l = new Kit(); l.box(0.5, 0.14, 0.9, MAT.white, 0, 8.8, 2.0);
   return { pole: p.buildGeometry(), lamp: l.buildGeometry() };
 }
 export function trafficLightGeometry(): { pole: THREE.BufferGeometry; head: THREE.BufferGeometry } {
-  const p = new Kit(); p.cyl(0.1, 0.12, 6, MAT.darkSteel, 0, 3, 0, 0, 0, 0, 6); p.box(0.1, 0.1, 5, MAT.darkSteel, 0, 5.9, 2.5); p.box(0.4, 1.1, 0.35, MAT.gunmetal, 0, 5.3, 4.6);
-  const h = new Kit(); h.sphere(0.13, MAT.white, 0, 5.3, 4.8, 1, 1, 0.5, 6);
+  const p = new Kit(); p.cyl(0.1, 0.12, 6, MAT.darkSteel, 0, 3, 0, 0, 0, 0, isLite() ? 3 : 6); p.box(0.1, 0.1, 5, MAT.darkSteel, 0, 5.9, 2.5); p.box(0.4, 1.1, 0.35, MAT.gunmetal, 0, 5.3, 4.6);
+  const h = new Kit(); if (isLite()) h.box(0.24, 0.24, 0.12, MAT.white, 0, 5.3, 4.8); else h.sphere(0.13, MAT.white, 0, 5.3, 4.8, 1, 1, 0.5, 6);
   return { pole: p.buildGeometry(), head: h.buildGeometry() };
 }
 export function jerseyBarrier(): THREE.Group { return cachedGroup('jersey', () => { const k = new Kit(); k.box(0.6, 0.3, 3.5, MAT.jersey, 0, 0.15, 0); k.box(0.22, 0.6, 3.5, MAT.jersey, 0, 0.6, 0); return k.build(); }); }

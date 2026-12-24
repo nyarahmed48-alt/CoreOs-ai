@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std, isLite } from '../core/materials';
 import type { Game } from '../core/game';
 import { RNG, clamp, rand } from '../core/rng';
 import { Biome } from './biomes';
@@ -16,10 +17,10 @@ export interface FacilitySite { kind: FacilityKind; x: number; z: number; w: num
 interface Segment { geo: THREE.BufferGeometry; start: number; count: number; orig?: Float32Array; origCol?: Float32Array }
 export interface Building {
   def: BuildingDef; hp: number; maxHp: number; state: 0 | 1 | 2 | 3 | 4; // intact, damaged, critical, collapsing, rubble
-  hi: Segment[]; lo: Segment[]; sheltered: number; fire?: number; collapse?: Collapse; hitY?: number; rubble?: THREE.Object3D;
+  hi: Segment[]; lo: Segment[]; chunk?: Chunk; sheltered: number; fire?: number; collapse?: Collapse; hitY?: number; rubble?: THREE.Object3D;
   rebuild?: { t: number; phase: 'clear' | 'build'; dur: number; grp?: THREE.Group; scaffold?: THREE.Mesh; crane: THREE.Group; rubbleY: number };
 }
-interface Chunk { cx: number; cz: number; hi: THREE.Group; lo: THREE.Group; center: THREE.Vector3 }
+interface Chunk { cx: number; cz: number; hi?: THREE.Group; lo: THREE.Group; list: Building[]; center: THREE.Vector3 }
 
 export class City {
   roads = new RoadGraph();
@@ -194,40 +195,33 @@ export class City {
     const CS = this.P * 3; const map = new Map<string, Building[]>();
     for (const b of this.buildings) { const k = Math.floor(b.def.x / CS) + ',' + Math.floor(b.def.z / CS); if (!map.has(k)) map.set(k, []); map.get(k)!.push(b); }
     for (const [key, list] of map) {
-      const [cx, cz] = key.split(',').map(Number);
-      const mk = (detail: boolean) => {
-        const streams: Streams = new Map(); const starts: { b: Building; k: string; start: number }[] = [];
-        for (const b of list) {
-          const before = new Map([...streams].map(([k, s]) => [k, s.count]));
-          genBuilding(b.def, streams, detail);
-          for (const [k, s] of streams) { const st = before.get(k) ?? 0; if (s.count > st) starts.push({ b, k, start: st }); }
-        }
-        const grp = new THREE.Group(); const geos = new Map<string, THREE.BufferGeometry>();
-        for (const [k, s] of streams) {
-          const geo = s.toGeometry(); geos.set(k, geo);
-          const mat = k.startsWith('f:') ? facadeMaterial(k.slice(2) as FacadeStyle) : roofMaterial(k.slice(2) as RoofKey);
-          const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = detail; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; grp.add(mesh);
-        }
-        for (const s of starts) {
-          const geo = geos.get(s.k)!; const total = streams.get(s.k)!.count;
-          // segment length = next start for this stream or total
-          const next = starts.filter(o => o.k === s.k && o.start > s.start).reduce((m, o) => Math.min(m, o.start), total);
-          (detail ? s.b.hi : s.b.lo).push({ geo, start: s.start, count: next - s.start });
-        }
-        return grp;
-      };
-      const hi = mk(true), lo = mk(false); lo.visible = false;
-      this.group.add(hi, lo);
-      this.chunks.push({ cx, cz, hi, lo, center: new THREE.Vector3((cx + 0.5) * CS, 40, (cz + 0.5) * CS) });
+      const [cx, cz] = key.split(',').map(Number); const c: Chunk = { cx, cz, lo: this.chunkMesh(list, false), list, center: new THREE.Vector3((cx + 0.5) * CS, 40, (cz + 0.5) * CS) };
+      for (const b of list) b.chunk = c; this.group.add(c.lo); this.chunks.push(c);
     }
   }
+  /** One mesh per material for a group of buildings, remembering which vertices belong to which building. */
+  private chunkMesh(list: Building[], detail: boolean) {
+    const streams: Streams = new Map(); const parts: { b: Building; k: string; start: number; count: number }[] = []; const done = new Map<string, number>();
+    for (const b of list) { genBuilding(b.def, streams, detail); for (const [k, s] of streams) { const st = done.get(k) ?? 0; if (s.count > st) { parts.push({ b, k, start: st, count: s.count - st }); done.set(k, s.count); } } }
+    const grp = new THREE.Group(); const geos = new Map<string, THREE.BufferGeometry>();
+    for (const [k, s] of streams) {
+      const geo = s.toGeometry(); geos.set(k, geo);
+      const mat = k.startsWith('f:') ? facadeMaterial(k.slice(2) as FacadeStyle) : roofMaterial(k.slice(2) as RoofKey);
+      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = detail; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; grp.add(mesh);
+    }
+    for (const p of parts) (detail ? p.b.hi : p.b.lo).push({ geo: geos.get(p.k)!, start: p.start, count: p.count });
+    return grp;
+  }
+  /** Detailed buildings are generated the first time the camera gets close or something hits them, not while loading. */
+  private ensureHi(c: Chunk) { if (c.hi) return; c.hi = this.chunkMesh(c.list, true); c.hi.visible = false; this.group.add(c.hi); }
 
   private buildGround(blocks: { x0: number; x1: number; z0: number; z1: number; kind: string }[]) {
     const b = this.biome;
     const gt = groundTexture('#808080', 1.4, this.seed); gt.repeat.set(400, 400);
     const base = new THREE.Color(b.ground); const alt = base.clone().offsetHSL(0.02, 0.05, 0.04); const dry = base.clone().offsetHSL(-0.04, -0.08, 0.08);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), terrainMaterial(gt, { base, alt, dry, fields: b.id !== 'desert' && b.id !== 'industrial', cityHalf: this.half, sand: b.id === 'desert' }));
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground'; this.group.add(ground);
+    ground.rotation.x = -Math.PI / 2; if (isLite()) { const gm = ground.material as THREE.Material; gm.polygonOffset = true; gm.polygonOffsetFactor = 2; gm.polygonOffsetUnits = 8; } // no log depth there: keep the ground behind roads
+    ground.receiveShadow = true; ground.name = 'ground'; this.group.add(ground);
     // block slabs (sidewalks / plazas), parks and docks merged into few meshes
     const slab: THREE.BufferGeometry[] = [], grass: THREE.BufferGeometry[] = [], dock: THREE.BufferGeometry[] = [];
     for (const k of blocks) {
@@ -238,12 +232,12 @@ export class City {
     }
     const merge = (gs: THREE.BufferGeometry[], m: THREE.Material) => { if (!gs.length) return; const g = mergeAll(gs); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; this.group.add(mesh); };
     const pave = pavingTexture(); pave.repeat.set(1, 1);
-    merge(slab, new THREE.MeshStandardMaterial({ color: b.sidewalk, map: pave, roughness: 0.92 }));
+    merge(slab, std({ color: b.sidewalk, map: pave, roughness: 0.92 }));
     const gtex = groundTexture('#4f6a35', 1, 3); gtex.repeat.set(6, 6);
-    merge(grass, new THREE.MeshStandardMaterial({ map: gtex, roughness: 0.95 }));
+    merge(grass, std({ map: gtex, roughness: 0.95 }));
     merge(dock, MAT.darkConcrete);
     // water: river or sea
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x163640, roughness: 0.04, metalness: 0.55, envMapIntensity: 1.6 }); waterPatch(waterMat, this.game.waterTime);
+    const waterMat = std({ color: isLite() ? 0x1b4658 : 0x163640, roughness: 0.04, metalness: 0.55, envMapIntensity: 1.6 }); if (!isLite()) waterPatch(waterMat, this.game.waterTime);
     this.game.waterMaterial = waterMat;
     if (this.riverRow >= 0) {
       const z0 = (this.riverRow - b.N / 2) * this.P + b.road / 2, z1 = z0 + this.P - b.road;
@@ -260,7 +254,7 @@ export class City {
   private buildPort() {
     const N = this.biome.N, P = this.P; const rng = this.rng;
     // container stacks on the dock row (instanced) + gantry cranes along the quay
-    const z = this.half - P / 2; const cont = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 2.6, 12), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.4 }), 1400);
+    const z = this.half - P / 2; const cont = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 2.6, 12), std({ roughness: 0.6, metalness: 0.4 }), 1400);
     let n = 0; const m = new THREE.Matrix4(); const c = new THREE.Color();
     for (let i = 0; i < N && n < 1400; i++) for (let r = 0; r < 6; r++) for (let s = 0; s < 6; s++) {
       const h = rng.int(1, 4); for (let l = 0; l < h && n < 1400; l++) {
@@ -302,19 +296,20 @@ export class City {
             const hang = new THREE.BoxGeometry(0.15, h0, 0.15); hang.translate(s * (e.width / 2 + 1.2), 1.5 + h0 / 2, t0 * len); hang.rotateY(ang); hang.translate((A.x + B.x) / 2, 0, (A.z + B.z) / 2); bridge.push(hang); } }
       }
     }
-    const marks: THREE.BufferGeometry[] = [];
+    const mp: number[] = []; // road paint: two triangles per stripe, written directly
+    const stripe = (x: number, z: number, w: number, l: number, ux: number, uz: number) => { const ax = uz * w / 2, az = -ux * w / 2, bx = ux * l / 2, bz = uz * l / 2, y = 0.13; mp.push(x - ax - bx, y, z - az - bz, x - ax + bx, y, z - az + bz, x + ax + bx, y, z + az + bz, x - ax - bx, y, z - az - bz, x + ax + bx, y, z + az + bz, x + ax - bx, y, z + az - bz); };
+    const gap = isLite() ? 2.6 : 1.3;
     for (const n of this.roads.nodes) { if (n.offmap || n.service) continue; let w = 0; for (const eid of n.edges) w = Math.max(w, this.roads.edges[eid].width); const g = new THREE.PlaneGeometry(w, w); g.rotateX(-Math.PI / 2); g.translate(n.x, 0.1, n.z); inter.push(g);
       if (n.edges.length < 3) continue;
       for (const eid of n.edges) { const e = this.roads.edges[eid]; if (e.service) continue; const o = this.roads.nodes[this.roads.other(e, n.id)]; const dx = o.x - n.x, dz = o.z - n.z, L = Math.hypot(dx, dz); const ux = dx / L, uz = dz / L; const ang = Math.atan2(ux, uz);
         const cw = w / 2 + 2.0; // zebra crossing
-        for (let s = -e.width / 2 + 0.9; s < e.width / 2 - 0.5; s += 1.3) { const q = new THREE.PlaneGeometry(0.65, 3.2); q.rotateX(-Math.PI / 2); q.rotateY(ang); q.translate(n.x + ux * cw - uz * s, 0.13, n.z + uz * cw + ux * s); marks.push(q); }
-        const sl = new THREE.PlaneGeometry(e.width / 2 - 0.6, 0.5); sl.rotateX(-Math.PI / 2); sl.rotateY(ang); const off = e.width / 4; // stop line on the inbound half
-        sl.translate(n.x + ux * (cw + 2.6) + uz * off, 0.13, n.z + uz * (cw + 2.6) - ux * off); marks.push(sl); } }
+        for (let s = -e.width / 2 + 0.9; s < e.width / 2 - 0.5; s += gap) stripe(n.x + ux * cw - uz * s, n.z + uz * cw + ux * s, gap / 2, 3.2, ux, uz);
+        const off = e.width / 4; stripe(n.x + ux * (cw + 2.6) + uz * off, n.z + uz * (cw + 2.6) - ux * off, e.width / 2 - 0.6, 0.5, ux, uz); } } // stop line on the inbound half
     const add = (gs: THREE.BufferGeometry[], m: THREE.Material, shadow = false) => { if (!gs.length) return; const mesh = new THREE.Mesh(mergeAll(gs), m); mesh.receiveShadow = true; mesh.castShadow = shadow; this.group.add(mesh); };
-    add(marks, new THREE.MeshStandardMaterial({ color: 0xe6e3da, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
-    const roadMat = (lanes: number, h: boolean) => new THREE.MeshStandardMaterial({ map: roadTexture(lanes, h), roughness: 0.82, metalness: 0.0 });
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); const mn = new Float32Array(mp.length); for (let i = 1; i < mn.length; i += 3) mn[i] = 1; mg.setAttribute('normal', new THREE.BufferAttribute(mn, 3)); add([mg], std({ color: 0xe6e3da, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const roadMat = (lanes: number, h: boolean) => std({ map: roadTexture(lanes, h), roughness: 0.82, metalness: 0.0 });
     add(city, roadMat(this.biome.road >= 18 ? 4 : 2, false)); add(hw, roadMat(this.biome.hwLanes, true));
-    add(inter, new THREE.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.85 })); add(barrier, MAT.jersey, true); add(bridge, MAT.concrete, true);
+    add(inter, std({ color: 0x2f3134, roughness: 0.85 })); add(barrier, MAT.jersey, true); add(bridge, MAT.concrete, true);
     this.game.roadMaterials = [];
   }
 
@@ -423,6 +418,7 @@ export class City {
   soot(b: Building, p: THREE.Vector3) { this.scorch(b, p.clone().setY(p.y + 2.5), 5, 0.2); }
   /** Darken vertex colours and push facade vertices inward near the impact (blown-out facade). */
   scorch(b: Building, p: THREE.Vector3, r: number, f: number) {
+    this.ensureHi(b.chunk!);
     for (const seg of [...b.hi, ...b.lo]) {
       keep(seg);
       const pos = seg.geo.attributes.position as THREE.BufferAttribute, col = seg.geo.attributes.color as THREE.BufferAttribute, nrm = seg.geo.attributes.normal as THREE.BufferAttribute;
@@ -441,6 +437,7 @@ export class City {
   }
 
   private hideSegments(b: Building) {
+    this.ensureHi(b.chunk!);
     for (const seg of [...b.hi, ...b.lo]) {
       keep(seg); const pos = seg.geo.attributes.position as THREE.BufferAttribute; for (let i = seg.start; i < seg.start + seg.count; i++) pos.setXYZ(i, b.def.x, -5, b.def.z); pos.needsUpdate = true; }
   }
@@ -465,7 +462,8 @@ export class City {
   update(dt: number, cam: THREE.Camera) {
     // LOD switch per chunk
     const lodD = this.game.profile.lodDistance;
-    for (const c of this.chunks) { const d = cam.position.distanceTo(c.center); const far = d > lodD; c.hi.visible = !far; c.lo.visible = far; }
+    let built = false; // at most one chunk per frame, so approaching the city never stalls
+    for (const c of this.chunks) { const near = cam.position.distanceTo(c.center) <= lodD; if (near && !c.hi && !built) { this.ensureHi(c); built = true; } const hi = near && !!c.hi; if (c.hi) c.hi.visible = hi; c.lo.visible = !hi; }
     this.reconstruct(dt);
     // collapses: fracture simulation (see collapse.ts)
     for (const b of this.buildings) {

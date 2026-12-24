@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Shared PBR material library. Every material is created once and shared, so the renderer
 // compiles a handful of shader programs regardless of how many objects are on screen.
-const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
+import { isLite, lightenSet, std } from '../core/materials';
 export const MAT = {
   steel: std({ color: 0x8a9096, metalness: 0.85, roughness: 0.35 }),
   darkSteel: std({ color: 0x3b4046, metalness: 0.8, roughness: 0.45 }),
@@ -50,6 +50,9 @@ export const EMIT = {
   dim: new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x000000 }),
 };
 for (const m of Object.values(MAT)) (m as any).userData.shared = true;
+/** Call once the graphics mode is known and before any model is built. */
+export function applyModeToMaterials() { lightenSet(MAT); lightenSet(EMIT); }
+let body: THREE.Material | undefined; // light path: one vertex-coloured material for every plain painted part, so a vehicle body is a single draw
 
 type Part = { g: THREE.BufferGeometry; m: THREE.Material };
 
@@ -87,7 +90,9 @@ export class Kit {
   }
   build(castShadow = true): THREE.Group {
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-    for (const p of this.parts) { if (!byMat.has(p.m)) byMat.set(p.m, []); byMat.get(p.m)!.push(p.g); }
+    for (const p of this.parts) { let m = p.m; const sm = m as THREE.MeshStandardMaterial;
+      if (isLite() && sm.userData.shared && !sm.vertexColors && sm.side === THREE.FrontSide) { const n = p.g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = sm.color.r; c[i * 3 + 1] = sm.color.g; c[i * 3 + 2] = sm.color.b; } p.g.setAttribute('color', new THREE.BufferAttribute(c, 3)); m = body ??= std({ vertexColors: true }); }
+      if (!byMat.has(m)) byMat.set(m, []); byMat.get(m)!.push(p.g); }
     const grp = new THREE.Group();
     for (const [m, gs] of byMat) {
       const merged = mergeGeometries(gs, false)!;

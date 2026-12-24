@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import type { Game } from '../core/game';
 import { Kit, MAT, EMIT } from '../models/kit';
 
@@ -7,7 +8,7 @@ export type SirenState = 'STANDBY' | 'INCOMING' | 'ALLCLEAR' | 'TEST';
 /** City alert system: siren towers with beacons, highway variable-message signs, PA broadcasts. */
 export class Sirens {
   state: SirenState = 'STANDBY'; towers: THREE.Vector3[] = []; private beacons: THREE.Mesh[] = []; private vms: { ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; text: string }[] = [];
-  private t = 0; private beaconRed = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 5 });
+  private t = 0; private beaconRed = std({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 5 });
   constructor(private game: Game) {}
   build() {
     const c = this.game.city; const H = c.half * 0.55;

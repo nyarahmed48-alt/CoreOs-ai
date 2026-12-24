@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { std } from '../core/materials';
 import type { Game } from '../core/game';
 import { carGeometry, carGlassGeometry } from '../models/models';
 import { MAT } from '../models/kit';
@@ -17,7 +18,7 @@ export class Traffic {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(1, 1, 1); private c = new THREE.Color(); private up = new THREE.Vector3(0, 1, 0);
   constructor(private game: Game) {
     const N = game.profile.cars; const counts = [Math.ceil(N * 0.6), Math.ceil(N * 0.27), Math.ceil(N * 0.06), Math.ceil(N * 0.07)];
-    const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.32 });
+    const paint = std({ color: 0xffffff, metalness: 0.6, roughness: 0.32 });
     TYPES.forEach((t, i) => {
       const b = new THREE.InstancedMesh(carGeometry(t), paint, counts[i]); const gl = new THREE.InstancedMesh(carGlassGeometry(t), MAT.glass, counts[i]);
       b.castShadow = true; b.receiveShadow = true; b.frustumCulled = gl.frustumCulled = false; this.bodies.push(b); this.glass.push(gl); game.scene.add(b, gl);

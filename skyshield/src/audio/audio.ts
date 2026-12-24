@@ -26,7 +26,7 @@ export class AudioEngine {
     this.comp = ctx.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 6; this.comp.attack.value = 0.003; this.comp.release.value = 0.25;
     this.master = ctx.createGain(); this.master.gain.value = this.game.settings.volume; this.master.connect(this.comp).connect(ctx.destination);
     // generated impulse response: urban canyon reverb with early reflections
-    const len = ctx.sampleRate * 3.2; const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    const len = Math.floor(ctx.sampleRate * (this.hq ? 3.2 : 1.2)); const ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) { const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (1 + (t < 0.25 && Math.random() < 0.004 ? 6 : 0)); } }
     this.verb = ctx.createConvolver(); this.verb.buffer = ir; this.verbSend = ctx.createGain(); this.verbSend.gain.value = 0.55; this.verbSend.connect(this.verb).connect(this.master);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const nd = this.noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
