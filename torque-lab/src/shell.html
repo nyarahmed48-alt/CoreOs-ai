@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Torque Lab</title>
-<meta name="claude:search" content="A realistic 3D engineering workshop game that runs in the browser. Run a single-cylinder petrol engine with real physics, take it apart bolt by bolt, see inside it with cutaway, X-ray and exploded views, and put it back together. Walk the camera round a detailed workshop, inspect an engine block, crankshaft, pistons and tools, and operate the hoist, engine stand, vice, door and drawers. Works with mouse, keyboard or touch.">
+<meta name="claude:search" content="A realistic 3D engineering workshop game that runs in the browser. Run a single-cylinder petrol engine with real physics, take it apart bolt by bolt, see inside it with cutaway, X-ray and exploded views, and put it back together. Walk the camera round a detailed workshop, inspect an engine block, crankshaft, pistons and tools, and operate the hoist, engine stand, vice, door and drawers. Run a portable generator, wire real circuits on a wiring board with flexible cables, fuses and relays, and find faults with a working multimeter. Works with mouse, keyboard or touch.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#dfe3e1">
 <meta name="description" content="Torque Lab is a 3D engineering workshop you can explore and operate in the browser.">
@@ -46,6 +46,7 @@
 <nav id="views" aria-label="Workshop areas"></nav>
 
 <div id="menu" role="menu" hidden></div>
+<div id="tag" hidden></div>
 <div id="notice" role="status" aria-live="polite"></div>
 
 <dialog id="settings" aria-labelledby="set-title">
@@ -56,6 +57,11 @@
   <div class="row" id="set-actions"></div>
 </dialog>
 
+<dialog id="plan" aria-labelledby="plan-title">
+  <div class="dlg-head"><h2 id="plan-title">Circuit diagram</h2><button type="button" class="icon" data-close aria-label="Close diagram"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <div id="plan-body" tabindex="0" role="region" aria-label="Circuit diagram, scrolls sideways"></div>
+</dialog>
+
 <dialog id="help" aria-labelledby="help-title">
   <div class="dlg-head"><h2 id="help-title">Controls</h2><button type="button" class="icon" data-close aria-label="Close controls"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
   <div class="cols">
@@ -64,7 +70,9 @@
     <section><h3>Mouse</h3><dl class="keys">
       <dt>Left drag</dt><dd>Orbit</dd><dt>Wheel</dt><dd>Zoom</dd><dt>Right drag, or Shift and drag</dt><dd>Pan</dd><dt>Click</dt><dd>Select a part</dd><dt>Double click</dt><dd>Look closer</dd><dt>Right click</dt><dd>Options</dd><dt>Drag a selected part</dt><dd>Move it, once its bolts are out</dd></dl></section>
     <section><h3>Keyboard</h3><dl class="keys">
-      <dt><kbd>Arrows</kbd></dt><dd>Orbit</dd><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Pan</dd><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next item</dd><dt><kbd>F</kbd></dt><dd>Look closer</dd><dt><kbd>H</kbd></dt><dd>Hide the selected item</dd><dt><kbd>Shift</kbd> <kbd>H</kbd></dt><dd>Show everything</dd><dt><kbd>1</kbd> to <kbd>8</kbd></dt><dd>Workshop areas</dd><dt><kbd>Space</kbd></dt><dd>Pause the engine</dd><dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Turn the crank back or on by 1°</dd><dt><kbd>Esc</kbd></dt><dd>Deselect</dd></dl></section>
+      <dt><kbd>Arrows</kbd></dt><dd>Orbit</dd><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Pan</dd><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next item</dd><dt><kbd>F</kbd></dt><dd>Look closer</dd><dt><kbd>H</kbd></dt><dd>Hide the selected item</dd><dt><kbd>Shift</kbd> <kbd>H</kbd></dt><dd>Show everything</dd><dt><kbd>1</kbd> to <kbd>9</kbd></dt><dd>Workshop areas</dd><dt><kbd>Space</kbd></dt><dd>Pause the engine</dd><dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Turn the crank back or on by 1°</dd><dt><kbd>Esc</kbd></dt><dd>Deselect</dd></dl></section>
+    <section><h3>Wiring board</h3><dl class="keys">
+      <dt>Drag from a terminal</dt><dd>Run a wire</dd><dt>Drag a probe</dt><dd>Measure there</dd><dt><kbd>Delete</kbd></dt><dd>Take off the selected wire</dd><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd><dt><kbd>Ctrl</kbd> <kbd>Y</kbd></dt><dd>Redo</dd></dl></section>
   </div>
 </dialog>
 

@@ -18,8 +18,9 @@ three.js is pinned because later releases removed the WebGL ambient-occlusion pa
     node torque-lab/test/physics.mjs
     node torque-lab/test/circuit.mjs
     node torque-lab/test/generator.mjs
+    node torque-lab/test/wiring.mjs
 
-These run the engine, circuit and generator simulations without a browser and check them against geometry, energy,
+These run the engine, circuit, generator and wiring simulations without a browser and check them against geometry, energy,
 Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run: `run`, `load`, `fault` or `heat`.
 
 ## Stages
@@ -27,7 +28,7 @@ Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run
 1. **Done:** workshop, camera, touch controls, graphics
 2. **Done:** single-cylinder engine with full physics and disassembly
 3. **Done:** portable generator and electrical simulation
-4. Wiring system and multimeter
+4. **Done:** wiring system and multimeter
 5. Car engines and diesel generator
 6. Tech bench and logic blocks
 7. Sandbox
@@ -51,6 +52,9 @@ Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run
 | `src/engine/effects.js`, `singleEffects.js` | Flame, spark, spray, smoke, steam and drips, all read from the simulation |
 | `src/electric/circuit.js` | Circuit solver and components (Ohm's and Kirchhoff's laws). No three.js |
 | `src/electric/trainer.js` | The circuit trainer board on the wall |
+| `src/electric/harness.js` | The wiring board as a circuit: parts, wires that heat and melt, multimeter, example circuits, hidden faults. No three.js |
+| `src/electric/wiring.js`, `rope.js` | The wiring board in 3D: dragging wires and probes, flexible cables, current flow, smoke and sparks |
+| `src/electric/schematic.js` | Routes the live circuit diagram |
 | `src/generator/genset.js` | Generator simulation: engine, governor, alternator, regulator, breaker, loads. No three.js |
 | `src/generator/portable.js`, `portableParts.js`, `portableEffects.js`, `loadBoard.js` | The generator as a machine, its 60 parts, its effects, and what it powers |
-| `src/ui/` | Interface and styles; `deck.js` is the machine panel, `genPanel.js` its generator tabs |
+| `src/ui/` | Interface and styles; `deck.js` is the machine panel, `genPanel.js` its generator tabs, `wirePanel.js` the wiring board's tabs and diagram |

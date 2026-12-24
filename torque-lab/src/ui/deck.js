@@ -2,36 +2,48 @@
 import { SPEC, VC, volume } from '../engine/physics.js';
 import { TOOLS } from '../engine/machine.js';
 import { genRun, genRead } from './genPanel.js';
+import { hint, wireTab, meterTab, planTab } from './wirePanel.js';
 
 const $ = (id) => document.getElementById(id);
 export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, at = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); n.append(...kids); return n; };
-const TABS = [['run', 'Run'], ['apart', 'Take apart'], ['view', 'View'], ['read', 'Readings']];
+const ENGINE_TABS = [['run', 'Run'], ['apart', 'Take apart'], ['view', 'View'], ['read', 'Readings']];
 const C = (k) => Math.round(k - 273), RAD = Math.PI / 180;
+
+// What to do next, read from the state of the engine
+export function engineNext(e) {
+  const s = e.sim, fuel = e.fluids().find((f) => f[1] === 'fuel')[2](), oil = e.fluids().find((f) => f[1] === 'oil'); if (e.paused) return 'Paused. Press Resume to carry on.'; if (s.seized) return 'The engine has seized. Replace the damaged parts before it can turn again.';
+  if (s.out.fired && s.rpm > 600) return s.brake > 3 ? 'Running under load. Watch the torque and power.' : s.throttle > 0.05 ? 'Running. Add some brake load to make it work.' : 'Running at idle. Open the throttle to speed it up.'; if (s.starter) return 'Keep holding until it runs by itself.'; if (s.rpm > 60) return 'It is slowing down.';
+  if (e.missing.length) return `${e.missing.length} ${e.missing.length > 1 ? 'parts are' : 'part is'} off. Refit in the Take apart tab, or start it and see what happens.`; if (oil[2]() < oil[3] * 0.4) return 'Fill the oil first, in the Take apart tab.'; if (fuel < 0.005) return 'The tank is empty. Fill it in the Take apart tab.';
+  return s.ign ? 'Step 2 of 2: hold the start button for about 5 seconds, until it runs by itself.' : 'Step 1 of 2: turn the ignition on.';
+}
 
 export class Deck {
   constructor(app, ui) {
     this.app = app; this.ui = ui; this.e = app.shop.engine; this.tab = 'run'; this.open = !this.small; this.live = []; this.box = $('deck'); this.t = 0;
     const tabs = $('deck-tabs'); tabs.setAttribute('role', 'tablist');
+    this.tabs(); new ResizeObserver(() => ui.measure()).observe(this.box); this.build();
+  }
+  get list() { return this.e.def.tabs || ENGINE_TABS; }
+  tabs() {
+    const TABS = this.list, tabs = $('deck-tabs'); tabs.replaceChildren();
     for (const [id, name] of TABS) {
       const b = el('button', { type: 'button', textContent: name, id: 'tab-' + id }); b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'deck-body');
       b.onclick = () => { if (this.tab === id && this.open) this.fold(false); else { this.tab = id; this.fold(true); } };
-      b.onkeydown = (ev) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (!d) return; ev.stopPropagation(); const k = (TABS.findIndex((t) => t[0] === id) + d + 4) % 4; $('tab-' + TABS[k][0]).focus(); $('tab-' + TABS[k][0]).click(); };
+      b.onkeydown = (ev) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (!d) return; ev.stopPropagation(); const k = (TABS.findIndex((t) => t[0] === id) + d + TABS.length) % TABS.length; $('tab-' + TABS[k][0]).focus(); $('tab-' + TABS[k][0]).click(); };
       tabs.append(b);
     }
-    new ResizeObserver(() => ui.measure()).observe(this.box);
-    this.build();
   }
-  use(m) { if (m === this.e) return; this.ui.stopHold?.(); this.e = m; this.build(); }
+  use(m) { if (m === this.e) return; this.ui.stopHold?.(); const was = this.list; (this.was ||= new Map()).set(was, this.tab); this.e = m; if (this.list !== was) { this.tab = this.was.get(this.list) || this.list[0][0]; this.tabs(); } this.build(); }
   // Small screens show either this panel or the part sheet, never both.
   get small() { return matchMedia('(max-width:1080px), (max-height:480px)').matches; }
   show(on) { if (this.box.hidden === !on) return; this.box.hidden = !on; document.body.classList.toggle('decked', on); this.ui.stopHold?.(); if (on) this.refresh(true); this.ui.measure(); }
   fold(open) { this.ui.stopHold?.(); this.open = open; if (open && this.small && this.app.selected) this.app.select(null); this.build(); this.ui.measure(); }
 
   build() {
-    this.live = []; this.box.classList.toggle('folded', !this.open);
-    for (const [id] of TABS) { const b = $('tab-' + id), on = this.open && this.tab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = this.tab === id ? 0 : -1; }
+    this.live = []; this.anim = null; this.box.classList.toggle('folded', !this.open);
+    for (const [id] of this.list) { const b = $('tab-' + id), on = this.open && this.tab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = this.tab === id ? 0 : -1; }
     const body = $('deck-body'); body.hidden = !this.open; body.setAttribute('aria-labelledby', 'tab-' + this.tab); body.scrollTop = 0; if (!this.open) { body.replaceChildren(); return; }
     body.replaceChildren(...this[this.tab]().flat().filter(Boolean)); this.refresh(true);
   }
@@ -69,6 +81,7 @@ export class Deck {
         this.row('Torque', () => `${live() ? Math.round(o.torque) + 0 : 0} Nm`), this.row('Power', () => `${live() ? Math.max(0, (o.torque * s.rpm) / 9549).toFixed(1) : 0} kW`),
         this.row('Oil', () => `${(s.oilP / 1e5).toFixed(1)} bar`, () => (s.rpm > 500 && s.oilP < 4e4 ? ['bad', 'No pressure'] : null)),
         this.row('Coolant', () => `${C(s.Tc)} °C`, () => (s.steam > 0 ? ['bad', 'Boiling'] : s.Tc > 378 ? ['warn', 'Hot'] : null)))),
+      hint(this, () => engineNext(e)),
       el('div', { className: 'pairline' }, this.control({ type: 'toggle', label: 'Ignition', get: () => s.ign, set: (v) => { if (v && s.seized) return e.say('The engine is seized. It will not run until the damaged parts are replaced.'); s.ign = v; } }), start),
       this.control({ type: 'slider', label: 'Throttle', unit: '%', min: 0, max: 100, step: 1, get: () => s.throttle * 100, set: (v) => { s.throttle = v / 100; e.dirtyPose = true; } }),
       this.control({ type: 'slider', label: 'Brake load', unit: 'Nm', min: 0, max: 45, step: 1, get: () => s.brake, set: (v) => { s.brake = v; } }),
@@ -77,6 +90,8 @@ export class Deck {
       el('dl', { className: 'facts' }, this.row('Crank angle', () => `${Math.round(s.phi)}° of 720°`), this.row('Stroke', () => s.stroke)),
     ];
   }
+
+  wire() { return wireTab(this); } meter() { return meterTab(this); } plan() { return planTab(this); }
 
   // --- Take apart ---
   apart() {

@@ -22,7 +22,7 @@ export function attachInput(el, rig, on) {
       if (e.button === 0) {
         start.grab = !e.shiftKey && on.canGrab?.(e.clientX, e.clientY, e.pointerType);
         hold = setTimeout(() => {
-          if (start && !start.moved && pts.size === 1) { start.held = true; on.options(start.x, start.y, start.type); }
+          if (start && !start.moved && pts.size === 1) start.held = on.options(start.x, start.y, start.type) !== false;
         }, HOLD_MS);
       }
     } else {

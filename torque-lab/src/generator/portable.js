@@ -55,8 +55,14 @@ export class Portable extends Machine {
     if (p.id === 'g-hose' && g.tap && g.tank > 0.01) return 'Close the fuel tap first, or the tank will empty itself over the bench.'; return null;
   }
   sigMore() { const g = this.gen; return [g.plugA.on, g.plugB.on, g.plug12.on, g.tap, g.choke, g.sw, g.poles, this.on('g-rotor'), this.on('g-stator'), g.B.on, g.fuse.blown, !!g.pull].join(''); }
+  // What a multimeter on Ohms reads across an electrical part with the engine stopped
+  ohms(p) {
+    const g = this.gen, H = g.hw, w = H.w, warm = (T) => 1 + 0.0039 * (T - 293), t = (r) => (r === null ? 'OL, no path' : r < 100 ? `${r.toFixed(1)} Ω` : `${Math.round(r)} Ω`);
+    if (p.id === 'g-stator') return t(0.9 * warm(g.Tw) * (p.broken ? 3 : 1)); if (p.id === 'g-rotor') return t(p.broken ? null : 22 * warm(g.Tr)); if (p.id === 'g-brush') return t(0.2 + 150 * Math.max(0, w.brush - 0.25) ** 1.5); if (p.id === 'g-breaker') return t(g.B.on ? 0.02 : null); if (p.id === 'g-rect') return `Fuse: ${t(g.fuse.blown ? null : 0.01)}`; return null;
+  }
   offers(p, c, btn, note) {
     const g = this.gen, live = this.inEngine(p), tog = (label, get, set) => c.push({ type: 'toggle', label, get, set: (v) => { set(v); this.dirtyPose = true; } });
+    if (this.ohms(p)) c.push({ type: 'readout', label: 'Meter on Ohms', get: () => (this.still ? this.ohms(p) : 'Stop the engine first') }); if (['g-outA', 'g-outB'].includes(p.id) && live) c.push({ type: 'readout', label: 'Meter on Volts', get: () => `${Math.round(g.out.v)} V` });
     if (['g-panel', 'g-outA', 'g-outB'].includes(p.id) && live && this.plugged().length && this.still) btn('Pull out the plugs', () => { g.plugA.on = g.plugB.on = g.plug12.on = false; this.dirtyPose = true; }, true);
     if (['g-tank', 'g-hose'].includes(p.id) && this.on('g-tank')) tog('Fuel tap open', () => g.tap, (v) => { g.tap = v; });
     if (p.id === 'g-carb') tog('Choke', () => g.choke, (v) => { g.choke = v; }); if (p.id === 'g-switch' && live) tog('Engine switch', () => g.sw, (v) => { g.sw = v; });

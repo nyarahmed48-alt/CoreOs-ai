@@ -31,7 +31,7 @@ class App {
     this.views = [
       { name: 'Workshop', t: V(-0.15, 1.42, -0.6), th: 0.46, ph: 1.515, r: 5.2, fit: 1.9 },
       { name: 'Test engine', id: 'e-rig' }, { name: 'Generator', id: 'g-frame' }, { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
-      { name: 'Hoist', id: 'hoist' }, { name: 'Electronics', id: 'ebench' }, { name: 'Circuit trainer', id: 'trainer' }, { name: 'Door', id: 'door' },
+      { name: 'Hoist', id: 'hoist' }, { name: 'Electronics', id: 'ebench' }, { name: 'Circuit trainer', id: 'trainer' }, { name: 'Wiring board', id: 'wiring' }, { name: 'Door', id: 'door' },
     ];
     this.selected = null; this.hover = null; this.dirty = true; this.acc = 0; this.last = 0; this.saveT = 0; this.drawn = 0; this.anchor = V(0, 0, 0);
   }
@@ -48,6 +48,7 @@ class App {
     }
     this.shop.onNotice = (t) => this.ui?.notice(t);
     this.shop.onSelect = (id) => { this.select(id); this.focus(id); };
+    this.shop.onGone = (id) => { if (this.selected === id) this.select(null); if (this.hover === id) this.setHover(null); }; this.shop.onTouch = () => { this.touched(); this.ui?.refresh(); this.ui?.deck.refresh(true); };
     this.shop.restore(this.saved.workshop);
     this.view.lights = this.shop.lights;
     this.items = this.shop.items;
@@ -76,11 +77,12 @@ class App {
     attachInput(canvas, this.rig, {
       hover: (x, y) => { this.hoverAt = [x, y]; },
       dragStart: () => { this.setHover(null); this.hoverAt = null; canvas.classList.add('drag'); this.ui.closeMenu(); this.ui.setView(-1); },
-      tap: (x, y, type) => this.tap(x, y, type), doubleTap: (x, y, type) => { const h = this.pick(x, y, type); if (h) { this.select(h.id); this.focus(h.id); } },
+      touch: (type) => { this.shop.touch = type !== 'mouse'; },
+      tap: (x, y, type) => this.tap(x, y, type), doubleTap: (x, y, type) => { if (this.wiring?.tapAt(x, y, type)) return this.tap(x, y, type); const h = this.pick(x, y, type); if (h) { this.select(h.id); this.focus(h.id); } },
       options: (x, y, type) => this.options(x, y, type),
-      canGrab: (x, y, type) => { const e = this.shop.active; return !!this.selected && e.canGrab(this.selected) && this.pick(x, y, type)?.id === this.selected; },
+      canGrab: (x, y, type) => { const e = this.shop.active; if (this.wiring) { this.end = this.wiring.grabAt(x, y, type); return !!this.end; } return !!this.selected && e.canGrab(this.selected) && this.pick(x, y, type)?.id === this.selected; },
       grab: (x, y) => this.grab(x, y), move: (x, y) => this.dragPart(x, y),
-      drop: () => { this.shop.active.release(); canvas.classList.remove('drag'); this.view.r.shadowMap.needsUpdate = true; this.touched(); this.ui.refresh(); },
+      drop: () => { if (this.wiring?.held) { this.wiring.end(); this.ui.tag(''); } else this.shop.active.release(); canvas.classList.remove('drag'); this.view.r.shadowMap.needsUpdate = true; this.touched(); this.ui.refresh(); },
     });
     addEventListener('pointerup', () => canvas.classList.remove('drag'));
     addEventListener('resize', () => this.resize());
@@ -104,12 +106,13 @@ class App {
     this.acc += dt;
     while (this.acc >= STEP) { this.shop.step(STEP); this.acc -= STEP; }
     const f = this.shop.frame(this.acc / STEP, dt);
+    this.ui.deck.anim?.();
     if (this.keys) this.driveKeys(dt);
     const cam = this.rig.update(dt);
     if (this.hoverAt) { this.checkHover(...this.hoverAt); this.hoverAt = null; }
     if (f.shadow) this.view.r.shadowMap.needsUpdate = true;
     if (f.move) { this.ui.refresh(); this.ui.deck.refresh(); }
-    if (this.shop.machines.some((m) => m.sim.turning) && t - (this.savedAt || 0) > 10000) { this.savedAt = t; this.save(); }
+    if ((this.shop.machines.some((m) => m.sim.turning) || this.shop.wiring.h.wires.length) && t - (this.savedAt || 0) > 10000) { this.savedAt = t; this.save(); }
     if (this.shop.relight && !f.shadow) { this.shop.relight = 0; this.bake(1); this.dirty = true; }
     const clock = this.shop.tickClock();
     const go = cam || f.move || this.dirty;
@@ -127,12 +130,12 @@ class App {
   poke() { this.dirty = true; }
   touched() { this.dirty = true; this.queueSave(); }
   bake(passes) {
-    const hide = [this.items.get('stand').group, this.items.get('hoist').group, ...this.shop.machines.map((m) => m.root)];
+    const hide = [this.items.get('stand').group, this.items.get('hoist').group, ...this.shop.machines.map((m) => m.root), this.shop.wiring.group];
     this.view.bakeEnvironment(hide, passes);
   }
   resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    this.view.resize(w, h); this.rig.resize(w, h); for (const m of this.shop.machines) m.fx.size0(this.view.r.domElement.height, this.rig.camera.fov); this.ui?.measure(); this.dirty = true;
+    this.view.resize(w, h); this.rig.resize(w, h); for (const m of this.shop.machines) m.fx.size0(this.view.r.domElement.height, this.rig.camera.fov); this.shop.wiring.fx.size0(this.view.r.domElement.height, this.rig.camera.fov); this.shop.screen = { w, h }; this.ui?.measure(); this.dirty = true;
   }
   showFps() {
     const s = this.view.stat, o = document.getElementById('fps'), now = performance.now();
@@ -140,9 +143,12 @@ class App {
     o.textContent = `${Math.round(1000 / s.ms)} fps`; o.title = `${this.view.r.info.render.calls} draw calls, ${Math.round(this.view.r.info.render.triangles / 1000)}k triangles`;
   }
 
+  // The wiring board, while you are working at it
+  get wiring() { const w = this.shop.wiring; return this.shop.active === w && !this.ui.deck.box.hidden ? w : null; }
+
   // --- selection --------------------------------------------------------------
   pick(x, y, type) { return this.picker.pick(x, y, this.rig.w, this.rig.h, type !== 'mouse'); }
-  checkHover(x, y) { const h = this.picker.pick(x, y, this.rig.w, this.rig.h, false); this.setHover(h?.id || null); }
+  checkHover(x, y) { if (this.wiring?.hoverAt(x, y)) { this.setHover(null); canvas.classList.add('over'); this.dirty = true; return; } if (!this.hover) canvas.classList.remove('over'); const h = this.picker.pick(x, y, this.rig.w, this.rig.h, false); this.setHover(h?.id || null); }
   setHover(id) {
     if (id === this.hover) return;
     this.hover = id; canvas.classList.toggle('over', !!id);
@@ -150,18 +156,20 @@ class App {
   }
   // --- moving a loose part by hand: it slides with the pointer, and its depth eases towards where it belongs ---
   grab(x, y) {
+    if (this.wiring) { this.wiring.begin(this.end, x, y); this.setHover(null); this.hoverAt = null; canvas.classList.add('drag'); this.ui.closeMenu(); this.ui.tag(this.wiring.label, x, y); return true; }
     const e = this.shop.active, id = this.selected; if (!e.grab(id)) return false;
     const g = this.items.get(id).group, p = g.getWorldPosition(V(0, 0, 0)), q = p.clone().project(this.rig.camera);
     this.held = { dx: (q.x * 0.5 + 0.5) * this.rig.w - x, dy: (0.5 - q.y * 0.5) * this.rig.h - y, d: p.distanceTo(this.rig.camera.position) };
     this.setHover(null); this.hoverAt = null; canvas.classList.add('drag'); this.ui.closeMenu(); this.ui.refresh(); return true;
   }
   dragPart(x, y) {
+    if (this.wiring?.held) { this.wiring.drag(x, y); this.ui.tag(this.wiring.label, x, y); this.dirty = true; return; }
     const e = this.shop.active, c = this.rig.camera, h = this.held, X = x + h.dx, Y = y + h.dy, w = this.rig.w, H = this.rig.h;
     const home = e.homeWorld(e.held).p.add(e.root.position), s = home.clone().project(c), off = Math.hypot((s.x * 0.5 + 0.5) * w - X, (0.5 - s.y * 0.5) * H - Y), k = THREE.MathUtils.smoothstep(1 - off / (Math.min(w, H) * 0.7), 0, 0.8);
     const ray = V((X / w) * 2 - 1, 1 - (Y / H) * 2, 0.5).unproject(c).sub(c.position).normalize();
     e.dragTo(ray.multiplyScalar(THREE.MathUtils.lerp(h.d, home.distanceTo(c.position), k)).add(c.position)); this.dirty = true;
   }
-  tap(x, y, type) { this.ui.closeMenu(); const h = this.pick(x, y, type); this.select(h?.id || null, h?.point); }
+  tap(x, y, type) { this.ui.closeMenu(); const t = this.wiring?.tapAt(x, y, type); if (t) return this.select(this.wiring.tap(t)); const h = this.pick(x, y, type); this.select(h?.id || null, h?.point); }
   select(id, point) {
     const it = id ? this.items.get(id) : null;
     this.selected = it ? id : null;
@@ -171,7 +179,7 @@ class App {
       // Keep the pointer attached to the exact spot that was tapped, even while the part moves.
       this.anchor = it.group.worldToLocal(point ? point.clone() : surfacePoint(it.group, it.view.t));
     }
-    if (it) this.bay(it); for (const m of this.shop.machines) m.showGhost(it?.machine === m ? it.part || null : null);
+    if (it) this.bay(it); this.shop.wiring.chosen(this.selected); for (const m of this.shop.machines) m.showGhost(it?.machine === m ? it.part || null : null);
     this.ui.show(it); this.dirty = true;
   }
   // A machine's panel is out whenever you are working at that machine.
@@ -207,6 +215,7 @@ class App {
   get hidden() { return [...this.items.values()].filter((i) => !i.group.visible); }
   showAll() { for (const i of this.items.values()) i.group.visible = true; this.stale(); this.view.r.shadowMap.needsUpdate = true; this.touched(); }
   options(x, y, type) {
+    if (this.wiring?.tapAt(x, y, type)) return false; // a terminal: the finger is about to pull a wire, and a tap opens its sheet
     const h = this.pick(x, y, type), it = h && this.items.get(h.id), e = [];
     if (it) {
       if (type !== 'mouse') navigator.vibrate?.(12);
@@ -225,6 +234,7 @@ class App {
 
   // --- keyboard ----------------------------------------------------------------
   key(e) {
+    if (!this.ui.modal && this.wiring && (e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key)) { if (e.key.toLowerCase() === 'y' || e.shiftKey) this.wiring.h.redo(); else this.wiring.h.undo(); e.preventDefault(); this.shop.onTouch(); return; }
     if (this.ui.modal || e.ctrlKey || e.metaKey || e.altKey) return;
     const inField = e.target.matches?.('input'), k = e.key, low = k.toLowerCase();
     if (k === 'Escape') { this.ui.closeMenu(); this.select(null); canvas.focus({ preventScroll: true }); return; }
@@ -234,6 +244,7 @@ class App {
       if (!this.keys) { this.keys = new Map(); addEventListener('keyup', (u) => this.keys.delete(u.code)); addEventListener('blur', () => this.keys.clear()); }
       this.keys.set(e.code, hold); this.ui.setView(-1); e.preventDefault(); return;
     }
+    if ((k === 'Delete' || k === 'Backspace') && this.items.get(this.selected)?.wire) { this.wiring?.removeWire(this.items.get(this.selected).wire); this.shop.onTouch(); e.preventDefault(); return; }
     if (low === 'f' && this.selected) this.focus(this.selected);
     else if (low === 'h') { if (e.shiftKey) this.showAll(); else if (this.selected) this.hide(this.selected); }
     else if (k === ']') this.cycle(1); else if (k === '[') this.cycle(-1);

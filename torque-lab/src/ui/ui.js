@@ -159,6 +159,7 @@ export class UI {
     m.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y + 6)) + 'px';
     m.querySelector('button')?.focus({ preventScroll: true });
   }
+  tag(t, x, y) { const n = $('tag'); n.hidden = !t; if (!t) return; n.textContent = t; const w = n.offsetWidth; n.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px'; n.style.top = Math.max(8, y - 74) + 'px'; }
   closeMenu() { $('menu').hidden = true; }
   notice(t) {
     const n = $('notice'); n.textContent = t; n.classList.add('on');

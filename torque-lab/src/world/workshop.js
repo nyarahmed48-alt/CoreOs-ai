@@ -10,6 +10,7 @@ import * as F from './furniture.js';
 import * as T from './tools.js';
 import { Single } from '../engine/single.js';
 import { Trainer } from '../electric/trainer.js';
+import { Wiring } from '../electric/wiring.js';
 import { Portable } from '../generator/portable.js';
 import { buildBlock, buildCrank, buildFlywheel, addPistonRod, I4 } from './parts.js';
 
@@ -43,6 +44,7 @@ export class Workshop {
       ['Building the test engine', () => this.engineBench()],
       ['Wiring up the generator', () => this.generatorBench()],
       ['Hanging the circuit trainer', () => { this.trainer = new Trainer(this, -2.45, 1.46, 4.455, PI); }],
+      ['Fitting the wiring board', () => { this.wiring = new Wiring(this, 0.35, 1.48, 4.455, PI); }],
       ['Rigging the hoist and door', () => this.lifting()],
       ['Stocking the shelves', () => this.storage()],
     ];
@@ -414,12 +416,12 @@ export class Workshop {
   step(dt) {
     this.hoist.step(dt); this.door.drive.step(dt); this.standRig.drive.step(dt); this.vice.drive.step(dt); this.crank.drive.step(dt); this.iron.step(dt);
     for (const d of this.chest.drives) d.step(dt);
-    for (const m of this.machines) m.step(dt); this.trainer.step(dt);
+    for (const m of this.machines) m.step(dt); this.trainer.step(dt); this.wiring.step(dt);
   }
 
   // Applies the simulation state to the scene. Returns { move, shadow, read } so the loop only draws when needed.
   frame(alpha, dt = 1 / 60) {
-    let move = false, shadow = false; for (const m of this.machines) { const f = m.frame(alpha, dt); move ||= f.move; shadow ||= f.shadow; } if (this.trainer.frame(dt)) move = true;
+    let move = false, shadow = false; for (const m of this.machines) { const f = m.frame(alpha, dt); move ||= f.move; shadow ||= f.shadow; } if (this.trainer.frame(dt)) move = true; if (this.wiring.frame(dt)) move = true;
     const H = this.hoist;
     if (H.moving) { this.poseHoist(alpha); move = shadow = true; }
     const d = this.door.drive;
@@ -492,7 +494,7 @@ export class Workshop {
   // --- save data ---------------------------------------------------------------
   state() {
     return {
-      engine: this.engine.state(), gen: this.gen.state(), trainer: this.trainer.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
+      engine: this.engine.state(), gen: this.gen.state(), trainer: this.trainer.state(), wiring: this.wiring.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
       hoist: [+this.hoist.trolley.x.toFixed(3), +this.hoist.chain.x.toFixed(3)], door: this.door.drive.target > 0.5 ? 1 : 0,
       drawers: this.chest.drives.map((d) => (d.target > 0.1 ? 1 : 0)), lights: [this.lightsOn, this.benchOn], iron: [this.iron.on, this.iron.set],
       hidden: [...this.items.values()].filter((i) => !i.group.visible).map((i) => i.id),
@@ -516,7 +518,7 @@ export class Workshop {
     this.iron.on = ir[0] === true; this.iron.set = num(ir[1], 200, 450, 350); this.drawIron();
     const hid = Array.isArray(s.hidden) ? s.hidden : [];
     for (const i of this.items.values()) i.group.visible = !hid.includes(i.id);
-    this.engine.restore(s.engine); this.gen.restore(s.gen); this.trainer.restore(s.trainer);
+    this.engine.restore(s.engine); this.gen.restore(s.gen); this.trainer.restore(s.trainer); this.wiring.restore(s.wiring);
     this.applyLights();
   }
 }

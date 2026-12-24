@@ -1,7 +1,15 @@
 // The generator's Run and Readings tabs.
 import { el } from './deck.js';
+import { hint } from './wirePanel.js';
 
 const C = (k) => Math.round(k - 273);
+// What to do next, read from the state of the generator
+function genNext(e) {
+  const g = e.gen, s = e.sim; if (e.paused) return 'Paused. Press Resume to carry on.'; if (s.seized) return 'The engine has seized. Replace the damaged parts before it can turn again.';
+  if (s.out.fired && s.rpm > 900) return g.cut ? 'The oil is too low. Stop and fill it.' : !g.B.on ? 'Running, but the breaker is off. Take some load off, then reset it.' : g.choke && s.Tw > 303 ? 'Running and warming up. Turn the choke off.' : g.out.w < 20 ? 'Running. Switch something on below.' : `Running, with ${Math.round(g.out.w)} W going out.`; if (g.pull) return 'Pulling.'; if (s.rpm > 60) return 'It is slowing down.';
+  if (e.missing.length) return `${e.missing.length} ${e.missing.length > 1 ? 'parts are' : 'part is'} off. Refit in the Take apart tab, or pull the cord and see what happens.`; if (g.cut) return 'The oil is too low, so it will not spark. Fill it in the Take apart tab.'; if (g.tank + s.fuel < 0.01) return 'The tank is empty. Fill it in the Take apart tab.';
+  const cold = s.Tw < 305, n = cold ? 4 : 3; if (!g.tap) return `Step 1 of ${n}: open the fuel tap.`; if (!g.sw) return `Step 2 of ${n}: turn the engine switch on.`; if (cold && !g.choke) return `Step 3 of ${n}: turn the choke on, because the engine is cold.`; if (!cold && g.choke) return 'The engine is warm, so turn the choke off first.'; return `Step ${n} of ${n}: pull the cord.`;
+}
 export function genRun(d) {
   const e = d.e, g = e.gen, s = e.sim, live = () => s.turning, wake = () => { e.board.wake(); d.ui.refresh(); }, tog = (label, get, set) => d.control({ type: 'toggle', label, get, set: (v) => { set(v); wake(); } });
   const step = (n) => d.button(`${n > 0 ? '+' : '−'}${Math.abs(n)}°`, () => e.turnBy(n));
@@ -14,6 +22,7 @@ export function genRun(d) {
       d.row('Voltage', () => `${Math.round(o().v)} V`, () => (live() && s.rpm > 900 ? (o().v < 200 ? ['bad', g.B.on ? 'Low' : 'Breaker off'] : o().v > 250 ? ['bad', 'High'] : null) : null)),
       d.row('Frequency', () => `${o().hz.toFixed(1)} Hz`, () => (live() && s.rpm > 900 && (o().hz < 48 || o().hz > 54) ? ['warn', o().hz < 48 ? 'Slow' : 'Fast'] : null)),
       d.row('Current', () => `${o().i < 0.05 ? '0.0' : o().i.toFixed(1)} A`, () => (o().i > 10.3 ? ['bad', 'Overload'] : null)), d.row('Power out', () => `${Math.round(Math.max(0, o().w))} W`))),
+    hint(d, () => genNext(e)),
     el('div', { className: 'pairline' }, tog('Engine switch', () => g.sw, (v) => { if (v && !g.hw.sw) return e.say('The engine switch is off the machine.'); g.sw = v; }), start),
     el('div', { className: 'pairline' }, tog('Choke', () => g.choke, (v) => { g.choke = v; e.dirtyPose = true; }), tog('Fuel tap', () => g.tap, (v) => { g.tap = v; e.dirtyPose = true; })),
     d.head('What it is powering'),
