@@ -180,3 +180,18 @@ body.tall:not(.phone) #ptele { left: 16px; right: 224px; width: fit-content; tra
 #pbtns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } @media (max-width: 350px) { body.phone #pbtns button { font-size: 10px; letter-spacing: -.02em; } }
 
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 6px; } .modes button { text-align: left; display: flex; flex-direction: column; gap: 3px; } .modes span { color: var(--dim); font-size: 11px; }
+
+/* smaller on-screen buttons and icons; the invisible ::after keeps the header easy to tap */
+#top button, #rhandle { min-height: 32px; padding: 3px 8px; font-size: 11px; position: relative; } #rhandle { position: fixed; }
+#top button::after, #rhandle::after { content: ''; position: absolute; inset: -5px 0; }
+#cams button { min-height: 32px; padding: 4px 8px; font-size: 11px; }
+#panel nav button { min-height: 34px; padding: 4px 3px; } #panel nav button::before { font-size: 12px; margin-bottom: 1px; }
+body.compact #top .icon, body.phone #rhandle { min-width: 34px; min-height: 32px; } body.phone.tall #top #flybtn { min-height: 32px; }
+body.phone #top .seg button { min-width: 32px; min-height: 32px; padding: 3px 5px; } body.phone #top .seg { gap: 3px; }
+body.phone #top .chip { font-size: 10px; padding: 4px 6px; }
+body.phone #radar { width: 96px; height: 96px; } body.phone #right { width: 108px; top: calc(86px + env(safe-area-inset-top)); } body.phone #tele { font-size: 9px; padding: 4px 6px; }
+body.phone #rhandle { top: calc(48px + env(safe-area-inset-top)); }
+body.phone.tall #rhandle { top: calc(88px + env(safe-area-inset-top)); } body.phone.tall #right { top: calc(126px + env(safe-area-inset-top)); }
+@media (pointer: coarse) { #top .seg button { min-height: 32px; min-width: 32px; } #panel nav button { min-height: 36px; } }
+@media (max-height: 350px) { body.phone #radar { width: 84px; height: 84px; } }
+#top .icon, #rhandle { min-width: 36px; min-height: 34px; }

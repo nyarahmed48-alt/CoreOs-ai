@@ -130,7 +130,7 @@ export class AirOps {
       if (c.kind === 'policeheli' && c.model.flame) { c.model.flame.visible = airborne && night > 0.3; }
       if (c.kind === 'firehelo' && c.model.flame) c.model.flame.visible = airborne;
       if (!s.heli && c.model.flame) c.model.flame.visible = airborne;
-      const d = cam.distanceTo(c.pos); c.beacon.visible = airborne && d > 120 && g.settings.svcHighlight; if (c.beacon.visible) { c.beacon.position.copy(c.pos); c.beacon.scale.setScalar(Math.min(d * 0.02, 160)); }
+      const d = cam.distanceTo(c.pos); c.beacon.visible = airborne && d > 120 && g.settings.svcHighlight; if (c.beacon.visible) { c.beacon.position.copy(c.pos); c.beacon.scale.setScalar(Math.min(d * 0.012, 96)); }
       if (airborne && !s.heli && c.pos.y > 400 && Math.random() < dt * 12) g.fx.trail(c.pos, 1.2, 'contrail');
     }
     this.updateProjectiles(dt);

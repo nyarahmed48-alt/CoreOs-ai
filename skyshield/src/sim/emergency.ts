@@ -197,7 +197,7 @@ export class Emergency {
     const cam = g.camera.position; const show = g.settings.svcHighlight;
     for (const u of [...this.units]) {
       const lit = u.state === 'enroute' || u.state === 'onscene' || u.state === 'transport' || u.state === 'escort';
-      { const b = u.beacon; const d = cam.distanceTo(u.pos); b.visible = show && lit && d > 70; if (b.visible) { b.position.copy(u.pos).setY(9); b.scale.setScalar(Math.min(d * 0.017, 140)); const m = b.material as THREE.SpriteMaterial; m.opacity = flash ? 1 : 0.45;
+      { const b = u.beacon; const d = cam.distanceTo(u.pos); b.visible = show && lit && d > 70; if (b.visible) { b.position.copy(u.pos).setY(9); b.scale.setScalar(Math.min(d * 0.0105, 84)); const m = b.material as THREE.SpriteMaterial; m.opacity = flash ? 1 : 0.45;
         if (u.kind === 'police') m.color.setHex(flash ? 0xff2020 : 0x2a5bff); } }
       if (u.model.lights) for (const l of u.model.lights) l.visible = lit && (l.name.startsWith('lbA') ? flash : l.name.startsWith('lbB') ? !flash : true);
       if (u.state === 'enroute' || u.state === 'transport' || u.state === 'returning') this.drive(u, dt);

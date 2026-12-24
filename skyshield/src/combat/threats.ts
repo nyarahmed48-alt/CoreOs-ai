@@ -170,7 +170,7 @@ export class ThreatSystem {
       }
     }
     // beacons follow threats at a constant screen size (hidden when the camera is close enough to see the model)
-    for (const th of this.list) { const b = th.beacon; if (!b) continue; if (!th.alive || th.t < 0 || th.piloted) { b.visible = false; continue; } const d = th.pos.distanceTo(g.camera.position); b.visible = d > 160; b.position.copy(th.pos); b.scale.setScalar(d * 0.022); (b.material as THREE.SpriteMaterial).opacity = 0.55 + 0.45 * Math.abs(Math.sin(g.time * 5 + th.id)); }
+    for (const th of this.list) { const b = th.beacon; if (!b) continue; if (!th.alive || th.t < 0 || th.piloted) { b.visible = false; continue; } const d = th.pos.distanceTo(g.camera.position); b.visible = d > 160; b.position.copy(th.pos); b.scale.setScalar(d * 0.013); (b.material as THREE.SpriteMaterial).opacity = 0.55 + 0.45 * Math.abs(Math.sin(g.time * 5 + th.id)); }
     // cleanup
     for (let i = this.list.length - 1; i >= 0; i--) if (!this.list[i].alive) this.list.splice(i, 1);
   }

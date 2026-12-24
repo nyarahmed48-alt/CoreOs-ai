@@ -81,7 +81,7 @@ export class GroundForces {
       if (engaging && u.reload <= 0) { u.reload = s.reload * rand(0.9, 1.15); this.fire(u, foe!); }
       // pose + beacon
       u.model.root.position.copy(u.pos); u.model.root.rotation.y = u.yaw;
-      const cd = g.camera.position.distanceTo(u.pos); u.beacon.visible = cd > 140; if (u.beacon.visible) { u.beacon.position.copy(u.pos).setY(8); u.beacon.scale.setScalar(Math.min(cd * 0.016, 140)); }
+      const cd = g.camera.position.distanceTo(u.pos); u.beacon.visible = cd > 140; if (u.beacon.visible) { u.beacon.position.copy(u.pos).setY(8); u.beacon.scale.setScalar(Math.min(cd * 0.01, 84)); }
       if (u.side === 'enemy' && Math.random() < dt * 3) g.fx.smokePuff(u.pos.clone().setY(2), 1.5, 0.35, 2, 1);
     }
   }
