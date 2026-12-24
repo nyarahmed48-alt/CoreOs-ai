@@ -15,7 +15,7 @@ export class MultiEffects extends Particles {
       const g = new THREE.Group(); g.position.z = c.z; g.rotation.z = -L.lean[c.b] * RAD; eng.core.add(g);
       return new Gas(eng, { rb: SPEC.bore / 2 - 0.0006, dome: SPEC.dome, roof: DECK + SPEC.gasket - Math.sqrt(SPEC.dome ** 2 - (SPEC.bore / 2) ** 2), y1: D + 0.0132, crown: CROWN, plug: tip, spark: [tip[0], tip[1] + 0.001, tip[2]], pin: pinHeight, arc: !L.diesel }, g);
     });
-    this.gas = this.views[0].mesh; this.tails = L.diesel ? [] : L.lean.map((_, k) => tail(L, k));
+    this.gas = this.views[0].mesh; this.tails = L.diesel ? [null] : L.lean.map((_, k) => tail(L, k));
   }
   get inside() { const e = this.e, cut = e.cut; return e.gasOn && (cut.on || cut.xray) && !cut.moving && e.explodeNow < 0.002; }
   frame(dt) {
@@ -31,8 +31,8 @@ export class MultiEffects extends Particles {
   drip(key, rate, p, c, dt) { this.every(key, rate, dt, () => this.emit({ p: V(...p), v: V(R() * 0.02, -0.05, R() * 0.02), life: 0.7, s0: 0.0075, s1: 0.0075, c, a: 0.95, g: 9.8, floor: this.e.table + 0.016 })); }
   flow(on, t, dt) {
     const e = this.e, s = e.sim, cut = e.cut, L = e.def.L, id = e.id, oil = [0.20, 0.10, 0.02], up = [0, 0.75 + s.rpm / 5000, 0];
-    if (on && s.rpm > 60) this.tails.forEach((at, k) => { if (!s.bankHw[k].head) return; if (s.bankHw[k].exhaust) this.smoke(at, up, s, t, 'smoke' + k); else for (const c of L.of(k)) this.smoke([...lean(L.lean[k], [L.side(k) * 0.085, D + 0.034, 0]).slice(0, 2), c.z], [L.side(k), 0.1, 0], s, t / L.m, 'open' + c.i); });
-    if (s.steam > 0) { const q = radiator(L); this.every('steam', clamp(s.steam * 4000, 4, 40), t, () => this.emit({ p: V(q.x - 0.06 + R() * 0.02, 0.215, q.z), v: V(R() * 0.2, 0.6, R() * 0.2), life: 1.5, s0: 0.03, s1: 0.26, c: [0.9, 0.92, 0.94], a: 0.35, drag: 1.2 })); }
+    if (on && s.rpm > 60) this.tails.forEach((at, k) => { if (!s.bankHw[k].head) return; if (s.bankHw[k].exhaust) this.smoke(at || e.tailAt(), up, s, t, 'smoke' + k); else for (const c of L.of(k)) this.smoke([...lean(L.lean[k], [L.side(k) * 0.085, D + 0.034, 0]).slice(0, 2), c.z], [L.side(k), 0.1, 0], s, t / L.m, 'open' + c.i); });
+    if (s.steam > 0) { const r = e.steamAt || (({ x, z }) => [x - 0.06, 0.215, z])(radiator(L)); this.every('steam', clamp(s.steam * 4000, 4, 40), t, () => this.emit({ p: V(r[0] + R() * 0.02, r[1], r[2]), v: V(R() * 0.2, 0.6, R() * 0.2), life: 1.5, s0: 0.03, s1: 0.26, c: [0.9, 0.92, 0.94], a: 0.35, drag: 1.2 })); }
     if (s.oil > 0.01) {
       if (e.on(id('sump')) && !e.on(id('drain'))) this.drip('oil', 60, [0.108, -0.121, 0.022], oil, dt); else if (s.hw.sump && s.hw.drain < 0.7) this.drip('oil', 6, [0.104, -0.126, 0.022], oil, dt); if (s.hw.sump && s.hw.c.sump < 0.7) this.drip('oil2', 4, [0.07, -0.056, L.zf + 0.002], oil, dt);
       if (on && (!e.on(id('timing')) || L.lean.some((_, k) => !e.on(id('rocker' + e.bk(k)))))) this.drip('oil3', 10, [0.02 + R() * 0.08, e.on(id('timing')) ? D + 0.08 : 0.02, L.F + 0.092], oil, dt);

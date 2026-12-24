@@ -1,6 +1,6 @@
 :root{
   --paper:#f2f4f2; --paper-2:#e2e7e4; --rule:#b9c2be; --ink:#17212b; --ink-2:#4b5963;
-  --blue:#1f3d99; --blue-2:#dbe2f5; --red:#a32c20; --amber:#d99b12;
+  --blue:#1f3d99; --blue-2:#dbe2f5; --red:#a32c20; --amber:#d99b12; --l1:#2a50c8; --l2:#c26a00; --l3:#0a8f6a;
   --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
   --font:Bahnschrift,"DIN Alternate","Roboto Condensed","Avenir Next Condensed","Segoe UI",system-ui,sans-serif;
   color-scheme:light;
@@ -154,7 +154,7 @@ legend{padding:0;margin-bottom:6px}
 .sub{border-left:4px solid var(--rule);padding-left:12px;margin-bottom:6px}.hint{margin-top:8px}
 figure{margin:0 0 8px}figcaption{font-weight:700}.chart{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
 .chart .grid line{stroke:var(--rule);stroke-width:1}.chart .grid .base{stroke:var(--ink-2)}.chart .mark{stroke:var(--rule);stroke-dasharray:2 3}.chart text{font-size:11.5px;fill:var(--ink-2)}.chart .ax{text-anchor:middle}.chart .ay{text-anchor:end}
-.chart .line{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round}.chart .now{fill:var(--red);stroke:var(--paper);stroke-width:2}.chart .cross{stroke:var(--ink-2)}.chart .dot{fill:var(--blue);stroke:var(--paper);stroke-width:2}.tip{display:block;min-height:1.4em;font-size:15px;font-variant-numeric:tabular-nums}
+.chart .line{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round}.chart.multi .line{stroke:var(--l1)}.chart.multi .l2{stroke:var(--l2)}.chart.multi .l3{stroke:var(--l3)}.keys{display:flex;gap:14px;margin:2px 0 4px;font-size:14px}.keys span::before{content:'';display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:middle;background:var(--l1)}.keys .k2::before{background:var(--l2)}.keys .k3::before{background:var(--l3)}.chart .now{fill:var(--red);stroke:var(--paper);stroke-width:2}.chart .cross{stroke:var(--ink-2)}.chart .dot{fill:var(--blue);stroke:var(--paper);stroke-width:2}.tip{display:block;min-height:1.4em;font-size:15px;font-variant-numeric:tabular-nums}
 
 @media (orientation:portrait) and (max-width:700px){
   #deck{left:calc(8px + var(--sl));right:calc(8px + var(--sr));top:auto;bottom:calc(66px + var(--sb));width:auto;max-height:44dvh}

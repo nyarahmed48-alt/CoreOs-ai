@@ -5,6 +5,8 @@ import { MAT } from '../core/materials.js';
 import { canvasTexture, rng } from '../core/textures.js';
 
 export const ROOM = { x0: -6, x1: 6, z0: -4, z1: 4.5, h: 4.3 };
+// The diesel generator's mat. Floor markings stop at its edge, or they would show through it from low angles
+export const PARTS_MAT = { x: -2.15, z: -1.36, w: 2.80, d: 1.92 };
 export const DOOR = { z: 0.25, w: 3.3, h: 3.0 };
 
 export function buildRoom(scene) {
@@ -35,15 +37,16 @@ export function buildRoom(scene) {
   b.add(box(W, 0.02, 0.012), 'graphite', 0, band, z0 + 0.006);
   b.add(box(0.012, 0.02, D), 'graphite', x0 + 0.006, band, cz);
   // Slab joints
-  for (const x of [-3, 0, 3]) b.add(box(0.008, 0.001, D), 'joint', x, 0.0006, cz);
-  for (const z of [-1.4, 1.6]) b.add(box(W, 0.001, 0.008), 'joint', 0, 0.0006, z);
+  const split = (a, b, at, c, half, mid, h2) => (Math.abs(at - c) < half ? [[a, mid - h2], [mid + h2, b]] : [[a, b]]);
+  for (const x of [-3, 0, 3]) for (const [a, e] of split(z0, z1, x, PARTS_MAT.x, PARTS_MAT.w / 2, PARTS_MAT.z, PARTS_MAT.d / 2)) b.add(box(0.008, 0.001, e - a), 'joint', x, 0.0006, (a + e) / 2);
+  for (const z of [-1.4, 1.6]) for (const [a, e] of split(x0, x1, z, PARTS_MAT.z, PARTS_MAT.d / 2, PARTS_MAT.x, PARTS_MAT.w / 2)) b.add(box(e - a, 0.001, 0.008), 'joint', (a + e) / 2, 0.0006, z);
   // Painted bays: one round the engine stand, one for generators by the door
-  const bay = (x, z, w, d) => {
+  const bay = (x, z, w, d, cx = 0, cz = 0) => { // cx, cz: how much of the back left corner lies under the diesel generator's mat
     const t = 0.05, y = 0.0014;
-    b.add(box(w, 0.001, t), 'linePaint', x, y, z - d / 2); b.add(box(w, 0.001, t), 'linePaint', x, y, z + d / 2);
-    b.add(box(t, 0.001, d), 'linePaint', x - w / 2, y, z); b.add(box(t, 0.001, d), 'linePaint', x + w / 2, y, z);
+    b.add(box(w - cx, 0.001, t), 'linePaint', x + cx / 2, y, z - d / 2); b.add(box(w, 0.001, t), 'linePaint', x, y, z + d / 2);
+    b.add(box(t, 0.001, d - cz), 'linePaint', x - w / 2, y, z + cz / 2); b.add(box(t, 0.001, d), 'linePaint', x + w / 2, y, z);
   };
-  bay(0, 0.05, 2.7, 1.9); bay(3.3, 0.25, 2.2, 2.3);
+  bay(0, 0.05, 2.7, 1.9, 0.62, 0.52); bay(3.3, 0.25, 2.2, 2.3);
   b.build(room);
 
   // Roof: profiled deck on steel purlins. It does not cast, so the ceiling lights can reach the floor.

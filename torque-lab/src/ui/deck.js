@@ -1,6 +1,7 @@
 // The engine's own control panel: running it, taking it apart, looking inside, and reading what it does.
 import { TOOLS } from '../engine/machine.js';
 import { genRun, genRead } from './genPanel.js';
+import { dieselRun, dieselRead } from './dieselPanel.js';
 import { CARS, order } from '../engine/multi.js';
 import { hint, wireTab, meterTab, planTab } from './wirePanel.js';
 
@@ -72,7 +73,7 @@ export class Deck {
     this.live.push(() => { const v = this.e.sim.rpm; n.setAttribute('transform', `translate(100 92) rotate(${at(v) / RAD})`); read.textContent = `${Math.round(v)} rpm`; }); return s;
   }
   speed() { const e = this.e; return this.control({ type: 'slider', label: 'Speed of time', unit: '%', min: 0, max: 100, step: 1, get: () => Math.log10(e.rate * 100) * 50, set: (v) => { e.rate = Math.max(0.01, Math.min(1, Math.pow(10, v / 50) / 100)); }, show: () => `${e.rate < 0.1 ? (e.rate * 100).toFixed(1).replace('.0', '') : Math.round(e.rate * 100)}%` }); }
-  run() { return this.e.def.ui === 'genset' ? genRun(this) : this.engineRun(); }
+  run() { const u = this.e.def.ui; return u === 'genset' ? genRun(this) : u === 'diesel' ? dieselRun(this) : this.engineRun(); }
   engineRun() {
     const e = this.e, s = e.sim, o = s.out, live = () => s.turning, step = (d) => this.button(`${d > 0 ? '+' : '−'}${Math.abs(d)}°`, () => e.turnBy(d));
     const start = this.ui.holdButton({ label: 'Start', start: () => { e.crankIt(true); }, stop: () => e.crankIt(false) }, 'Starter motor'); start.className = 'start'; start.textContent = 'Hold to start';
@@ -137,9 +138,9 @@ export class Deck {
 
   // --- Readings ---
   // One line on one axis, with a crosshair that reads off the nearest point.
-  chart({ title, xs, xt, xl, ymax, line, tip, name, marks, both }) {
-    const W = 300, H = 158, L = 34, R = 8, T = 10, B = 34, X = (v) => L + ((v - xs[0]) / (xs[1] - xs[0])) * (W - L - R), s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': name, tabindex: '0' });
-    const grid = svg('g', { class: 'grid' }), path = svg('path', { class: 'line' }), cross = svg('line', { class: 'cross', y1: T, y2: H - B }), dot = svg('circle', { class: 'dot', r: 4 }), now = svg('circle', { class: 'now', r: 4 }); s.append(grid, path, now, cross, dot);
+  chart({ title, xs, xt, xl, ymax, line, tip, name, marks, both, keys }) {
+    const W = 300, H = 158, L = 34, R = 8, T = 10, B = 34, X = (v) => L + ((v - xs[0]) / (xs[1] - xs[0])) * (W - L - R), s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: keys ? 'chart multi' : 'chart', role: 'img', 'aria-label': name, tabindex: '0' });
+    const grid = svg('g', { class: 'grid' }), path = svg('path', { class: 'line' }), cross = svg('line', { class: 'cross', y1: T, y2: H - B }), dot = svg('circle', { class: 'dot', r: 4 }), now = svg('circle', { class: 'now', r: 4 }); const others = (keys || []).slice(1).map((_, i) => svg('path', { class: `line l${i + 2}` })); s.append(grid, ...others, path, now, cross, dot);
     for (const [v, t] of xt) { const q = svg('text', { x: X(v), y: H - B + 14, class: 'ax' }); q.textContent = t; s.append(q); } for (const v of marks || []) s.append(svg('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, class: 'mark' }));
     const lab = svg('text', { x: L + (W - L - R) / 2, y: H - 4, class: 'ax' }); lab.textContent = xl; s.append(lab);
     const out = el('output', { className: 'tip' }); let ym = 0, pts = [], at = null; const Y = (v) => (both ? H - B - ((v / ym + 1) / 2) * (H - T - B) : H - B - (Math.max(0, v) / ym) * (H - T - B));
@@ -148,11 +149,11 @@ export class Deck {
     s.onkeydown = (ev) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); at = [Math.max(L, Math.min(W - R, (at ? at[0] : L) + d * 6)), -1]; hover(); }; s.onblur = () => { at = null; hover(); };
     this.live.push(() => {
       const d = line(); pts = d.pts; const want = ymax(pts); if (want !== ym) { ym = want; grid.replaceChildren(); for (let i = 0; i <= 4; i++) { const v = both ? ym * (i / 2 - 1) : (ym * i) / 4, y = Y(v), t = svg('text', { x: L - 5, y: y + 4, class: 'ay' }); t.textContent = +v.toFixed(1); grid.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: v ? '' : 'base' }), t); } }
-      path.setAttribute('d', pts.length ? 'M' + pts.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('L') : ''); now.style.display = d.now ? '' : 'none'; if (d.now) { now.setAttribute('cx', X(d.now[0])); now.setAttribute('cy', Y(d.now[1])); } hover();
+      path.setAttribute('d', pts.length ? 'M' + pts.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('L') : ''); (d.more || []).forEach((q, i) => others[i].setAttribute('d', q.length ? 'M' + q.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('L') : '')); now.style.display = d.now ? '' : 'none'; if (d.now) { now.setAttribute('cx', X(d.now[0])); now.setAttribute('cy', Y(d.now[1])); } hover();
     }); hover();
-    return el('figure', {}, el('figcaption', { textContent: title }), s, out);
+    return el('figure', {}, el('figcaption', { textContent: title }), ...(keys ? [el('p', { className: 'keys' }, ...keys.map((t, i) => el('span', { className: `k${i + 1}`, textContent: t })))] : []), s, out);
   }
-  read() { return this.e.def.ui === 'genset' ? genRead(this) : this.engineRead(); }
+  read() { const u = this.e.def.ui; return u === 'genset' ? genRead(this) : u === 'diesel' ? dieselRead(this) : this.engineRead(); }
   // Which cylinder the charts follow
   watchCyl() { const s = this.e.sim, seg = this.pick('cyl', s.cyl.map((c) => [String(c.i), String(c.i + 1)]), () => String(s.watch), (v) => { s.watch = +v; s.p720.fill(101325); s.last720.fill(101325); }); seg.className = 'seg cyls'; seg.style.setProperty('--n', s.cyl.length); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Cylinder shown in the charts'); return el('div', {}, el('p', { className: 'lab', textContent: 'Cylinder shown in the charts' }), seg); }
   // The work of each cylinder side by side, so a weak one stands out
@@ -169,7 +170,7 @@ export class Deck {
       this.chart({ title: 'Pressure against volume, bar', name: 'Cylinder pressure against volume', xs: [0, Math.ceil(vm / 50) * 50], xt: [[0, '0'], [200, '200'], [400, '400']], xl: 'Volume, cm³. The area inside the loop is work done.', ymax: top, line: () => ({ pts: trace().map(([i, p]) => [cc(i), p]), now: [cc(ph()), s.p / 1e5] }), tip: (q) => `${Math.round(q[0])} cm³ ${q[1].toFixed(1)} bar` }),
       el('dl', { className: 'facts' },
         this.row('Peak pressure', or(() => `${(o.peak / 1e5).toFixed(0)} bar`)), this.row('Mean effective pressure', or(() => `${(o.imep / 1e5).toFixed(1)} bar`)), this.row('Friction', or(() => `${o.friction.toFixed(1)} Nm`)),
-        this.row('Efficiency', or(() => `${Math.max(0, o.eff * 100).toFixed(0)}%`)), this.row('Cylinder filling', or(() => `${(o.ve * 100).toFixed(0)}%`)), this.row('Air to fuel', or(() => (o.lambda ? `${(o.lambda * 14.7).toFixed(1)} to 1` : 'No fuel'))), this.row('Fuel use', or(() => `${((o.fuel * 3600) / 0.745).toFixed(2)} l/h`)),
+        this.row('Efficiency', or(() => `${Math.max(0, o.eff * 100).toFixed(0)}%`)), this.row('Cylinder filling', or(() => `${(o.ve * 100).toFixed(0)}%`)), this.row('Air to fuel', or(() => (o.lambda ? `${(o.lambda * (s.S.diesel ? 14.5 : 14.7)).toFixed(1)} to 1` : 'No fuel'))), this.row('Fuel use', or(() => `${((o.fuel * 3600) / (s.S.diesel ? 0.84 : 0.745)).toFixed(2)} l/h`)),
         this.row('Misfires', or(() => `${Math.round(s.misfires * 100)}%`), () => (live() && s.ign && s.misfires > 0.08 ? ['warn', 'Missing'] : null)),
         this.row('Cylinder wall', () => `${C(s.Tw)} °C`, () => (s.Tw > 470 ? ['bad', 'Overheating'] : null)), this.row('Oil temperature', () => `${C(s.To)} °C`), this.row('Bearings', () => `${C(s.Tb)} °C`, () => (s.Tb > 425 ? ['bad', 'Overheating'] : null)), this.row('Exhaust pipe', () => `${C(s.Tx)} °C`), this.row('Oil film', () => `${Math.round(s.film * 100)}%`, () => (s.film < 0.5 ? ['bad', 'Metal touching'] : null)), this.row('Coolant flow', () => `${Math.round(s.flow * 100)}%`)),
       this.control({ type: 'toggle', label: 'Heat and wear 10 times faster', get: () => s.heatRate === 10, set: (v) => { s.heatRate = v ? 10 : 1; } }),

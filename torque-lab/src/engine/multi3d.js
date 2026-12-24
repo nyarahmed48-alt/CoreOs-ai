@@ -29,7 +29,7 @@ export function carDef(spec, pre, over = {}) {
 }
 
 export class Multi extends Machine {
-  constructor(shop, bench, spec, pre, over) { const def = carDef(spec, pre, over); super(shop, bench, def, new MultiSim(spec), makeCut(def.along)); }
+  constructor(shop, bench, spec, pre, over, gen) { const def = carDef(spec, pre, over); super(shop, bench, def, gen ? gen.sim : new MultiSim(spec), makeCut(def.along), gen); }
   bk(k) { return this.def.L.banks === 1 ? '' : k + 1; }
   build(x) { this.id = (s) => `${this.def.pre}-${s}`; super.build(x); }
   stage() {

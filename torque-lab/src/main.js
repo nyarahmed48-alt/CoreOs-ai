@@ -33,7 +33,7 @@ class App {
     this.rig.cinematic = this.settings.cinematic; this.rig.speed = this.settings.speed;
     this.views = [
       { name: 'Workshop', t: V(-0.15, 1.42, -0.6), th: 0.46, ph: 1.515, r: 5.2, fit: 1.9 },
-      { name: 'Test engine', id: 'e-rig' }, { name: 'Generator', id: 'g-frame' }, { name: 'Car engine', id: 'c-rig' }, { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
+      { name: 'Test engine', id: 'e-rig' }, { name: 'Generator', id: 'g-frame' }, { name: 'Car engine', id: 'c-rig' }, { name: 'Diesel generator', id: 'd-skid' }, { name: 'Engine stand', id: 'stand' }, { name: 'Workbench', id: 'workbench' }, { name: 'Tool wall', id: 'toolwall' },
       { name: 'Hoist', id: 'hoist' }, { name: 'Electronics', id: 'ebench' }, { name: 'Circuit trainer', id: 'trainer' }, { name: 'Wiring board', id: 'wiring' }, { name: 'Door', id: 'door' },
     ];
     this.selected = null; this.hover = null; this.dirty = true; this.acc = 0; this.last = 0; this.saveT = 0; this.drawn = 0; this.anchor = V(0, 0, 0);
@@ -173,7 +173,7 @@ class App {
   dragPart(x, y) {
     if (this.wiring?.held) { this.wiring.drag(x, y); this.ui.tag(this.wiring.label, x, y); this.dirty = true; return; }
     const e = this.shop.active, c = this.rig.camera, h = this.held, X = x + h.dx, Y = y + h.dy, w = this.rig.w, H = this.rig.h;
-    const home = e.homeWorld(e.held).p.add(e.root.position), s = home.clone().project(c), off = Math.hypot((s.x * 0.5 + 0.5) * w - X, (0.5 - s.y * 0.5) * H - Y), k = THREE.MathUtils.smoothstep(1 - off / (Math.min(w, H) * 0.7), 0, 0.8);
+    const home = e.homeWorld(e.held).p.multiplyScalar(e.k).add(e.root.position), s = home.clone().project(c), off = Math.hypot((s.x * 0.5 + 0.5) * w - X, (0.5 - s.y * 0.5) * H - Y), k = THREE.MathUtils.smoothstep(1 - off / (Math.min(w, H) * 0.7), 0, 0.8);
     const ray = V((X / w) * 2 - 1, 1 - (Y / H) * 2, 0.5).unproject(c).sub(c.position).normalize();
     e.dragTo(ray.multiplyScalar(THREE.MathUtils.lerp(h.d, home.distanceTo(c.position), k)).add(c.position)); this.dirty = true;
   }

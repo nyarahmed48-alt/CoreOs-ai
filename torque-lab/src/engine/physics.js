@@ -349,7 +349,7 @@ export class EngineSim {
     for (let i = 0; i < n; i++) {
       const toC = hA * (this.Tw - this.Tc), toO = 28 * z * (this.Tw - this.To);
       this.Tw += (Qw / n + (Qf * 0.35) / n - (toC + toO + 5 * z * (this.Tw - amb)) * s) / Cw;
-      this.Tc += ((toC - z * (3 + 300 * this.flow * stat) * (this.Tc - amb)) * s) / Cc;
+      this.Tc += ((toC - z * (3 + 300 * this.flow * stat * (h.draught ?? 1)) * (this.Tc - amb)) * s) / Cc;
       this.To += ((Qf * 0.65) / n + (toO + z * (1 + 13 * this.film) * (this.Tb - this.To) - z * 9 * (this.To - amb)) * s) / Co;
       this.Tb += (Qb / n + z * (3 + 23 * this.film) * (this.To - this.Tb) * s) / (190 * z);
       this.Tx += (Qx * 0.3 / n - z * (1.6 * (this.Tx - amb) + 2.0e-9 * (this.Tx ** 4 - amb ** 4)) * s) / (480 * z);

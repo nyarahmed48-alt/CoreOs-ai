@@ -18,11 +18,14 @@ three.js is pinned because later releases removed the WebGL ambient-occlusion pa
     node torque-lab/test/physics.mjs
     node torque-lab/test/circuit.mjs
     node torque-lab/test/generator.mjs
+    node torque-lab/test/car.mjs
+    node torque-lab/test/diesel.mjs
     node torque-lab/test/wiring.mjs
     node torque-lab/test/sound.mjs
 
-These run the engine, circuit, generator and wiring simulations without a browser and check them against geometry, energy,
-Kirchhoff's laws and fault behaviour. `sound.mjs` checks the generated sound samples. `generator.mjs` also takes one part to run: `run`, `load`, `fault` or `heat`.
+These run the engine, circuit, generator, car engine and wiring simulations without a browser and check them against geometry, energy,
+Kirchhoff's laws and fault behaviour. `sound.mjs` checks the generated sound samples. Three take one part to run, so they can go side by side:
+`generator.mjs` (`run`, `load`, `fault`, `heat`), `car.mjs` (`i4`, `v6`, `v8`) and `diesel.mjs` (`run`, `load`, `switch`, `fault`).
 
 ## Stages
 
@@ -30,7 +33,7 @@ Kirchhoff's laws and fault behaviour. `sound.mjs` checks the generated sound sam
 2. **Done:** single-cylinder engine with full physics and disassembly
 3. **Done:** portable generator and electrical simulation
 4. **Done:** wiring system and multimeter
-5. Car engines and diesel generator
+5. **Done:** car engines and diesel generator
 6. Tech bench and logic blocks
 7. Sandbox
 8. Lessons, career and challenges
@@ -61,4 +64,8 @@ Kirchhoff's laws and fault behaviour. `sound.mjs` checks the generated sound sam
 | `src/sound/ears.js` | Reads the simulations each frame and decides what is heard |
 | `src/generator/genset.js` | Generator simulation: engine, governor, alternator, regulator, breaker, loads. No three.js |
 | `src/generator/portable.js`, `portableParts.js`, `portableEffects.js`, `loadBoard.js` | The generator as a machine, its 60 parts, its effects, and what it powers |
-| `src/ui/` | Interface and styles; `deck.js` is the machine panel, `genPanel.js` its generator tabs, `wirePanel.js` the wiring board's tabs and diagram |
+| `src/engine/multi.js` | Simulation of engines with several cylinders on one crankshaft: inline-4, V6, V8 and the diesel. No three.js |
+| `src/engine/multi3d.js`, `multiParts.js`, `multiEffects.js` | Those engines as machines you can take apart, their parts and their effects |
+| `src/generator/dieselGen.js` | Diesel generator simulation: governor, three-phase alternator, controller, transfer switch, breakers. No three.js |
+| `src/generator/diesel3d.js`, `src/engine/dieselParts.js` | The diesel generator as a machine, its 101 parts and its load bank |
+| `src/ui/` | Interface and styles; `deck.js` is the machine panel, `genPanel.js` its generator tabs, `dieselPanel.js` its diesel tabs, `wirePanel.js` the wiring board's tabs and diagram |

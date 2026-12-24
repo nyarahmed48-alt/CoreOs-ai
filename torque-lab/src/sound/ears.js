@@ -6,6 +6,7 @@ import { evenFire } from './waves.js';
 import { EngineVoice, Hum, Motor, Texture, Beep } from './sound.js';
 import { CARS } from '../engine/multi.js';
 import { RATED } from '../generator/genset.js';
+import { DRATED } from '../generator/dieselGen.js';
 const { abs, min, max, hypot } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const SPEC = {
@@ -20,14 +21,17 @@ const pipeOf = (length, box) => ({ length, loss: 0.62, dull: 0.42, open: 0.42, b
 SPEC.i4 = car('i4', 1, { seed: 13, pipe: pipeOf(1.5, [[96, 0.030, 0.7], [205, 0.022, 0.7], [410, 0.015, 0.8], [820, 0.009, 0.8]]) });
 SPEC.v6 = car('v6', 0.86, { seed: 17, pipe: pipeOf(1.3, [[112, 0.028, 0.7], [262, 0.020, 0.8], [520, 0.013, 0.8], [990, 0.008, 0.7]]) });
 SPEC.v8 = car('v8', 0.58, { seed: 19, loud: 1.5, pipe: pipeOf(1.7, [[72, 0.040, 0.9], [150, 0.028, 0.9], [330, 0.017, 0.7], [640, 0.010, 0.6]]) });
+// Four big cylinders through a silencer. The clatter is the sudden pressure rise when the spray lights itself.
+SPEC.diesel = { key: 'diesel', fires: evenFire(4), seed: 23, teeth: 104, loud: 1.45, rattle: 1.3, whine: 0.6, body: [[1500, 4, 1], [2500, 5, 0.9], [820, 4, 0.7]], pipe: { length: 1.2, loss: 0.60, dull: 0.50, open: 0.42, box: [[64, 0.040, 0.9], [138, 0.028, 0.8], [290, 0.017, 0.7], [560, 0.010, 0.6]], tail: 0.22 } };
 
 export class Ears {
   constructor(app) {
     const S = (this.S = app.sound), sh = (this.shop = app.shop); this.app = app; this.at = new Map(); this.was = new Map(); this.alarms = true; this.right = V(); this.tmp = V();
     this.m = sh.machines.map((m) => this.hear(m));
     this.hum = new Hum(S); this.grinder = new Motor(S, { whine: 1.3, wind: 0.9, tone: 2600 }); this.genArc = new Texture(S, 'crackle', 'highpass', 500, 0.4, 'tools'); this.genFry = new Texture(S, 'hiss', 'bandpass', 5200, 0.7, 'tools'); this.cord = new Texture(S, 'hiss', 'bandpass', 1500, 1.2, 'tools');
+    this.hum3 = new Hum(S); this.turbo = new Motor(S, { whine: 0.9, wind: 0.9, tone: 3200 }); this.pumpAir = new Motor(S, { whine: 0.8, wind: 0.5, tone: 700 }); this.arc3 = new Texture(S, 'crackle', 'highpass', 500, 0.4, 'tools'); this.bankFan = new Texture(S, 'hiss', 'bandpass', 900, 0.6);
     this.radFan = new Motor(S, { whine: 0.35, wind: 1.1, tone: 900 }); this.cell = [new Motor(S, { whine: 0.6, wind: 0.6 }), new Motor(S, { whine: 0.6, wind: 0.6 }), new Motor(S, { whine: 0.9, wind: 0.25 })];
-    this.sizzle = new Texture(S, 'hiss', 'bandpass', 4800, 0.8, 'tools'); this.benchArc = new Texture(S, 'crackle', 'highpass', 700, 0.4, 'tools'); this.beep = new Beep(S, 2350); this.siren = new Beep(S, 880, 'machines');
+    this.sizzle = new Texture(S, 'hiss', 'bandpass', 4800, 0.8, 'tools'); this.benchArc = new Texture(S, 'crackle', 'highpass', 700, 0.4, 'tools'); this.beep = new Beep(S, 2350); this.siren = new Beep(S, 880, 'machines'); this.horn = new Beep(S, 620, 'machines');
     this.door = new Texture(S, 'rumble', 'lowpass', 900, 0.4, 'tools'); this.doorMotor = new Motor(S, { whine: 0.9, wind: 0.3, tone: 700 }, 'tools'); this.winch = new Motor(S, { whine: 1.1, wind: 0.25, tone: 1500 }, 'tools'); this.roll = new Texture(S, 'rumble', 'bandpass', 520, 0.6, 'tools');
     this.S.warmed = false;
   }
@@ -47,7 +51,7 @@ export class Ears {
     const S = this.S; if (!S.live) { this.stale = true; return; } if (this.stale) { this.stale = false; this.reset(); } if (!S.warmed) { S.warmed = true; S.warm(); }
     this.frameN = (this.frameN || 0) + 1; this.right.setFromMatrixColumn(this.shop.camera.matrixWorld, 0);
     let warn = null; for (const q of this.m) { this.engine(q, dt); this.bench(q, dt); const w = this.fault(q.m); if (w) warn = { w, q }; }
-    this.alarm(warn, dt); this.generator(dt); this.trainer(dt); this.board(dt); this.building(dt);
+    this.alarm(warn, dt); this.generator(dt); this.diesel(dt); this.trainer(dt); this.board(dt); this.building(dt);
   }
 
   // --- engines ----------------------------------------------------------------------------------------------------
@@ -60,8 +64,8 @@ export class Ears {
     if (fired) q.amp += (0.18 + 0.82 * push - q.amp) * min(1, dt * 7); else if (s.cycles !== q.cyc && !(s.ign && s.misfires > 0.02 && s.misfires < 0.9)) q.amp *= 0.35;
     if (s.cycles !== q.cyc) { if (!fired && q.amp > 0.1 && s.ign && rpm > 300) dip = 120 / max(200, rpm); if (s.cyl && fired && rpm > 200) { const lost = s.cyl.filter((c) => !c.out.fired).length; if (lost) dip = ((120 / rpm) * lost) / s.cyl.length; } q.cyc = s.cycles; } if (!turning) q.amp *= 1 - min(1, dt * 6);
     const tight = h.piston && h.head, open = !h.exhaust || !h.plug || !h.head ? 1 : clamp((0.8 - (h.c.exhaust ?? 1)) * 0.6, 0, 0.5), worn = max(w.bearings, w.piston * 0.7), dry = 1 - s.film, metal = clamp(max(0, worn - 0.35) * 0.9 + dry * 0.9, 0, 1) * clamp(rpm / 900, 0, 1);
-    const breath = h.piston ? clamp(s.throttle * 1.2 + 0.12, 0, 1) : 0;
-    q.v.update(turning && rpm > 40 ? { gain: 0.62, at, rpm, dip, rise: 0.02, fall: 0.05, fire: tight ? max(q.amp, 0.13 + 0.07 * breath) : 0.02, load: clamp(push * (0.35 + 0.65 * s.throttle), 0, 1), air: breath * (h.filter ? 0.6 : 1.5), open, knock: metal * (0.4 + 0.6 * push), tick: h.head && h.chain ? 0.6 + 0.9 * w.cams + 0.5 * max(0, 0.8 - h.c.ladder) : 0.15, fan: m.def.ui === 'genset' && h.fan !== 0 ? 1 : 0.06, starter: s.starter && h.flywheel ? 1 : 0 } : { gain: 0, at }, dt);
+    const oily = s.S.diesel, breath = h.piston ? (oily ? 0.35 + 0.35 * push : clamp(s.throttle * 1.2 + 0.12, 0, 1)) : 0;
+    q.v.update(turning && rpm > 40 ? { gain: 0.62, at, rpm, dip, rise: 0.02, fall: 0.05, fire: tight ? max(q.amp, 0.13 + 0.07 * breath) : 0.02, load: clamp(push * (oily ? 1 : 0.35 + 0.65 * s.throttle), 0, 1), air: breath * (h.filter ? 0.6 : 1.5), open, knock: metal * (0.4 + 0.6 * push) + (oily && fired ? 0.16 + 0.10 * push : 0), tick: h.head && h.chain ? 0.6 + 0.9 * w.cams + 0.5 * max(0, 0.8 - h.c.ladder) : 0.15, fan: m.def.ui === 'genset' && h.fan !== 0 ? 1 : oily && h.draught === 1 ? 0.8 : 0.06, starter: s.starter && h.flywheel ? 1 : 0 } : { gain: 0, at }, dt);
     q.steam.update({ gain: turning || s.steam > 0 ? clamp(s.steam * 60, 0, 0.25) : 0, at }, dt);
     // In slow motion or barely turning, every event is heard on its own
     if (turning && rpm > 0.5 && rpm < 230) { const a = q.phi, b = s.phi, over = (d) => (a <= b ? a < d && d <= b : d > a || d <= b), k = clamp((230 - rpm) / 70, 0.1, 1);
@@ -73,6 +77,7 @@ export class Ears {
   fault(m) {
     const s = m.sim, g = m.gen; if (!s.turning || m.paused || s.rpm < 500) return null;
     if (m.def.ui !== 'genset') { if (s.running && s.oilP < 4e4) return 'No oil pressure. Stop the engine.'; if (s.Tc > 380) return 'The coolant is boiling. Stop the engine.'; if (s.coolant < s.S.coolant * 0.12 && s.Tw > 420) return 'There is no coolant and the engine is overheating. Stop it.'; }
+    if (m.def.ui === 'diesel') { if (g.Tw > 428) return 'The alternator is overheating. Take some load off.'; if (g.source === 'gen' && !g.tripped && g.out.i > DRATED.amps * 1.12) return 'Overload. Take some load off before the breaker trips.'; return null; }
     if (g) { if (g.Tw > 388) return 'The alternator is overheating. Take some load off.'; if (g.B.on && g.out.i > RATED.amps * 1.12) return 'Overload. Take some load off before the breaker trips.'; } return null;
   }
   // Two beeps, five times over, then only a reminder now and then.
@@ -106,6 +111,16 @@ export class Ears {
     // Recoil starter: pawls click over the cup, the cord whips back
     const c = g.pull, v = c ? (c.back ? 2.6 : clamp(s.w * 0.055, 0, 4.2)) : 0; this.cord.update({ gain: c ? (c.back ? 0.10 : 0.05 + v * 0.055) : 0, at, f: 700 + v * 520 }, dt);
     if (c) { if (!this.pulled) S.play('engage', { at, gain: 0.5, rate: 1.4 }); if (abs(c.x - (this.cordX || 0)) > (c.back ? 0.10 : 0.055)) { this.cordX = c.x; S.play('ratchet', { at, gain: c.back ? 0.16 : 0.22, rate: 0.8 }); } } else if (this.pulled) { S.play('switch', { at, gain: 0.5, rate: 0.8 }); this.cordX = 0; } this.pulled = !!c;
+  }
+
+  // The big one: hum of three phases, the turbo's whistle, the contactors slamming over, and its own horn when it shuts down
+  diesel(dt) {
+    const m = this.shop.diesel, g = m.gen, s = m.sim, S = this.S, at = this.place(m.root), sw = this.place('d-ats'), bank = this.place('d-bank'), rate = m.paused ? 0 : m.rate, i = g.out.i;
+    this.hum3.update({ gain: rate && g.hz > 8 && g.hw.rotor && g.hw.stator ? clamp((g.flux || 0) * 0.030 + (g.source === 'gen' ? i * 0.0028 : 0), 0, 0.30) : 0, at, hz: g.hz * rate, strain: clamp(i / DRATED.amps - 0.7, 0, 1.4) * 0.35 }, dt);
+    this.turbo.update({ gain: rate ? 0.16 * clamp(s.Nt / 9000, 0, 1) ** 1.6 : 0, at, hz: (s.Nt / 6.283) * rate, rise: 0.15, fall: 0.25 }, dt); this.pumpAir.update({ gain: rate ? 0.42 * clamp(g.motor.w / 150, 0, 1) ** 1.4 : 0, at: this.place('compressor'), hz: (g.motor.w / 6.283) * 2 * rate }, dt);
+    this.arc3.update({ gain: rate && g.arc > 0 ? 0.6 : 0, at: bank, rise: 0.003, fall: 0.03 }, dt); this.bankFan.update({ gain: rate && m.bankKw > 0.5 ? 0.05 + 0.10 * clamp(m.bankKw / 60, 0, 1) : 0, at: bank, rise: 0.4, fall: 0.8 }, dt);
+    if (this.edge('d3s', g.source)) S.play('relay', { at: sw, gain: g.source === 'gap' ? 1.1 : 1.4, rate: 0.55 }); if (this.edge('d3b', g.tripped)) S.play('breaker', { at, gain: g.tripped ? 1.2 : 0.7, rate: 0.8 }); if (this.edge('d3c', g.motor.on)) S.play('relay', { at: this.place('compressor'), gain: 0.6, rate: 0.7 }); if (this.edge('d3e', g.estop)) S.play('switch', { at, gain: 0.8, rate: 0.7 });
+    const al = g.brain && g.alarm && this.alarms; this.hornT = al ? (this.hornT ?? 0) + dt : undefined; const T = this.hornT ?? 0; this.horn.update({ gain: al && !m.paused && (T < 6 ? T % 0.8 < 0.4 : (T - 6) % 10 < 0.3) ? 0.07 : 0, at, rise: 0.004, fall: 0.006 }, dt);
   }
 
   // --- circuits -------------------------------------------------------------------------------------------------------

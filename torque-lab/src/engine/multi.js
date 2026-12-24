@@ -20,7 +20,7 @@ export const CARS = {
 // The generator's diesel: the car engine's proportions at 1.2 times the size, a flat roofed chamber, a bowl in the piston and a turbocharger.
 const big = (S, k) => ({ ...S, bore: S.bore * k, stroke: S.stroke * k, rod: S.rod * k, gasket: S.gasket * k, squish: S.squish * k, dome: S.dome * k, gap: S.gap * k, valve: { ...S.valve, x: S.valve.x * k, rI: S.valve.rI * k, rE: S.valve.rE * k, lift: S.valve.lift * k }, cam: { ...S.cam, base: S.cam.base * k, a2: S.cam.a2 * k, a1: S.cam.a1 * k }, area: k * k });
 export const DSCALE = 1.2;
-export const DIESEL = { ...big(car({ name: 'Diesel', off: [0, 540, 180, 360], bank: [0, 0, 0, 0], lean: [0] }), DSCALE), diesel: true, ratio: 17.2, inject: 9, spray: 20, shot: 9.6e-5, size: 6.5, idleK: 1, throat: 3.2e-3, plenum: 5e-3, ports: { I: 9.5e-4, E: 7.1e-4 }, runA: 1.4e-3, runL: 0.20, runV: 3.2e-4, recip: 1.35, inertia: 0.10, flywheel: 0.55, crankT: 420, tank: 60, oil: 9, coolant: 14, idle: 850, limit: 2000, governed: true,
+export const DIESEL = { ...big(car({ key: 'diesel', name: 'Diesel generator', off: [0, 540, 180, 360], bank: [0, 0, 0, 0], lean: [0] }), DSCALE), diesel: true, ratio: 17.2, inject: 9, spray: 20, shot: 9.6e-5, size: 6.5, idleK: 1, throat: 3.2e-3, plenum: 5e-3, ports: { I: 9.5e-4, E: 7.1e-4 }, runA: 1.4e-3, runL: 0.20, runV: 3.2e-4, recip: 1.35, inertia: 0.10, flywheel: 1.15, crankT: 420, tank: 60, oil: 9, coolant: 14, idle: 850, limit: 2000, governed: true,
   drag: { ring: 260, pin: 0.034, oil: 1.1, train: 2.2, chain: 0.8 }, mount: { m: 520, k: 2.2e6, c: 9000, J: 24, kr: 60000, cr: 420 }, turbo: { choke: 0.12, lift: 6.5e-9, gate: 0.85e5, drag: 4.2e-12, J: 4.5e-5 } };
 export const order = (S) => S.off.map((o, i) => [o, i + 1]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 
@@ -72,7 +72,7 @@ export class MultiSim extends EngineSim {
     }
     const bearing = mu * (load + 60 * S.n) * S.drag.pin + S.drag.oil * visc(this.To - 273) * abs(w) * (0.4 + 0.6 * this.film) * (1 - 0.4 * h.w.bearings), chains = this.bankHw.reduce((q, b) => q + (b.chain ? 1 : 0), 0);
     let Tf = ring + bearing + (S.drag.chain * chains) / S.lean.length + (h.oilPump ? 3.2e-7 * S.n * 0.6 * this.oilP : 0) + (h.waterPump && h.belt ? 8e-6 * w * w : 0) + S.drag.train + (this.jam ? this.jam * S.n * 0.5 : 0);
-    const Ts = this.starter && h.starter && h.flywheel && w < 32 ? S.crankT * (1 - w / 32) : 0, Tb = (h.flywheel ? this.brake * tanh(w / 6) : 0) + (this.load ? this.load(w, dt) : 0), df = (Tf / J) * dt;
+    const Ts = this.starter && h.starter && h.flywheel && w < 32 ? S.crankT * (this.crankK ?? 1) * (1 - w / 32) : 0, Tb = (h.flywheel ? this.brake * tanh(w / 6) : 0) + (this.load ? this.load(w, dt) : 0), df = (Tf / J) * dt;
     let q = w + ((Ti - Tin + Ts - Tb) / J) * dt; q = abs(q) <= df ? 0 : q - Math.sign(q) * df;
     if (q === 0 && w !== 0 && this.jam > 5) this.seize('bearings', this.film < 0.5 ? 'Seized. With no oil film the bearings ran dry, dragged the crank to a stop and welded themselves to it.' : 'Seized. The oil got so hot that it thinned to nothing, and the bearings dragged the crank to a stop and welded themselves to it.');
     if (this.seized) q = 0; const dphi = (((w + q) / 2) * dt) / RAD; this.w = q;

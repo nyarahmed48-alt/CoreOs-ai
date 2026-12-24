@@ -5,7 +5,7 @@ import { MAT } from '../core/materials.js';
 import { canvasTexture } from '../core/textures.js';
 import { Drive, Hoist, Iron } from '../core/sim.js';
 import { num } from '../core/store.js';
-import { buildRoom, buildFixtures, DOOR } from './room.js';
+import { buildRoom, buildFixtures, DOOR, PARTS_MAT } from './room.js';
 import * as F from './furniture.js';
 import * as T from './tools.js';
 import { Single } from '../engine/single.js';
@@ -14,6 +14,7 @@ import { Wiring } from '../electric/wiring.js';
 import { Multi } from '../engine/multi3d.js';
 import { CARS } from '../engine/multi.js';
 import { Portable } from '../generator/portable.js';
+import { DieselSet } from '../generator/diesel3d.js';
 import { buildBlock, buildCrank, buildFlywheel, addPistonRod, I4 } from './parts.js';
 
 const deg = (d) => (d * PI) / 180;
@@ -46,6 +47,7 @@ export class Workshop {
       ['Building the test engine', () => this.engineBench()],
       ['Wiring up the generator', () => this.generatorBench()],
       ['Lowering in the car engine', () => this.carBench()],
+      ['Craning in the diesel generator', () => this.plantRoom()],
       ['Hanging the circuit trainer', () => { this.trainer = new Trainer(this, -2.45, 1.46, 4.455, PI); }],
       ['Fitting the wiring board', () => { this.wiring = new Wiring(this, 0.35, 1.48, 4.455, PI); }],
       ['Rigging the hoist and door', () => this.lifting()],
@@ -192,7 +194,7 @@ export class Workshop {
       ],
     });
     this.drawIron();
-    this.item('stool', this.place(F.buildStool(), -4.62, 0, -0.72, 0.4), {
+    this.item('stool', this.place(F.buildStool(), -4.66, 0, 0.34, 0.4), {
       name: 'Workshop stool', kind: 'Furniture', text: 'Five castors rather than four: with five, the stool stays put when your weight shifts between two of them.',
       facts: [['Seat height', '670 mm']], view: { th: 0.9, ph: 1.2, fit: 0.5 },
     });
@@ -309,6 +311,12 @@ export class Workshop {
     b.build(g); g.add(contactPatch(W + 0.3, D + 0.3)); this.item('carbench', this.place(g, x, 0, z), { name: 'Car engine bench', kind: 'Bench', text: 'Room for one car engine and every piece of it. Swap between an inline-4, a V6 and a V8 in the Run tab. Each one stays exactly as you left it.', facts: [['Top', 'Steel plate'], ['Working height', '720 mm']], view: { t: V(x, H + 0.12, z), th: 0.10, ph: 0.95, fit: 0.92, wide: 1.72 }, big: true });
     const ex = x - W / 2 + 0.50; this.carAt = { x: ex, z: z + 0.10, top: H, up: 0.24, mat: { x0: W - 0.50 - mat - 0.015 + 0.01, x1: W - 0.50 - 0.02, z0: -D / 2 - 0.10 + 0.02, z1: D / 2 - 0.10 - 0.02 } }; this.garage = {}; this.setCar('i4');
   }
+  // The big generator stands on the floor, with a ribbed mat beside it for everything that comes off.
+  plantRoom() {
+    const x = -4.15, z = -0.95, { x: cx, z: cz, w, d } = PARTS_MAT, g = new THREE.Group(), b = new Builder(); b.add(rbox(w, 0.006, d, 0.002), 'mat', 0, 0.003, 0); b.build(g);
+    this.item('d-pad', this.place(g, cx, 0, cz), { name: 'Parts mat', kind: 'Workholding', text: 'Ribbed rubber on the floor beside the diesel generator. Each part you take off goes to its own place here.', facts: [['Size', '2.8 × 1.9 m']], view: { t: V(-2.9, 0.25, cz), th: 0.12, ph: 0.85, fit: 1.05, wide: 2.0 }, big: true });
+    this.diesel = new DieselSet(this, { x, z, top: 0, up: 0.432, mat: { x0: (cx - w / 2 + 0.02 - x) / 1.2, x1: (cx + w / 2 - 0.02 - x) / 1.2, z0: (cz - d / 2 + 0.02 - z) / 1.2, z1: (cz + d / 2 - 0.02 - z) / 1.2 } }); this.machines.push(this.diesel); this.benchOf['d-pad'] = this.diesel;
+  }
   setCar(key, data) {
     const was = this.car; if (was?.key === key && data === undefined) return was; if (was) { if (data === undefined) this.garage[was.key] = was.state(); was.stopNow(); this.onSwap?.(was); was.dispose(); }
     const m = new Multi(this, this.carAt, CARS[key], 'c'); m.key = key; this.car = m; this.benchOf.carbench = m; const i = this.machines.indexOf(was); if (i < 0) this.machines.push(m); else this.machines[i] = m;
@@ -390,7 +398,8 @@ export class Workshop {
     });
     this.item('compressor', this.place(F.buildCompressor(), -4.55, 0, -3.45), {
       name: 'Air compressor', kind: 'Shop equipment', text: 'Two finned cylinders in a V pump air into the green receiver. Compressing air heats it, which is why the heads are finned and the outlet pipe is copper: both shed heat before the air reaches the tank.',
-      facts: [['Receiver', '100 litres'], ['Working pressure', '8 bar']], view: { th: 0.35, ph: 1.22, fit: 0.72 },
+      facts: [['Receiver', '100 litres'], ['Working pressure', '8 bar'], ['Supply', '400 V, from the transfer switch']],
+      controls: [{ type: 'toggle', id: 'on', label: 'Switched on', get: () => this.diesel.gen.motor.want, set: (v) => { this.diesel.gen.motor.want = v; this.diesel.gen.poke(); this.onTouch?.(); } }, { type: 'readout', label: 'Pressure', get: () => `${this.diesel.gen.motor.bar.toFixed(1)} bar` }, { type: 'readout', label: 'Motor', get: () => `${Math.round(this.diesel.gen.motor.w * 9.549)} rpm` }], view: { th: 0.35, ph: 1.22, fit: 0.72 },
     });
     this.item('drums', this.place(F.buildDrums(), 4.35, 0, -3.42, -0.15), {
       name: 'Oil drums', kind: 'Stock', text: 'Fresh engine oil in the blue drum with a lever pump, waste oil in the grey one. The rolled hoops stiffen the thin steel wall and give the drum something to roll on.',
@@ -422,11 +431,14 @@ export class Workshop {
     this.lightsOn = over; this.benchOn = bench;
     this.applyLights(); this.relight = 1; this.changed.add('lights');
   }
+  // The whole workshop runs off the transfer switch: lose both supplies and it goes dark.
+  // While its mains contactor is out on the mat, a bypass link keeps the lights on.
+  get live() { const g = this.diesel?.gen; return !g || g.powered || (g.mains && !g.hw.kn); }
   applyLights() {
-    const L = this.lights, o = this.lightsOn ? 1 : 0, open = this.door ? this.door.drive.x : 0;
+    const L = this.lights, o = this.lightsOn && this.live ? 1 : 0, open = this.door ? this.door.drive.x : 0;
     MAT.tube.emissiveIntensity = 7 * o + 0.02;
-    MAT.benchTube.emissiveIntensity = this.benchOn ? 7 : 0.02;
-    L.key.intensity = 1.7 * o; L.pools.forEach((p) => (p.intensity = 9 * o)); L.bench.forEach((p) => (p.intensity = this.benchOn ? 6 : 0));
+    const bn = this.benchOn && this.live; MAT.benchTube.emissiveIntensity = bn ? 7 : 0.02;
+    L.key.intensity = 1.7 * o; L.pools.forEach((p) => (p.intensity = 9 * o)); L.bench.forEach((p) => (p.intensity = bn ? 6 : 0));
     L.sun.intensity = 5.5 * Math.min(1, open * 1.6);
   }
 
@@ -439,6 +451,7 @@ export class Workshop {
   // Applies the simulation state to the scene. Returns { move, shadow, read } so the loop only draws when needed.
   frame(alpha, dt = 1 / 60) {
     let move = false, shadow = false; for (const m of this.machines) { const f = m.frame(alpha, dt); move ||= f.move; shadow ||= f.shadow; } if (this.trainer.frame(dt)) move = true; if (this.wiring.frame(dt)) move = true;
+    if (this.live !== this.wasLive) { this.wasLive = this.live; this.applyLights(); this.relight = 1; move = shadow = true; }
     const H = this.hoist;
     if (H.moving) { this.poseHoist(alpha); move = shadow = true; }
     const d = this.door.drive;
@@ -511,7 +524,7 @@ export class Workshop {
   // --- save data ---------------------------------------------------------------
   state() {
     return {
-      engine: this.engine.state(), gen: this.gen.state(), car: { key: this.car.key, garage: { ...this.garage, [this.car.key]: this.car.state() } }, trainer: this.trainer.state(), wiring: this.wiring.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
+      engine: this.engine.state(), gen: this.gen.state(), diesel: this.diesel.state(), car: { key: this.car.key, garage: { ...this.garage, [this.car.key]: this.car.state() } }, trainer: this.trainer.state(), wiring: this.wiring.state(), turn: +((this.standRig.drive.target * 180) / PI).toFixed(1), jaw: +(this.vice.drive.target * 1000).toFixed(1), crank: +(((this.crank.drive.target - 0.9) * 180) / PI).toFixed(1),
       hoist: [+this.hoist.trolley.x.toFixed(3), +this.hoist.chain.x.toFixed(3)], door: this.door.drive.target > 0.5 ? 1 : 0,
       drawers: this.chest.drives.map((d) => (d.target > 0.1 ? 1 : 0)), lights: [this.lightsOn, this.benchOn], iron: [this.iron.on, this.iron.set],
       hidden: [...this.items.values()].filter((i) => !i.group.visible).map((i) => i.id),
@@ -535,7 +548,7 @@ export class Workshop {
     this.iron.on = ir[0] === true; this.iron.set = num(ir[1], 200, 450, 350); this.drawIron();
     const hid = Array.isArray(s.hidden) ? s.hidden : [];
     for (const i of this.items.values()) i.group.visible = !hid.includes(i.id);
-    this.engine.restore(s.engine); this.gen.restore(s.gen); { const c = s.car && typeof s.car === 'object' ? s.car : {}, G = c.garage && typeof c.garage === 'object' ? c.garage : {}, key = Object.hasOwn(CARS, c.key) ? c.key : 'i4'; this.garage = {}; for (const k of Object.keys(CARS)) if (G[k] && typeof G[k] === 'object') this.garage[k] = G[k]; this.car = this.setCar(key, this.garage[key] ?? null); } this.trainer.restore(s.trainer); this.wiring.restore(s.wiring);
+    this.engine.restore(s.engine); this.gen.restore(s.gen); this.diesel.restore(s.diesel); { const c = s.car && typeof s.car === 'object' ? s.car : {}, G = c.garage && typeof c.garage === 'object' ? c.garage : {}, key = Object.hasOwn(CARS, c.key) ? c.key : 'i4'; this.garage = {}; for (const k of Object.keys(CARS)) if (G[k] && typeof G[k] === 'object') this.garage[k] = G[k]; this.car = this.setCar(key, this.garage[key] ?? null); } this.trainer.restore(s.trainer); this.wiring.restore(s.wiring);
     this.applyLights();
   }
 }
