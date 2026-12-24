@@ -19,9 +19,10 @@ three.js is pinned because later releases removed the WebGL ambient-occlusion pa
     node torque-lab/test/circuit.mjs
     node torque-lab/test/generator.mjs
     node torque-lab/test/wiring.mjs
+    node torque-lab/test/sound.mjs
 
 These run the engine, circuit, generator and wiring simulations without a browser and check them against geometry, energy,
-Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run: `run`, `load`, `fault` or `heat`.
+Kirchhoff's laws and fault behaviour. `sound.mjs` checks the generated sound samples. `generator.mjs` also takes one part to run: `run`, `load`, `fault` or `heat`.
 
 ## Stages
 
@@ -33,7 +34,7 @@ Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run
 6. Tech bench and logic blocks
 7. Sandbox
 8. Lessons, career and challenges
-9. Sound, polish, optimisation
+9. **Sound done early;** polish and optimisation still to come
 
 ## Source map
 
@@ -55,6 +56,9 @@ Kirchhoff's laws and fault behaviour. `generator.mjs` also takes one part to run
 | `src/electric/harness.js` | The wiring board as a circuit: parts, wires that heat and melt, multimeter, example circuits, hidden faults. No three.js |
 | `src/electric/wiring.js`, `rope.js` | The wiring board in 3D: dragging wires and probes, flexible cables, current flow, smoke and sparks |
 | `src/electric/schematic.js` | Routes the live circuit diagram |
+| `src/sound/waves.js` | Every sound sample, worked out in code. No audio API |
+| `src/sound/sound.js` | Web Audio player: volumes, room echo, and the looping engine, motor and hum voices |
+| `src/sound/ears.js` | Reads the simulations each frame and decides what is heard |
 | `src/generator/genset.js` | Generator simulation: engine, governor, alternator, regulator, breaker, loads. No three.js |
 | `src/generator/portable.js`, `portableParts.js`, `portableEffects.js`, `loadBoard.js` | The generator as a machine, its 60 parts, its effects, and what it powers |
 | `src/ui/` | Interface and styles; `deck.js` is the machine panel, `genPanel.js` its generator tabs, `wirePanel.js` the wiring board's tabs and diagram |

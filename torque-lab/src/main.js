@@ -9,6 +9,8 @@ import { store, num } from './core/store.js';
 import { Picker, Highlighter, LAYER, itemBox, surfacePoint } from './core/select.js';
 import { Workshop } from './world/workshop.js';
 import { UI } from './ui/ui.js';
+import { Sound, LEVELS } from './sound/sound.js';
+import { Ears } from './sound/ears.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const canvas = document.getElementById('view');
@@ -23,8 +25,9 @@ class App {
     this.settings = {
       quality: ['auto', 'low', 'medium', 'high', 'ultra'].includes(s.quality) ? s.quality : 'auto',
       cinematic: typeof s.cinematic === 'boolean' ? s.cinematic : !calm, callouts: s.callouts !== false, fps: s.fps === true, speed: num(s.speed, 0.4, 2, 1),
+      sound: s.sound !== false, alarms: s.alarms !== false, volume: num(s.volume, 0, 1, LEVELS.volume), machines: num(s.machines, 0, 1, LEVELS.machines), tools: num(s.tools, 0, 1, LEVELS.tools),
     };
-    this.saved = data;
+    this.saved = data; this.sound = new Sound(); this.sound.on = this.settings.sound; this.sound.setLevels({ volume: this.settings.volume, machines: this.settings.machines, tools: this.settings.tools });
     this.scene = new THREE.Scene();
     this.rig = new CameraRig();
     this.rig.cinematic = this.settings.cinematic; this.rig.speed = this.settings.speed;
@@ -61,6 +64,7 @@ class App {
     this.bake(2);
     bar.style.width = '96%'; await breathe();
 
+    this.ears = new Ears(this); this.ears.alarms = this.settings.alarms;
     this.ui = new UI(this);
     this.resize(); this.ui.measure();
     Object.assign(this.rig.insetNow, this.rig.inset);
@@ -88,9 +92,11 @@ class App {
     addEventListener('resize', () => this.resize());
     window.visualViewport?.addEventListener('resize', () => this.resize());
     addEventListener('keydown', (e) => this.key(e));
-    addEventListener('pagehide', () => this.save());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); else { this.last = 0; this.poke(); } });
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.save(); window.TL_FAIL('The graphics driver stopped', 'Your device reset its 3D graphics, usually to free memory. Your layout is saved. Try again to carry on.'); });
+    for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (!this.sound.live) this.sound.wake(); }, { capture: true, passive: true });
+    document.addEventListener('change', (e) => { if (e.target.matches?.('input[type=checkbox],input[type=radio]')) this.ears.ui('switch'); }); document.addEventListener('click', (e) => { if (e.target.closest?.('button')) this.ears.ui('tap'); });
+    addEventListener('pagehide', () => { this.save(); this.sound.rest(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); this.sound.rest(); } else { this.last = 0; this.poke(); if (this.sound.ctx) this.sound.wake(); } });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.sound.rest(); this.save(); window.TL_FAIL('The graphics driver stopped', 'Your device reset its 3D graphics, usually to free memory. Your layout is saved. Try again to carry on.'); });
 
     this.view.render();
     bar.style.width = '100%'; boot.classList.add('done'); setTimeout(() => { boot.hidden = !this.lost; }, 550);
@@ -106,7 +112,7 @@ class App {
     this.acc += dt;
     while (this.acc >= STEP) { this.shop.step(STEP); this.acc -= STEP; }
     const f = this.shop.frame(this.acc / STEP, dt);
-    this.ui.deck.anim?.();
+    this.ui.deck.anim?.(); this.ears.frame(dt);
     if (this.keys) this.driveKeys(dt);
     const cam = this.rig.update(dt);
     if (this.hoverAt) { this.checkHover(...this.hoverAt); this.hoverAt = null; }
@@ -248,6 +254,7 @@ class App {
     if (low === 'f' && this.selected) this.focus(this.selected);
     else if (low === 'h') { if (e.shiftKey) this.showAll(); else if (this.selected) this.hide(this.selected); }
     else if (k === ']') this.cycle(1); else if (k === '[') this.cycle(-1);
+    else if (low === 'm') this.setSetting('sound', !this.settings.sound);
     else if (k === '?') this.ui.open(document.getElementById('help'));
     else if (!this.ui.deck.box.hidden && k === ' ' && (e.target === canvas || e.target === document.body)) { const m = this.shop.active; m.paused = !m.paused; e.preventDefault(); this.ui.deck.refresh(true); this.touched(); }
     else if (!this.ui.deck.box.hidden && (k === ',' || k === '.')) { this.shop.active.turnBy(k === '.' ? 1 : -1); this.touched(); }
@@ -268,12 +275,15 @@ class App {
     if (k === 'quality') { this.view.setMode(v); this.resize(); }
     if (k === 'cinematic') this.rig.cinematic = v;
     if (k === 'speed') this.rig.speed = v;
+    if (k === 'sound') { this.sound.setOn(v); this.ui.soundNote(); }
+    if (k === 'alarms') this.ears.alarms = v;
+    if (k === 'volume' || k === 'machines' || k === 'tools') this.sound.setLevels({ [k]: v });
     if (k === 'fps') document.getElementById('fps').hidden = !v;
     this.touched();
   }
   queueSave() { clearTimeout(this.saveT); this.saveT = setTimeout(() => this.save(), 600); }
   save() { clearTimeout(this.saveT); store.save({ v: 1, settings: this.settings, workshop: this.shop.state(), view: this.rig.save() }); }
-  resetWorkshop() { this.select(null); this.shop.restore({}); this.bake(1); this.goView(0); this.save(); this.ui.notice('Workshop reset.'); }
+  resetWorkshop() { this.select(null); this.shop.restore({}); this.ears.reset(); this.bake(1); this.goView(0); this.save(); this.ui.notice('Workshop reset.'); }
   eraseAll() { store.erase(); clearTimeout(this.saveT); location.reload(); }
 }
 

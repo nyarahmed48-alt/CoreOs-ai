@@ -18,6 +18,7 @@ export class UI {
     $('sheet-close').onclick = () => app.select(null);
     $('sheet-fold').onclick = () => this.fold(!this.folded);
     $('btn-settings').onclick = () => this.openSettings();
+    $('btn-sound').onclick = () => app.setSetting('sound', !app.settings.sound);
     $('btn-help').onclick = () => this.open($('help'));
     for (const d of document.querySelectorAll('dialog')) {
       d.querySelector('[data-close]').onclick = () => d.close();
@@ -174,8 +175,11 @@ export class UI {
       i.onchange = () => { a.setSetting('quality', v); this.qualityNote(); };
       seg.append(el('label', {}, i, el('span', { textContent: t })));
     }
-    const rows = $('set-rows');
+    let rows = $('sound-rows');
     const toggle = (key, label) => { const i = el('input', { type: 'checkbox', checked: S[key] }); i.setAttribute('role', 'switch'); i.onchange = () => a.setSetting(key, i.checked); rows.append(el('label', { className: 'switch' }, el('span', { textContent: label }), i, el('i'))); };
+    const level = (key, label) => { const o = el('output'), r = el('input', { type: 'range', id: 'lv-' + key, min: 0, max: 100, step: 5, value: Math.round(S[key] * 100) }), show = () => { o.textContent = r.value + '%'; }; show(); r.oninput = () => { a.setSetting(key, r.value / 100); show(); }; r.onchange = () => { if (key !== 'machines') a.ears.ui('switch'); }; rows.append(el('div', { className: 'ctl slide' }, el('div', { className: 'lab' }, el('label', { htmlFor: r.id, textContent: label }), o), r)); };
+    toggle('sound', 'Play sound'); this.soundBox = rows.querySelector('input'); level('volume', 'Volume'); level('machines', 'Engines and motors'); level('tools', 'Tools, switches and sparks'); toggle('alarms', 'Warning beeps'); this.soundNote();
+    rows = $('set-rows');
     toggle('cinematic', 'Smooth camera moves'); toggle('callouts', 'Pointer line to selected part'); toggle('fps', 'Show frame rate');
     const out = el('output'), r = el('input', { type: 'range', id: 'sens', min: 40, max: 200, step: 5, value: S.speed * 100 });
     const lab = () => { out.textContent = r.value + '%'; }; lab();
@@ -192,7 +196,11 @@ export class UI {
       arm('Erase saved data', 'Tap again to erase', () => a.eraseAll()),
     );
   }
-  openSettings() { this.qualityNote(); this.saveNote(); this.open($('settings')); }
+  soundNote() {
+    const a = this.app, on = a.settings.sound, b = $('btn-sound'), can = a.sound.can; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('off', !on); b.title = on ? 'Mute (M)' : 'Turn sound on (M)'; b.hidden = !can; this.soundBox.checked = on; for (const i of $('sound-rows').querySelectorAll('input')) if (i !== this.soundBox) i.disabled = !on;
+    $('sound-note').textContent = !can ? 'This browser cannot play the game\'s sound.' : 'On an iPhone or iPad, the silent switch also mutes the game.';
+  }
+  openSettings() { this.soundNote(); this.qualityNote(); this.saveNote(); this.open($('settings')); }
   qualityNote() {
     const v = this.app.view, n = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' }[v.level];
     const what = { low: 'Shadows only. Best for older phones.', medium: 'Adds bloom and sunlight shadows.', high: 'Adds ambient occlusion and sharper shadows.', ultra: 'Highest resolution and shadow detail.' }[v.level];
