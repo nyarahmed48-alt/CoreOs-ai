@@ -19,7 +19,7 @@ export class Cable extends Resistor {
   get g() { return GAUGES[this.gauge]; } get r() { return max(2e-4, ((0.0172 * this.len) / this.g.mm) * (1 + 0.0039 * (this.T - 293))); }
   law() { this.G = this.burnt ? 1e-9 : 1 / this.r; this.J = 0; }
   after(h) {
-    const A = this.g.mm, L = this.len, air = this.w.T, k = L * (0.07 + 0.055 * sqrt(A)), C = L * (5 * A + 3); this.T += ((this.p - k * (this.T - air)) * h * this.w.heat) / C; this.T = clamp(this.T, 200, 1500); this.Irms = (this.Irms || 0) + (this.i * this.i - (this.Irms || 0)) * min(1, h / 0.08);
+    const A = this.g.mm, L = this.len, air = this.w.T, k = L * (0.07 + 0.055 * sqrt(A)), C = L * (5 * A + 3); this.T += ((this.p - k * (this.T - air)) * h * this.w.heat) / C; this.T = clamp(this.T, 200, 1500); this.Irms = (this.Irms || 0) + (this.i * this.i - (this.Irms || 0)) * min(1, h / 0.08); this.Idc = (this.Idc || 0) + (this.i - (this.Idc || 0)) * min(1, h / 0.08);
     if (this.T > 470) this.char = min(1, this.char + ((this.T - 470) / 300) * h * 4); if (!this.w.env.damage) { this.T = min(this.T, 420); return; } if (this.T > 1300 && !this.burnt) { this.burnt = true; this.w.changed = true; this.w.bang(this); this.w.onEvent(`A ${A} mm² cable melted through. It was carrying far more than ${this.g.max} A.`, this); }
   }
   get amps() { return sqrt(this.Irms || 0); } get smoke() { return clamp((this.T - 393) / 120, 0, 1) * (1 - 0.6 * this.char); } get over() { return this.amps > this.g.max * 1.05; }
