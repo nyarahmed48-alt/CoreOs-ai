@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#36474a">
+<meta name="description" content="My real bookshelf, as an app that works offline.">
+<title>My Shelf</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23fffaf0'/%3E%3Cpath d='M6 7h5v18H6z' fill='%23b8281f'/%3E%3Cpath d='M12 10h4v15h-4z' fill='%231c4f9c'/%3E%3Cpath d='M17 6h5v19h-5z' fill='%23e6b422'/%3E%3Cpath d='M23 11h3v14h-3z' fill='%232f7a4f'/%3E%3C/svg%3E">
+<style>
+:root{
+  --wall:#36474a; --wall-deep:#26363a; --lamp:#f3b562;
+  --board:#fffcf5; --board-2:#f0e7d8; --ink:#2b2a2e; --ink-2:#5d5852; --line:#d9cdba;
+  --ivy:#28593f; --ribbon:#b01f3c; --danger:#9e1f1f; --focus:#0b57d0;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;
+  --sans:"Avenir Next",Seravek,"Gill Sans Nova","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --arabic:"Geeza Pro","Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",Tahoma,"DejaVu Sans",Arial,sans-serif;
+  --nav:62px; --safe:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--wall-deep)}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:16px/1.45 var(--sans);
+  background:radial-gradient(90vw 60vh at 22% 4%,rgba(243,181,98,.36),rgba(243,181,98,0) 70%),linear-gradient(var(--wall),var(--wall-deep));
+  background-attachment:fixed}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--focus)}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[dir=rtl]{font-family:var(--arabic)}
+.ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ico.fill{fill:currentColor;stroke:none}
+
+/* ---------- Top bar and navigation ---------- */
+.top{display:flex;align-items:center;gap:8px;padding:10px 14px 4px;color:#fff8ea;max-width:1180px;margin:auto}
+.top h1{font:600 25px/1.1 var(--serif);margin-right:auto}
+.quiet{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border-radius:8px;border:1px solid rgba(255,248,234,.4);background:rgba(20,30,32,.35);color:#fff8ea}
+.quiet.sq{width:44px;padding:0}
+.quiet[aria-pressed=true]{background:#fff8ea;color:var(--ink)}
+nav{position:fixed;z-index:30;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:var(--safe);
+  background:linear-gradient(var(--board),var(--board-2));box-shadow:0 -1px 0 #fff,0 -8px 20px rgba(15,20,20,.35)}
+nav a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:var(--nav);font-size:12.5px;color:var(--ink-2);text-decoration:none;white-space:nowrap}
+nav a[aria-current]{color:var(--ink);font-weight:700}
+nav a[aria-current]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;background:var(--ivy);border-radius:0 0 3px 3px}
+nav a:focus-visible{outline-color:var(--focus);outline-offset:-4px;box-shadow:none}
+.num{position:absolute;top:5px;left:calc(50% + 9px);min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ribbon);color:#fff;font:700 11px/18px var(--sans);text-align:center}
+main{max-width:1180px;margin:auto;padding:0 12px calc(var(--nav) + var(--safe) + 24px)}
+body.selecting main{padding-bottom:calc(var(--nav) + var(--safe) + 160px)}
+main:focus{outline:none;box-shadow:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px;margin:4px 2px 8px;color:#fff8ea}
+.bar .grow{margin-right:auto}
+.bar h2{font:600 20px/1.2 var(--serif)}
+.switch{display:inline-flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}
+.switch input{appearance:none;width:42px;height:24px;margin:0;border-radius:12px;background:rgba(10,18,20,.6);border:1px solid rgba(255,248,234,.65);position:relative;cursor:pointer;transition:background .15s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff8ea;transition:translate .15s}
+.switch input:checked{background:#d9971c}
+.switch input:checked::after{translate:18px 0}
+.hint{margin:0 2px 10px;color:#fff8ea;font-size:15px}
+#banner{max-width:1156px;margin:8px auto 0;padding:12px 14px;border-left:6px solid var(--ribbon);background:#fff3ea;color:var(--ink)}
+#banner.wrap{margin-inline:12px}
+#banner p{margin-bottom:8px}
+
+/* ---------- Furniture ---------- */
+.unit{--b:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--b);padding:var(--b);position:relative;
+  background:linear-gradient(105deg,#fffefa,#fbf5e9 55%,#eadfcd);border-radius:3px;margin:0 auto;
+  box-shadow:0 0 0 1px rgba(90,65,35,.25),0 26px 40px -8px rgba(5,12,14,.65),0 6px 10px rgba(5,12,14,.35)}
+.cube{position:relative;container-type:inline-size;min-width:0;
+  background:radial-gradient(120% 90% at 30% 25%,#f6e8cf,#e0cbab 75%,#cdb592);
+  box-shadow:0 0 0 1px rgba(120,90,50,.22),0 1px 0 1px #fff}
+.cube::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
+  box-shadow:inset 0 .55em .9em -.2em rgba(70,42,12,.5),inset .4em 0 .7em -.35em rgba(70,42,12,.42),inset -.4em 0 .7em -.35em rgba(70,42,12,.42)}
+.unit .cube{aspect-ratio:25/24;--H:96cqw;--u:1cqw}
+.books{position:absolute;inset:0;z-index:1;display:flex;align-items:flex-end;padding:0 1.4cqw;pointer-events:none}
+.cubehit{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;z-index:0}
+.cubehit:focus-visible{z-index:6;outline-offset:-3px;outline-color:var(--focus);box-shadow:inset 0 0 0 5px #fff}
+.tally{position:absolute;z-index:5;top:4px;right:4px;min-width:24px;height:24px;border-radius:12px;padding:0 6px;background:var(--ivy);color:#fff;font:700 13px/24px var(--sans);text-align:center;pointer-events:none}
+
+/* ---------- Spines ---------- */
+.spine{position:relative;display:block;flex:none;container-type:size;padding:0;border:0;border-radius:2px 2px 1px 1px;color:var(--t);
+  width:calc(var(--w)*var(--s,1)*var(--u));height:calc(var(--h)*var(--H));background:var(--c);
+  margin-left:calc(var(--m,0)*var(--s,1)*var(--H));rotate:var(--lean,0deg);transform-origin:0 100%;
+  transition:translate .2s ease-out,scale .2s ease-out,opacity .2s,filter .2s}
+button.spine{pointer-events:auto}
+.spine::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.24),rgba(255,255,255,.26) 9%,transparent 20%,transparent 80%,rgba(0,0,0,.12) 90%,rgba(0,0,0,.34));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.spine.b1::after,.spine.b2::after{content:"";position:absolute;inset:3% 0;pointer-events:none;border-block:max(1px,.3cqh) solid var(--t);opacity:.55}
+.spine.b2::after{inset:2.4% 0;border-block:max(2px,1cqh) double var(--t)}
+.label{--L:1cqh;--T:1cqw;position:absolute;left:50%;top:50%;width:calc(var(--L)*90);height:calc(var(--T)*84);translate:-50% -50%;rotate:90deg;
+  display:flex;align-items:center;justify-content:space-between;gap:calc(var(--L)*2.5);padding:0 calc(var(--L)*2);background:var(--plate,transparent);border-radius:2px;overflow:hidden;text-align:start}
+.label .ti{--one:calc(var(--L)*var(--room)/var(--n));flex:1 1 auto;min-width:0;font-weight:700;line-height:1.12;
+  font-size:min(20px,max(min(var(--T)*56,var(--one)),min(var(--T)*36,var(--one)*1.75)));
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.label .au{flex:0 0 auto;max-width:34%;font-size:min(12.5px,calc(var(--T)*33));line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.label[dir=rtl] .ti{line-height:1.35;font-size:min(20px,max(min(var(--T)*50,var(--one)),min(var(--T)*31,var(--one)*1.75)))}
+.label[dir=rtl] .au{line-height:1.3}
+.label .add{flex:none;font:700 min(12px,calc(var(--T)*38))/1.5 var(--sans);padding:0 .6em;border-radius:1em;background:#fff;color:#22211f;border:1px solid #22211f}
+.f0 .label{font-family:var(--serif)}.f1 .label{font-family:var(--sans)}
+.f2 .label{font-family:"Avenir Next Condensed","Arial Narrow","Roboto Condensed","Liberation Sans Narrow",var(--sans)}
+.f3 .label{font-family:Rockwell,"Roboto Slab","Bookman Old Style",Georgia,serif}
+.spine .label[dir=rtl]{font-family:var(--arabic)}
+.hl{z-index:2;box-shadow:0 0 0 2px var(--g),0 0 calc(var(--H)*.05) calc(var(--H)*.014) var(--g)}
+.hl .label{padding-right:calc(min(24px,var(--T)*92))}
+.queued .label{padding-left:calc(var(--L)*6.5)}
+.star{position:absolute;bottom:2.5%;left:50%;translate:-50% 0;width:min(22px,86cqw);aspect-ratio:1;border-radius:50%;background:var(--g);box-shadow:0 0 0 1.5px #1f1c18;display:block;color:#1f1c18}
+.star .ico{display:block;width:100%;height:100%;padding:12%}
+.ribbon{position:absolute;top:-1px;right:14%;width:min(15px,38cqw);height:min(38px,9.5cqh);background:var(--ribbon);box-shadow:0 0 0 1px rgba(255,255,255,.75);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.tick{position:absolute;z-index:3;left:50%;bottom:calc(100% + 2px);translate:-50% 0;width:min(26px,100cqw);aspect-ratio:1;border-radius:50%;background:var(--ivy);color:#fff;border:2px solid #fff}
+.tick .ico{display:block;width:100%;height:100%;stroke-width:3;padding:10%}
+.picked{z-index:3;translate:0 -3%;outline:3px solid var(--ivy);outline-offset:-1px}
+.out{z-index:4;translate:0 -6%;scale:1.05;box-shadow:0 10px 16px rgba(40,20,0,.55)}
+.dimmed .spine:not(.hl){opacity:.22;filter:grayscale(.8)}
+.spine:focus-visible{z-index:5;outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 7px var(--focus)}
+@media(hover:hover){button.spine:hover:not(.out,.picked){translate:0 -2.5%}}
+
+/* flat stack */
+.stack{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;min-width:0}
+.flat{width:var(--fw);height:var(--fh);margin-left:var(--fx);rotate:none;border-radius:1px}
+.flat::before{background:linear-gradient(rgba(255,255,255,.3),transparent 22%,transparent 78%,rgba(0,0,0,.34))}
+.flat .label{--L:1cqw;--T:1cqh;rotate:none}
+.flat::after{inset:0 2.4%!important;border-block:0!important;border-inline:max(1px,.4cqw) solid var(--t)}
+.flat .star{bottom:auto;top:50%;translate:0 -50%;left:auto;right:1.5%;width:min(22px,76cqh)}
+.flat .ribbon{top:-1px;right:auto;left:2.5%;width:min(13px,5cqw);height:min(30px,72cqh)}
+.flat .tick{left:auto;right:-6px;bottom:auto;top:50%;translate:0 -50%;width:min(26px,90cqh)}
+.flat.picked{translate:3% 0}.flat.out{translate:5% 0;scale:1.03}
+@media(hover:hover){button.flat:hover:not(.out,.picked){translate:2% 0}}
+
+/* decor */
+.decor{pointer-events:none;display:block;flex:none;overflow:visible}
+.d-vase{height:calc(var(--H)*.83);margin-left:auto;margin-right:2%}
+.d-frame{height:calc(var(--H)*.44);margin-right:14%}
+.d-ivy{position:absolute;right:1%;bottom:0;height:calc(var(--H)*.78);z-index:1}
+.flat{z-index:2}
+.d-full{position:absolute;inset:0;width:100%;height:100%}
+
+/* phone overview: the cube is the target, not the tiny spines */
+.unit.small .au{display:none}
+@media(min-height:780px){.unit.small .cube{aspect-ratio:25/28;--H:108cqw}}
+.unit.small .label{width:calc(var(--L)*94)}
+
+/* ---------- Zoomed cube and long row ---------- */
+.frame{background:linear-gradient(105deg,#fffefa,#fbf5e9 60%,#eadfcd);padding:16px 0;border-radius:3px;box-shadow:0 0 0 1px rgba(90,65,35,.25),0 24px 36px -8px rgba(5,12,14,.6);transform-origin:0 0}
+.scroller{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;margin:0 16px;scrollbar-color:#a08c6c #f0e7d8}
+.run{display:flex;gap:16px;min-width:max-content;width:100%}
+.zoom{--H:clamp(340px,calc(100dvh - 330px),500px);--u:8.2px;container-type:normal;flex:1 0 auto;min-height:var(--H);font-size:30px}
+.zoom .books{position:relative;inset:auto;padding:0 12px;min-height:var(--H);height:100%;pointer-events:auto}
+.zoom .spine:not(.flat){min-width:43px}
+.zoom .stack{min-width:310px;padding-top:12px}
+.zoom .none{margin:auto;padding:24px;max-width:300px;text-align:center;color:#3a2c1a}
+.zoom .d-vase{margin-left:auto;margin-right:24px;padding-left:20px;box-sizing:content-box}
+.captions{color:#fff8ea}
+.tabs{display:flex;gap:6px}
+.pill{min-height:44px;padding:0 15px;border-radius:8px;border:1px solid var(--line);background:var(--board);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.pill[aria-pressed=true]{background:var(--ivy);border-color:var(--ivy);color:#fff}
+
+/* ---------- Paper surfaces: list and queue ---------- */
+.paper{background:var(--board);max-width:860px;margin:0 auto;border-radius:4px;box-shadow:0 20px 34px -10px rgba(5,12,14,.6)}
+.controls{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;border-bottom:1px solid var(--line)}
+.controls .wide{grid-column:1/-1}
+.field{display:block;font-size:14px;color:var(--ink-2)}
+.field>input,.field>select,.field>textarea{display:block;width:100%;margin-top:3px;min-height:46px;padding:9px 11px;border:1px solid #8d8171;border-radius:6px;background:#fff;color:var(--ink);font-size:16px}
+.paper :focus-visible,dialog :focus-visible,#banner :focus-visible,#selbar :focus-visible,#toast :focus-visible{outline-color:var(--focus);box-shadow:none}
+.field>textarea{min-height:92px;resize:vertical}
+.found{padding:10px 14px 4px;font-size:14px;color:var(--ink-2)}
+ul.list,ol.queue{list-style:none;margin:0;padding:0}
+.item{width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;border:0;border-top:1px solid #ece2d2;background:none;text-align:start;min-height:66px}
+.item:hover{background:#f8f0e2}
+.item[aria-pressed=true]{background:#dfeade}
+.item .sw{width:15px;height:48px;flex:none;border-radius:2px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.3),inset -3px 0 3px rgba(0,0,0,.18)}
+.item .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.item b{display:block;font:600 17px/1.3 var(--serif)}
+.item b[dir=rtl],h2[dir=rtl],h3[dir=rtl]{font-family:var(--arabic)}
+.item small{display:block;font-size:14px;color:var(--ink-2)}
+.marks{display:flex;align-items:center;gap:6px;flex:none;font-size:13px}
+.marks .st{padding:2px 8px;border-radius:5px;background:#e8dfce}
+.marks .st.reading{background:#cfe0f3}.marks .st.finished{background:#cfe5d3}
+.marks .star{position:static;translate:none;width:22px}
+.marks .rb{width:12px;height:20px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.box{width:24px;height:24px;flex:none;border:2px solid #6f6555;border-radius:5px;background:#fff;color:#fff}
+[aria-pressed=true] .box{background:var(--ivy);border-color:var(--ivy)}
+.box .ico{display:block;width:20px;height:20px;stroke-width:3}
+.addt{color:#7c3b00;font-weight:700}
+.empty{padding:44px 24px;text-align:center}
+.empty h3{font:600 22px/1.3 var(--serif);margin-bottom:8px}
+.empty p{max-width:40ch;margin:0 auto 16px;color:var(--ink-2)}
+.solid,.plain,.warn{min-height:46px;padding:0 16px;border-radius:7px;border:1px solid #8d8171;background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.solid{background:var(--ivy);border-color:var(--ivy);color:#fff;font-weight:600}
+.warn{color:var(--danger);border-color:var(--danger)}
+.warn.solid{background:var(--danger);color:#fff}
+.queue li{position:relative;display:grid;grid-template-columns:44px 30px 1fr auto;align-items:center;gap:4px 8px;padding:10px 12px;border-top:1px solid #ece2d2;background:var(--board)}
+.queue .no{font:600 20px/1 var(--serif);text-align:center}
+.queue .tx{min-width:0;overflow-wrap:anywhere}
+.queue .tx button{display:block;border:0;background:none;padding:4px 0;text-align:start;font:600 17px/1.3 var(--serif);text-decoration:underline;text-decoration-color:#b9ab94;text-underline-offset:3px}
+.queue .tx button[dir=rtl]{font-family:var(--arabic)}
+.queue .tx small{color:var(--ink-2);font-size:14px;display:block}
+.queue .mv{display:flex}
+.sq2{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;border-radius:6px;color:var(--ink-2)}
+.sq2:hover{background:#f0e7d8}
+.grip{cursor:grab;touch-action:none}
+.queue .acts{grid-column:3/-1;display:flex;flex-wrap:wrap;gap:8px}
+.queue .next{grid-template-columns:44px 96px 1fr;padding:18px 14px 20px;border-top:0;align-items:start}
+.queue .next{column-gap:16px}
+.queue .next .cover{grid-column:1/3;grid-row:1/4;width:100%}
+.queue .next .tx,.queue .next .acts,.queue .next .mv{grid-column:3}
+.queue .next .tx button{font-size:25px;line-height:1.2}
+.queue .next .up{font-weight:700;color:var(--ivy);font-size:16px}
+.cover{aspect-ratio:2/3;background:var(--c);color:var(--t);border-radius:2px 5px 5px 2px;padding:12% 9% 9% 14%;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;overflow-wrap:anywhere;position:relative;box-shadow:inset 9px 0 7px -5px rgba(0,0,0,.35),3px 5px 12px rgba(50,30,10,.4)}
+.cover span{background:var(--plate,transparent)}
+.cover .ct{font:700 17px/1.18 var(--serif)}.cover .ca{font-size:12px;line-height:1.25}
+.cover [dir=rtl]{font-family:var(--arabic);line-height:1.45}
+.lift{z-index:5;box-shadow:0 10px 24px rgba(40,25,5,.4)}
+.queue li.before::before,.queue li.after::before{content:"";position:absolute;left:8px;right:8px;height:4px;border-radius:2px;background:var(--ivy);top:-2px;z-index:6}
+.queue li.after::before{top:auto;bottom:-2px}
+
+/* ---------- Selection bar, toast, dialogs ---------- */
+#selbar{position:fixed;z-index:29;left:0;right:0;bottom:calc(var(--nav) + var(--safe));background:var(--board);border-bottom:1px solid var(--line);box-shadow:0 -8px 22px rgba(10,16,16,.45);padding:8px 10px 10px}
+#selbar .ln{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#selbar .ln strong{margin-right:auto;font:600 19px/1.2 var(--serif)}
+#selbar .go{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#selbar .go button{min-height:54px;flex-direction:column;gap:2px;padding:4px 2px;font-size:13px;line-height:1.15}
+#selbar .ln button{min-height:44px}
+#toast{position:fixed;z-index:40;left:50%;translate:-50% 0;bottom:calc(var(--nav) + var(--safe) + 14px);width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;min-height:48px;border-radius:8px;background:#fffaf0;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+body.selecting #toast{bottom:calc(var(--nav) + var(--safe) + 138px)}
+dialog{border:0;padding:0;color:var(--ink);background:var(--board);width:100%;max-width:none;max-height:86dvh;margin:auto 0 0;border-radius:14px 14px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.5);overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(18,24,26,.34)}
+dialog[open]{animation:rise .22s ease-out}
+@keyframes rise{from{translate:0 40px;opacity:0}}
+.sheet{padding:16px 16px calc(20px + var(--safe));display:grid;gap:15px}
+.sheet header{display:flex;gap:12px;align-items:flex-start}
+.sheet header>div{flex:1;min-width:0}
+.sheet h2{font:600 24px/1.25 var(--serif);overflow-wrap:anywhere}
+.sheet .au2{font-size:16px;color:var(--ink-2)}
+.sheet .loc{font-size:14px;color:var(--ink-2);margin-top:4px}
+.sheet header .sw{width:16px;align-self:stretch;min-height:60px;background:var(--c);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3)}
+.sheet p a{color:#0b4aa8}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;font-size:14px;color:var(--ink-2);margin-bottom:5px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #8d8171;border-radius:7px;overflow:hidden}
+.seg label{position:relative;display:grid;place-items:center;min-height:46px;cursor:pointer;background:#fff}
+.seg label+label{border-left:1px solid #8d8171}
+.seg input,.sws input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg label:has(:checked){background:var(--ivy);color:#fff;font-weight:600}
+.seg label:has(:focus-visible),.sws label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
+.sws{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.sws label,.sws button{position:relative;display:grid;justify-items:center;gap:4px;font-size:12.5px;padding:5px 0;border-radius:7px;cursor:pointer;border:2px solid transparent;background:none}
+.sws.five{grid-template-columns:repeat(5,1fr)}
+.sws label:has(:checked){border-color:var(--ivy);font-weight:700}
+.sws i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--g,#fff);border:1.5px solid #4a4338;color:#1f1c18}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two input[type=color]{padding:4px}
+.stackv{display:grid;gap:8px}
+.stackv button{justify-content:flex-start;text-align:start}
+.err{color:var(--danger);font-weight:600}
+.pre{height:46px;display:flex;align-items:center;padding:0 14px;background:var(--c);border-radius:2px;overflow:hidden;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.pre span{color:var(--t);background:var(--plate,transparent);font:700 17px var(--serif);padding:2px 6px}
+.pre span[dir=rtl]{font-family:var(--arabic)}
+
+/* leave the top of the shelf in sight so you can see which spine slid out */
+@media(max-width:899px) and (min-height:700px){#sheet{max-height:66dvh}}
+@media(min-width:900px){
+  .top{padding:18px 24px 8px;gap:12px}
+  .top h1{font-size:32px;margin-right:12px}
+  nav{position:static;display:flex;gap:2px;margin-right:auto;background:none;box-shadow:none;padding:0}
+  nav a{flex-direction:row;gap:8px;height:46px;padding:0 14px;font-size:16px;color:#fff8ea;border-radius:8px}
+  nav a:hover{background:rgba(255,248,234,.12)}
+  nav a[aria-current]{color:#fff8ea}
+  nav a[aria-current]::before{top:auto;bottom:2px;left:14px;right:14px;background:#f7c469;border-radius:2px}
+  nav a:focus-visible{outline-color:#fff}
+  .num{position:static}
+  main{padding:0 24px 60px}
+  body.selecting main{padding-bottom:140px}
+  .unit{--b:20px;max-width:1120px;border-radius:4px}
+  .controls{grid-template-columns:repeat(4,1fr)}
+  .zoom{--H:clamp(380px,calc(100dvh - 300px),540px);--u:9.4px}
+  .fit{width:max-content;max-width:100%;min-width:640px;margin-inline:auto}
+  #selbar{left:50%;right:auto;translate:-50% 0;bottom:18px;width:min(820px,calc(100vw - 40px));border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:10px 14px}
+  #selbar .ln{margin:0;flex:none}
+  #selbar .go{flex:1}
+  #selbar .go button{flex-direction:row;min-height:46px;font-size:14px;gap:6px}
+  #toast{bottom:22px}body.selecting #toast{bottom:104px}
+  .queue .next{grid-template-columns:44px 156px 1fr;padding:26px 24px}
+  .queue .next .cover .ct{font-size:22px}
+  .queue .next .tx button{font-size:32px}
+  .queue li:not(.next){padding-inline:24px}
+  .queue li:not(.next){grid-template-columns:44px 30px 1fr auto auto}
+  .queue li:not(.next) .acts{grid-column:auto;flex-wrap:nowrap}
+  dialog{margin:0 0 0 auto;width:430px;height:100dvh;max-height:none;border-radius:0}
+  @keyframes rise{from{translate:40px 0;opacity:0}}
+  dialog#ask{margin:auto;height:auto;border-radius:10px;width:440px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>My Shelf</h1>
+  <nav aria-label="Main">
+    <a href="#shelf" data-nav="shelf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM4 9h16M4 15h16M12 3v18"/></svg><span>Shelf</span></a>
+    <a href="#list" data-nav="list"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>List</span></a>
+    <a href="#rows/1" data-nav="rows"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20M5 20V7h3v13M10 20V4h4v16M16 20V9h3v11"/></svg><span>Rows</span></a>
+    <a href="#queue" data-nav="queue"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg><span>To Read Soon</span><span class="num" id="qnum" hidden></span></a>
+  </nav>
+  <button class="quiet" id="selbtn" aria-pressed="false" type="button">Select</button>
+  <button class="quiet sq" id="menubtn" type="button" aria-label="Add a book, backup and more"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+<div id="banner" role="alert" hidden></div>
+<main id="main" tabindex="-1"></main>
+<div id="selbar" role="region" aria-label="Actions for selected books" hidden></div>
+<div id="toast" hidden><span id="toastmsg" role="status"></span><button id="toastbtn" class="plain" type="button" hidden>Undo</button></div>
+<dialog id="sheet" aria-labelledby="sheet-h"></dialog>
+<dialog id="ask" aria-labelledby="ask-h"></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden aria-label="Choose a backup file">
+<noscript><p style="background:#fff;padding:20px">My Shelf needs JavaScript. Turn it on in your browser settings, then reload.</p></noscript>
+
+<!-- Shared paint for the decor drawings -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gw" x1="0" x2="1"><stop offset="0" stop-color="#fffdf7"/><stop offset=".6" stop-color="#f5ecdd"/><stop offset="1" stop-color="#cfbfa6"/></linearGradient>
+  <linearGradient id="gt" x1="0" x2="1"><stop offset="0" stop-color="#ffe25a"/><stop offset="1" stop-color="#e8a80f"/></linearGradient>
+  <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6da8b"/><stop offset=".5" stop-color="#c2923a"/><stop offset="1" stop-color="#8c6220"/></linearGradient>
+  <linearGradient id="gb" x1="0" x2="1"><stop offset="0" stop-color="#2d6fb5"/><stop offset=".25" stop-color="#8cc4f0"/><stop offset=".45" stop-color="#2f78c0"/><stop offset="1" stop-color="#123f78"/></linearGradient>
+  <linearGradient id="gc" x1="0" x2="1"><stop offset="0" stop-color="#f7ecd4"/><stop offset=".7" stop-color="#eadbbd"/><stop offset="1" stop-color="#cdb98f"/></linearGradient>
+  <pattern id="pw" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#c99a5b"/><path d="M0 2h4M4 6h4" stroke="#ecc78c" stroke-width="2.6"/><path d="M4 0v4M0 4v4" stroke="#8d6230" stroke-width="1"/></pattern>
+  <pattern id="pl" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4M0 0v4" stroke="#a48f63" stroke-width=".5" opacity=".45"/></pattern>
+  <path id="leaf" d="M0 0C-9-3-12-11-7-15c2 1 4 0 7-5 3 5 5 6 7 5 5 4 2 12-7 15z"/>
+  <g id="bloom"><ellipse cx="0" cy="-7" rx="5" ry="7" /><ellipse cx="-7" cy="3" rx="7" ry="5.4"/><ellipse cx="7" cy="3" rx="7" ry="5.4"/><ellipse cx="-4" cy="8" rx="4" ry="6" transform="rotate(28 -4 8)"/><ellipse cx="4" cy="8" rx="4" ry="6" transform="rotate(-28 4 8)"/><circle cy="2" r="3" fill="#b82e74"/><circle cy="1" r="1.1" fill="#f6cd3f"/></g>
+</defs></svg>
+
+<template id="d-vase"><svg class="decor d-vase" viewBox="0 0 96 176" aria-hidden="true">
+  <ellipse cx="50" cy="174" rx="40" ry="4" fill="#5a3a14" opacity=".3"/>
+  <path d="M48 104C46 78 50 62 47 40" fill="none" stroke="#4d8a3b" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M48 100C30 88 22 66 25 48c14 12 22 30 23 52z" fill="#5c9c46"/><path d="M49 102c4-24 14-34 27-42 2 18-8 34-27 42z" fill="#3f7c34"/>
+  <path d="M30 14c5 2 7 4 9 7 2-6 5-10 9-13 4 3 7 7 9 13 2-3 5-5 9-7 3 18-4 33-18 33S27 32 30 14z" fill="url(#gt)"/><path d="M39 21c-1 10 3 20 9 26 6-6 10-16 9-26" fill="none" stroke="#c98a08" stroke-width="1.4"/>
+  <path d="M36 98h24c-1 8 2 12 10 18 12 9 18 21 16 34-2 14-10 25-20 25H30c-10 0-18-11-20-25-2-13 4-25 16-34 8-6 11-10 10-18z" fill="url(#gw)"/><ellipse cx="48" cy="98" rx="12" ry="2.6" fill="#a9977b"/>
+  <g fill="#7f776c"><circle cx="30" cy="126" r="3"/><circle cx="46" cy="118" r="2.4"/><circle cx="62" cy="126" r="3"/><circle cx="22" cy="144" r="3"/><circle cx="40" cy="138" r="3.2"/><circle cx="57" cy="144" r="2.6"/><circle cx="75" cy="142" r="2.8"/><circle cx="31" cy="159" r="2.6"/><circle cx="48" cy="162" r="3"/><circle cx="67" cy="160" r="3"/></g>
+</svg></template>
+<template id="d-frame"><svg class="decor d-frame" viewBox="0 0 90 108" aria-hidden="true">
+  <path d="M62 60l22 46h-8L56 70z" fill="#7d5a20"/>
+  <rect x="5" y="5" width="78" height="100" rx="3" fill="url(#gg)"/>
+  <rect x="5" y="5" width="78" height="100" rx="3" fill="none" stroke="#8a6221" stroke-width="8.4" stroke-linecap="round" stroke-dasharray="0 8.557"/>
+  <rect x="5" y="5" width="78" height="100" rx="3" fill="none" stroke="#f0cd78" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 8.557"/>
+  <rect x="13" y="13" width="62" height="84" fill="#fdfaf3" stroke="#93702f" stroke-width="1.2"/><path d="M13 97 58 13h17L30 97z" fill="#fff" opacity=".8"/>
+</svg></template>
+<template id="d-ivy"><svg class="decor d-ivy" viewBox="0 0 60 140" aria-hidden="true">
+  <g fill="none" stroke="#3f5a2c" stroke-width="1.8"><path d="M36 28C50 40 48 62 50 84s-5 30-2 44"/><path d="M34 28C24 40 30 58 26 74"/><path d="M36 28C40 14 46 10 52 8"/></g>
+  <g fill="#3f7d45"><use href="#leaf" transform="translate(50 60) rotate(70)"/><use href="#leaf" transform="translate(49 82) rotate(-70)"/><use href="#leaf" transform="translate(48 104) rotate(75) scale(.85)"/><use href="#leaf" transform="translate(48 124) rotate(175) scale(.9)"/><use href="#leaf" transform="translate(27 56) rotate(-80) scale(.9)"/><use href="#leaf" transform="translate(26 72) rotate(185) scale(.9)"/><use href="#leaf" transform="translate(52 10) rotate(30)"/><use href="#leaf" transform="translate(34 30) rotate(-40) scale(1.1)"/></g>
+  <g fill="#6aa862"><use href="#leaf" transform="translate(46 44) rotate(60) scale(.9)"/><use href="#leaf" transform="translate(50 72) rotate(100) scale(.8)"/><use href="#leaf" transform="translate(48 96) rotate(-60) scale(.8)"/><use href="#leaf" transform="translate(29 46) rotate(60) scale(.8)"/><use href="#leaf" transform="translate(42 16) rotate(-30) scale(.95)"/><use href="#leaf" transform="translate(37 30) rotate(20)"/></g>
+</svg></template>
+<template id="d-r3-middle"><svg class="decor d-full" viewBox="0 0 250 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <ellipse cx="86" cy="237" rx="76" ry="5" fill="#5a3a14" opacity=".28"/><ellipse cx="195" cy="237" rx="44" ry="5" fill="#5a3a14" opacity=".28"/>
+  <path d="M30 122h110l18 116H12z" fill="#d9c8ac"/><path d="M34 118h104l14 112H20z" fill="#fffdf8"/><path d="M34 118h104l3.6 28H30.6z" fill="#c4574a"/>
+  <g stroke="#9b8f7f" stroke-width="1.3"><path d="M28 166h118M26 182h122M24 198h126M22 214h130M50 152l-10 76M68 152l-6 76M86 152v76M104 152l5 76M122 152l9 76"/></g>
+  <circle cx="98" cy="190" r="9" fill="none" stroke="#c4574a" stroke-width="2.4"/>
+  <g fill="none" stroke="#5e5a55" stroke-width="2.6"><path d="M44 124v-9a4 4 0 0 1 8 0v9M62 124v-9a4 4 0 0 1 8 0v9M80 124v-9a4 4 0 0 1 8 0v9M98 124v-9a4 4 0 0 1 8 0v9M116 124v-9a4 4 0 0 1 8 0v9"/></g>
+  <path d="M154 196h84c0 24-14 42-26 42h-32c-12 0-26-18-26-42z" fill="url(#pw)"/><path d="M154 196h84c0 24-14 42-26 42h-32c-12 0-26-18-26-42z" fill="url(#gc)" opacity=".18"/><ellipse cx="196" cy="196" rx="42" ry="7" fill="#7a5226"/><ellipse cx="196" cy="196" rx="42" ry="7" fill="none" stroke="#e0b578" stroke-width="4" stroke-dasharray="5 2"/>
+</svg></template>
+<template id="d-r3-right"><svg class="decor d-full" viewBox="0 0 250 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <ellipse cx="66" cy="237" rx="36" ry="5" fill="#5a3a14" opacity=".3"/><ellipse cx="168" cy="237" rx="44" ry="5" fill="#5a3a14" opacity=".3"/>
+  <path d="M55 102h22v32c0 10 19 16 19 36v60c0 5-3 8-8 8H44c-5 0-8-3-8-8v-60c0-20 19-26 19-36z" fill="url(#gb)" opacity=".93"/><path d="M52 98h28v8H52z" fill="#1c559a"/><rect x="57" y="84" width="18" height="15" rx="3" fill="#b98a56"/><path d="M45 176v50" stroke="#dff0ff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+  <g fill="none" stroke="#5d7f3c" stroke-width="3.4" stroke-linecap="round"><path d="M166 186c2-60-4-112-50-140"/><path d="M170 186c6-50 8-96 44-122"/></g>
+  <path d="M168 190c-26 0-46-12-54-28 26-4 48 8 54 28zM168 190c22-2 46-10 56-26-26-8-50 6-56 26z" fill="#4c8440"/><path d="M166 190c-10-10-14-24-8-38 14 10 16 26 8 38z" fill="#6da257"/>
+  <g fill="#fbe7f1" stroke="#e3a9c6" stroke-width=".8"><use href="#bloom" transform="translate(116 48) scale(1.35)"/><use href="#bloom" transform="translate(141 66) scale(1.4)"/><use href="#bloom" transform="translate(154 96) scale(1.3)"/><use href="#bloom" transform="translate(214 64) scale(1.35)"/><use href="#bloom" transform="translate(194 88) scale(1.4)"/><use href="#bloom" transform="translate(182 120) scale(1.2)"/></g>
+  <path d="M130 184h76l-8 50c0 3-3 4-6 4h-48c-3 0-6-1-6-4z" fill="url(#gw)"/><path d="M126 180h84v13h-84z" fill="url(#gw)" stroke="#cdbc9f" stroke-width=".8"/>
+</svg></template>
+<template id="d-r4-left"><svg class="decor d-full" viewBox="0 0 250 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <rect x="8" y="62" width="25" height="176" fill="#7fa6a0"/><rect x="34" y="78" width="19" height="160" fill="#2f3f55"/><rect x="54" y="78" width="28" height="160" fill="#d98d86"/><rect x="83.500" y="54" width="16" height="184" fill="#fffdf6" stroke="#b8a483"/><rect x="101" y="70" width="31" height="168" fill="#3c3a3d"/><rect x="133" y="88" width="20" height="150" fill="#e4b84e"/><rect x="154" y="88" width="20" height="150" fill="#b7c8b2"/>
+  <g stroke="#fff" stroke-opacity=".55" stroke-width="2"><path d="M14 80h13M14 86h13M60 100h16M88 74h7M139 108h8M160 108h8"/></g><path d="M126 70v168M48 78v160" stroke="#c0453d" stroke-width="3"/>
+  <g transform="rotate(-9 178 238)"><rect x="197" y="82" width="27" height="156" fill="#8e78ab"/><path d="M203 98h15M203 104h15" stroke="#fff" stroke-opacity=".6" stroke-width="2"/></g>
+</svg></template>
+<template id="d-r4-middle"><svg class="decor d-full" viewBox="0 0 250 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <rect x="26" y="214" width="196" height="24" rx="2" fill="#34506b"/><rect x="38" y="194" width="176" height="20" rx="2" fill="#e9dcc3"/><rect x="30" y="170" width="184" height="24" rx="2" fill="#b25b4c"/><rect x="48" y="152" width="158" height="18" rx="2" fill="#9cb79a"/><rect x="40" y="130" width="172" height="22" rx="2" fill="#2f2e33"/><rect x="58" y="114" width="146" height="16" rx="2" fill="#e3bd63"/>
+  <path d="M196 130v22M200 214v24" stroke="#d8655a" stroke-width="4"/><path d="M40 204h172M60 122h142" stroke="#8b7a5c" stroke-opacity=".45"/>
+  <g fill="none" stroke="#e7e2d8" stroke-width="2"><path d="M36 176v12M42 176v12M48 176v12M54 176v12M60 176v12"/></g>
+  <g transform="rotate(-3 130 110)"><rect x="92" y="105" width="88" height="7" rx="3" fill="#c9893a"/><path d="M180 105l13 3.5-13 3.5z" fill="#f0d5a8"/></g>
+</svg></template>
+<template id="d-r4-right"><svg class="decor d-full" viewBox="0 0 250 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <path d="M10 44h230l-5 188c0 4-2 6-6 6H21c-4 0-6-2-6-6z" fill="url(#gc)"/><path d="M10 44h230l-5 188c0 4-2 6-6 6H21c-4 0-6-2-6-6z" fill="url(#pl)"/><path d="M8 38h234v18H8z" fill="#f4e8cd" stroke="#c7b38a" stroke-width="1"/><path d="M12 62h226" stroke="#b39d70" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <path d="M92 112c0-14 66-14 66 0" fill="none" stroke="#c7ae7d" stroke-width="13" stroke-linecap="round"/><path d="M92 112c0-14 66-14 66 0" fill="none" stroke="#a58a58" stroke-width="1.4" stroke-dasharray="4 3"/><circle cx="92" cy="113" r="4" fill="#9a7434"/><circle cx="158" cy="113" r="4" fill="#9a7434"/>
+  <path d="M40 70c-4 60 2 110-2 160M206 70c6 50-2 100 4 160" fill="none" stroke="#a9935f" stroke-opacity=".28" stroke-width="7"/>
+</svg></template>
+
+<script>
+"use strict";
+/* ================= Data ================= */
+const SHELF = {
+  "r1-left": [
+    ["How Business Works", "DK", "#f1f1ef", "#333333"],
+    ["How Management Works", "DK", "#9aa3aa", "#10212e"],
+    ["The High 5 Habit", "Mel Robbins", "#e6e82e", "#222222"],
+    ["Unlock It", "Dan Lok", "#171717", "#d9ae3c"],
+    ["The Midnight Library", "Matt Haig", "#23242f", "#ffffff"],
+    ["Present Over Perfect", "Shauna Niequist", "#b9bcc2", "#1c2450"],
+    ["The F*ck It Diet", "Caroline Dooner", "#46464c", "#ff8a80"],
+    ["The Obstacle Is the Way", "Ryan Holiday", "#eedfae", "#222222"],
+    ["Sometimes You Win, Sometimes You Learn", "John C. Maxwell", "#b8281f", "#ffffff"],
+    ["Thinking for a Change", "John C. Maxwell", "#262c6b", "#f6efcf"],
+    ["No Limits", "John C. Maxwell", "#1c4f9c", "#ffffff"],
+    ["رسائل من القرآن", "أدهم شرقاوي", "#dcdad5", "#222222"],
+    ["Ask and It Is Given", "Esther and Jerry Hicks", "#2b3f8f", "#ffffff"],
+    ["The Art of Self-Therapy", "Nick Trenton", "#c9a39b", "#4a1f24"]
+  ],
+  "r1-middle": [
+    ["Manager's Handbook", "Robert Heller (editor-in-chief)", "#141416", "#ffffff"],
+    ["Dare to Lead", "Brené Brown", "#dfe0cf", "#24324a"],
+    ["The Daily Stoic", "Ryan Holiday and Stephen Hanselman", "#e6dfb4", "#2b2b2b"],
+    ["Smart Brevity", "Jim VandeHei, Mike Allen and Roy Schwartz", "#f0f0f0", "#111111"],
+    ["Exactly What to Say", "Phil M. Jones", "#e0621f", "#111111"],
+    ["Screw It, Let's Do It", "Richard Branson", "#c4202b", "#ffffff"],
+    ["The Power of Self-Discipline", "Peter Hollins", "#e9e8e2", "#222222"],
+    ["Staying Strong: 365 Days a Year", "Demi Lovato", "#a59a92", "#1f2358"],
+    ["The Power of Your Subconscious Mind", "Dr Joseph Murphy", "#7c1f22", "#ffffff"],
+    ["Give and Take", "Adam Grant", "#efece6", "#1b5f9e"],
+    ["Awaken Your Power Within", "Gerry Hussey", "#d5d3e2", "#6f4320"],
+    ["The 80/20 Principle", "Richard Koch", "#1789c4", "#ffffff"],
+    ["Keep Going", "Austin Kleon", "#1d1d22", "#9db4ff"],
+    ["Steal Like an Artist", "Austin Kleon", "#26262b", "#ffffff"],
+    ["Show Your Work!", "Austin Kleon", "#17171a", "#e8b93c"]
+  ],
+  "r1-right": [
+    ["Change Your Paradigm, Change Your Life", "Bob Proctor", "#eeedeb", "#222222"],
+    ["Why Has Nobody Told Me This Before?", "Dr Julie Smith", "#a8224f", "#ffffff"],
+    ["Think Like an Entrepreneur", "Beverly E. Jones", "#eceaf2", "#1f2350"],
+    ["The Mountain Is You", "Brianna Wiest", "#141414", "#ffffff"],
+    ["The Power of Focus", "Jack Canfield, Mark Victor Hansen and Les Hewitt", "#f0efe9", "#175fa8"],
+    ["The Art of Happiness", "Dalai Lama and Howard C. Cutler", "#e6d3cd", "#a32020"]
+  ],
+  "r2-left": [
+    ["Retreats That Work", "", "#e2d594", "#1a1d52"],
+    ["The Practice", "Seth Godin", "#3f6fd0", "#ffffff"],
+    ["The Making of a Manager", "Julie Zhuo", "#4fa9b8", "#10262b"],
+    ["The Everyday Hero Manifesto", "Robin Sharma", "#e09a1f", "#1a1a1a"],
+    ["The First 90 Days", "Michael D. Watkins", "#1f6f78", "#ffffff"],
+    ["Purple Cow", "Seth Godin", "#5b3c97", "#ffffff"],
+    ["The Inevitable", "Kevin Kelly", "#ee8420", "#1a1a1a"],
+    ["I Declare", "Joel Osteen", "#241d3d", "#ffffff"],
+    ["Power vs. Force", "David R. Hawkins", "#f0f0f0", "#111111"],
+    ["Golden Rules", "Napoleon Hill", "#121212", "#d9b24a"],
+    ["Hooked", "Nir Eyal", "#e6e02c", "#222222"],
+    ["The Body Keeps the Score", "Bessel van der Kolk", "#d9593a", "#111111"],
+    ["It Didn't Start with You", "Mark Wolynn", "#dd6e1e", "#111111"],
+    ["The 1-Page Marketing Plan", "Allan Dib", "#d9a514", "#5e1010"]
+  ],
+  "r2-middle-stack": [
+    ["Dopamine Nation", "Dr Anna Lembke", "#efeeec", "#222222"],
+    ["3 Minute Positivity Journal", "Kristen Butler", "#1a1b2e", "#f0d64a"],
+    ["12 Rules for Life", "Jordan B. Peterson", "#e8e6e1", "#6b4a2b"],
+    ["Harvard Business Review Manager's Handbook", "Harvard Business Review", "#f1f0ee", "#b83324"]
+  ],
+  "r2-right": [
+    ["الأسلوب الليّن لتحسين تجربة المستخدم", "جف غوتلف وجوش سايدن", "#f1f1f1", "#1c3f94"],
+    ["Developing the Leader Within You 2.0", "John C. Maxwell", "#b3262b", "#ffffff"],
+    ["The Pathless Path", "Paul Millerd", "#e9e9ea", "#1f2f5c"],
+    ["The Psychology of Money", "Morgan Housel", "#f0ede6", "#1f4a3c"],
+    ["14 درسًا في اليوغا وسحر القوة الروحية", "اليوغي راما شاراكا", "#3a2453", "#f0a04b"],
+    ["Warren Buffett: In His Own Words", "", "#2f7a4f", "#ffffff"],
+    ["Warren Buffett's Management Secrets", "Mary Buffett and David Clark", "#e6e3a0", "#4a4020"],
+    ["It's Your Time", "Joel Osteen", "#1b2550", "#ffffff"],
+    ["The Personal MBA", "Josh Kaufman", "#f0eeea", "#1a56a5"],
+    ["The First-Time Manager", "Loren B. Belker, Jim McCormick and Gary S. Topchik", "#a52a20", "#ffffff"],
+    ["The Secret Explorers and the Moon Mission", "SJ King", "#c92a2e", "#ffffff"],
+    ["The Comfort Book", "Matt Haig", "#6bb8dc", "#10283a"],
+    ["Reasons to Stay Alive", "Matt Haig", "#f1f0ee", "#222222"],
+    ["The Monk Who Sold His Ferrari", "Robin S. Sharma", "#7fb0a4", "#12302c"]
+  ],
+  "r3-left": [
+    ["The Almanack of Naval Ravikant", "Eric Jorgenson", "#d3cfe0", "#2a2a3a"],
+    ["Ego Is the Enemy", "Ryan Holiday", "#b3242b", "#ffffff"],
+    ["The Rules of Management", "Richard Templar", "#8f1d22", "#f0c64a"],
+    ["The Rules of Wealth", "Richard Templar", "#ea8427", "#1f1408"],
+    ["Emotional Agility", "Susan David", "#e8e6cf", "#222222"],
+    ["Your Next Five Moves", "Patrick Bet-David", "#efeeea", "#222222"],
+    ["Oneness with All Life", "Eckhart Tolle", "#4a7f69", "#ffffff"],
+    ["Wabi Sabi", "Beth Kempton", "#a9cdb0", "#1f3a2a"],
+    ["The Motivation Myth", "Jeff Haden", "#17161a", "#e6e0d0"],
+    ["Contagious", "Jonah Berger", "#ee8322", "#1c1c1c"],
+    ["تمارين لصحتك النفسية", "زوي أستون", "#e6e3e3", "#9c2f1f"],
+    ["Blue book with cat pictures", "", "#4f9dcb", "#0f2433", { needsTitle: true }],
+    ["White Arabic book", "", "#dedbd5", "#333333", { needsTitle: true }],
+    ["A Whole New Mind", "Daniel H. Pink", "#c9bd1f", "#222222"]
+  ]
+};
+
+const KEY = "myshelf:v1";
+const CUBES = [
+  { id: "r1-left", row: 1, name: "left" }, { id: "r1-middle", row: 1, name: "middle" }, { id: "r1-right", row: 1, name: "right" },
+  { id: "r2-left", row: 2, name: "left" }, { id: "r2-middle-stack", row: 2, name: "middle", stack: true }, { id: "r2-right", row: 2, name: "right" },
+  { id: "r3-left", row: 3, name: "left" }
+];
+const GRID = ["r1-left", "r1-middle", "r1-right", "r2-left", "r2-middle-stack", "r2-right", "r3-left", "r3-middle", "r3-right", "r4-left", "r4-middle", "r4-right"];
+const cubeOf = id => CUBES.find(c => c.id === id);
+const cubeName = c => `Row ${c.row}, ${c.name}`;
+const STATUS = { unread: "Unread", reading: "Reading", finished: "Finished" };
+const GLOW = { yellow: ["Yellow", "#ffd42e"], pink: ["Pink", "#ff7fb0"], green: ["Green", "#5be08f"], blue: ["Blue", "#5ac8ff"], purple: ["Purple", "#c09bff"] };
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function seed() {
+  const books = [];
+  for (const cube in SHELF) SHELF[cube].forEach(([title, author, color, text, extra], i) => books.push({
+    id: `${cube}-${String(i + 1).padStart(2, "0")}`, cube, title, author, color, text,
+    needsTitle: !!(extra && extra.needsTitle), status: "unread", highlight: null, notes: ""
+  }));
+  return { version: 1, books, queue: [], highlightedOnly: false };
+}
+
+/* Check anything that comes from storage or a file. Returns a clean copy or throws a readable message. */
+function validate(d) {
+  const bad = m => { throw new Error(m); };
+  if (!d || typeof d !== "object" || Array.isArray(d)) bad("This is not a My Shelf backup.");
+  if (d.version !== 1 || !Array.isArray(d.books) || !Array.isArray(d.queue)) bad("This is not a My Shelf backup, or it comes from a different version.");
+  if (d.books.length > 5000) bad("This backup has more than 5,000 books.");
+  const seen = new Set();
+  const books = d.books.map((b, i) => {
+    const at = `Book ${i + 1} in the file`;
+    if (!b || typeof b !== "object") bad(`${at} is damaged.`);
+    if (typeof b.id !== "string" || !/^[\w-]{1,80}$/.test(b.id)) bad(`${at} has no valid id.`);
+    if (seen.has(b.id)) bad(`${at} appears twice.`);
+    seen.add(b.id);
+    if (!cubeOf(b.cube)) bad(`${at} is in a cube that does not exist.`);
+    if (typeof b.title !== "string" || !b.title.trim() || b.title.length > 300) bad(`${at} has no valid title.`);
+    if (typeof b.author !== "string" || b.author.length > 300) bad(`${at} has no valid author.`);
+    if (!HEX.test(b.color) || !HEX.test(b.text)) bad(`${at} has a colour that is not valid.`);
+    if (!Object.hasOwn(STATUS, b.status)) bad(`${at} has a status that is not valid.`);
+    if (b.highlight !== null && !Object.hasOwn(GLOW, b.highlight)) bad(`${at} has a highlight that is not valid.`);
+    if (typeof b.notes !== "string" || b.notes.length > 20000) bad(`${at} has notes that are not valid.`);
+    return { id: b.id, cube: b.cube, title: b.title, author: b.author, color: b.color, text: b.text, needsTitle: b.needsTitle === true, status: b.status, highlight: b.highlight, notes: b.notes };
+  });
+  if (new Set(d.queue).size !== d.queue.length || d.queue.some(id => !seen.has(id))) bad("The To Read Soon list in this file does not match its books.");
+  return { version: 1, books, queue: d.queue.slice(), highlightedOnly: d.highlightedOnly === true };
+}
+
+/* ================= Storage ================= */
+let state = seed();
+let held = false;      // true while damaged data waits for a decision: we never overwrite it silently
+let damaged = "";
+function load() {
+  let raw;
+  try { raw = localStorage.getItem(KEY); }
+  catch { return banner("This browser is blocking storage, so your changes will be lost when you close this page. Export a backup before you leave.", [["Export backup", exportBackup]]); }
+  if (raw === null) {
+    /* A browser can very rarely show empty storage right after a reload. If this tab has saved before, look once more before starting over. */
+    const savedHere = window.name === "myshelf-saved";
+    window.name = savedHere ? "myshelf-retry" : "";
+    if (savedHere) location.reload();
+    return;
+  }
+  window.name = "myshelf-saved";
+  try { state = validate(JSON.parse(raw)); }
+  catch {
+    held = true; damaged = raw;
+    banner("Your saved shelf is damaged and could not be opened. You are seeing the original 81 books. Nothing you change now is saved until you choose what to do.", [
+      ["Import backup", pickFile],
+      ["Download the damaged data", () => download(damaged, "my-shelf-damaged.txt")],
+      ["Start fresh", async () => { if (await ask("Start fresh?", "This replaces the damaged data with the shelf you see now.", "Start fresh")) { held = false; save(); } }]
+    ]);
+  }
+}
+function save() {
+  if (held) return false;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); window.name = "myshelf-saved"; banner(null); return true; }
+  catch {
+    banner("Your last change could not be saved. This browser's storage is full or blocked. Export a backup now so you don't lose it.", [["Export backup", exportBackup], ["Try again", save]]);
+    return false;
+  }
+}
+function commit() { save(); render(); }
+function banner(msg, actions = []) {
+  const el = $("banner");
+  el.hidden = !msg; el.replaceChildren();
+  if (!msg) return;
+  const row = h("div", { class: "bar", style: "margin:0;color:inherit" });
+  actions.forEach(([t, f]) => row.append(h("button", { class: "plain", type: "button", text: t, onclick: () => f() })));
+  el.append(h("p", { text: msg }), row);
+}
+function download(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = h("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function exportBackup() {
+  const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+  download(JSON.stringify({ app: "My Shelf", exportedAt: d.toISOString(), ...state }, null, 2), `my-shelf-backup-${day}.json`);
+  toast("Backup exported. Look in your downloads.");
+}
+function pickFile() { $("file").value = ""; $("file").click(); }
+async function importFile(file) {
+  let next;
+  try {
+    if (file.size > 20e6) throw new Error("This file is too large to be a My Shelf backup.");
+    const t = await file.text();
+    let j; try { j = JSON.parse(t); } catch { throw new Error("This file is not readable JSON, so it can't be a My Shelf backup."); }
+    next = validate(j);
+  } catch (e) { return ask("Backup not imported", `${e.message} Your current shelf has not changed.`, "OK", { only: true }); }
+  const hl = next.books.filter(b => b.highlight).length;
+  const ok = await ask("Replace your current shelf?", `The backup has ${plural(next.books.length)}, ${hl} highlighted and ${next.queue.length} in To Read Soon. It replaces everything here now: ${plural(state.books.length)}, with their highlights, notes and queue.`, "Replace my shelf", { danger: true });
+  if (!ok) return;
+  state = next; held = false; ui.sel.clear(); undo = null;
+  const saved = save(); render();
+  if (saved) toast("Backup imported.");
+}
+
+/* ================= Small helpers ================= */
+const $ = id => document.getElementById(id);
+const plural = n => `${n} ${n === 1 ? "book" : "books"}`;
+const book = id => state.books.find(b => b.id === id);
+const inCube = id => state.books.filter(b => b.cube === id);
+const inRow = r => state.books.filter(b => cubeOf(b.cube).row === r);
+const shelfOrder = () => CUBES.flatMap(c => inCube(c.id));
+const isArabic = s => /[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]/.test(s);
+const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+const wide = matchMedia("(min-width:900px)");
+
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const k in props) {
+    const v = props[k];
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "text") el.textContent = v;
+    else if (k === "vars") for (const n in v) el.style.setProperty(n, v[n]);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value" || k === "checked" || k === "disabled") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...kids.filter(x => x !== null && x !== undefined && x !== false));
+  return el;
+}
+/* Book text always goes through here: textContent, with direction and language set. */
+function words(tag, text, props = {}) {
+  const ar = isArabic(text);
+  return h(tag, { ...props, text, dir: ar ? "rtl" : props.dir || null, lang: ar ? "ar" : null });
+}
+const PATHS = {
+  star: "M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.500 9.500l6.600-.9z", check: "M5 12.500l4.500 4.500L19 7.500", back: "M15 5l-7 7 7 7", close: "M6 6l12 12M18 6L6 18",
+  up: "M6 14l6-6 6 6", down: "M6 10l6 6 6-6", grip: "M8 6h.01M8 12h.01M8 18h.01M16 6h.01M16 12h.01M16 18h.01", mark: "M6 3h12v18l-6-5-6 5z",
+  plus: "M12 5v14M5 12h14", cube: "M4 4h16v16H4zM4 12h16M12 4v16", pen: "M4 20l1-5L16 4l4 4L9 19z", book: "M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"
+};
+function icon(name, fill) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico" + (fill ? " fill" : "")); s.setAttribute("aria-hidden", "true");
+  p.setAttribute("d", PATHS[name]); if (name === "grip") p.setAttribute("stroke-width", "3");
+  s.append(p); return s;
+}
+const starBadge = hl => h("span", { class: "star", vars: { "--g": GLOW[hl][1] } }, icon("star", true));
+
+/* Same shape on every load: numbers come from the id only. */
+function rnd(id, salt) {
+  let x = 2166136261;
+  for (const ch of id + "#" + salt) { x ^= ch.codePointAt(0); x = Math.imul(x, 16777619); }
+  x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; x = Math.imul(x, 0x297a2d39); x ^= x >>> 15;
+  return (x >>> 0) / 4294967296;
+}
+/* Colours stay exactly as given. If the pair is hard to read, the label sits on a slightly deeper or paler plate. */
+const lum = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function plate(color, text) {
+  if (contrast(color, text) >= 4.6) return null;
+  const darker = contrast(text, "#000000") > contrast(text, "#ffffff"), to = darker ? 0 : 255;
+  for (let k = .04; k <= 1.001; k += .04) {
+    const c = "#" + [1, 3, 5].map(i => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, "0")).join("");
+    if (contrast(c, text) >= 4.6) return c;
+  }
+  return darker ? "#000000" : "#ffffff";
+}
+const paint = b => ({ "--c": b.color, "--t": b.text, ...(plate(b.color, b.text) ? { "--plate": plate(b.color, b.text) } : {}) });
+
+/* ================= UI state ================= */
+const ui = { view: "shelf", arg: null, select: false, sel: new Set(), open: null, list: { q: "", sort: "shelf", row: "", status: "", hl: "" } };
+let undo = null, toastTimer = 0;
+
+function toast(msg, onUndo) {
+  undo = onUndo || null;
+  $("toastmsg").textContent = msg; $("toastbtn").hidden = !onUndo; $("toast").hidden = false;
+  hold(onUndo ? 12000 : 3500);
+}
+function hold(ms) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; undo = null; }, ms); }
+$("toastbtn").onclick = () => { const f = undo; undo = null; $("toast").hidden = true; if (f) f(); };
+for (const e of ["pointerenter", "focusin"]) $("toast").addEventListener(e, () => clearTimeout(toastTimer));
+for (const e of ["pointerleave", "focusout"]) $("toast").addEventListener(e, () => hold(5000));
+
+/* ================= Drawing books ================= */
+function describe(b) {
+  return [b.title + (b.author ? ` by ${b.author}` : ""), STATUS[b.status], b.highlight && `Highlighted ${b.highlight}`, state.queue.includes(b.id) && "In To Read Soon", b.needsTitle && "Needs a title"].filter(Boolean).join(". ");
+}
+function spine(b, live, flat, n) {
+  const w = 5.1 + rnd(b.id, "w") * 1.5, ht = .72 + rnd(b.id, "h") * .19, lean = !flat && rnd(b.id, "lean") < .075 ? 2.6 + rnd(b.id, "deg") * 1.6 : 0;
+  const v = { ...paint(b), "--w": w.toFixed(2), "--h": ht.toFixed(3) };
+  if (lean) { v["--lean"] = `-${lean.toFixed(2)}deg`; v["--m"] = (ht * Math.sin(lean * Math.PI / 180)).toFixed(4); }
+  if (flat) { v["--fw"] = `${74 + Math.round(rnd(b.id, "w") * 11)}%`; v["--fx"] = `${Math.round(rnd(b.id, "x") * 7 - 13)}%`; v["--fh"] = n; }
+  if (b.highlight) v["--g"] = GLOW[b.highlight][1];
+  const picked = ui.select && ui.sel.has(b.id), band = Math.floor(rnd(b.id, "band") * 5);
+  const el = h(live ? "button" : "span", {
+    class: ["spine", `f${Math.floor(rnd(b.id, "font") * 4)}`, band < 2 && `b${band + 1}`, flat && "flat", b.highlight && "hl", state.queue.includes(b.id) && "queued", picked && "picked", ui.open === b.id && "out"].filter(Boolean).join(" "),
+    vars: v, "data-id": b.id
+  });
+  const label = h("span", { class: "label", dir: isArabic(b.title) ? "rtl" : null, "aria-hidden": live ? "true" : null },
+    words("span", b.title, { class: "ti", vars: { "--n": Math.max(7, b.title.length), "--room": b.author || b.needsTitle ? 92 : 142 } }),
+    b.needsTitle ? h("span", { class: "add", text: "Add title" }) : b.author && words("span", b.author, { class: "au" }));
+  el.append(label);
+  if (state.queue.includes(b.id)) el.append(h("span", { class: "ribbon" }));
+  if (b.highlight) el.append(starBadge(b.highlight));
+  if (live) {
+    el.type = "button"; el.dataset.focus = "book:" + b.id; el.setAttribute("aria-label", describe(b));
+    if (ui.select) el.setAttribute("aria-pressed", picked);
+    el.addEventListener("click", () => tapBook(b.id));
+  }
+  el._size = [w, (lean ? ht * Math.sin(lean * Math.PI / 180) : 0)];
+  if (!picked) return el;
+  /* the tick sits outside the spine box, so it needs its own unclipped layer */
+  el.append(h("span", { class: "tick" }, icon("check")));
+  return el;
+}
+const art = id => $("d-" + id).content.firstElementChild.cloneNode(true);
+
+function cubeInside(c, live, zoom) {
+  const list = inCube(c.id), box = h("div", { class: "books", role: live ? "group" : null, "aria-label": live ? `${cubeName(c)} cube. Use the arrow keys to move between books.` : null, "aria-hidden": live ? null : "true" });
+  if (c.stack) {
+    const tall = zoom ? "46px" : `${Math.min(9.4, 50 / Math.max(1, list.length)).toFixed(2)}cqw`;
+    const st = h("div", { class: "stack" }, art("frame"), ...list.map(b => spine(b, live, true, tall)));
+    st.append(art("ivy")); box.append(st);
+  } else {
+    const els = list.map(b => spine(b, live));
+    if (!zoom) {
+      const need = els.reduce((s, e) => s + e._size[0] + e._size[1] * (live ? 96 : 108), 0), room = c.id === "r1-right" ? 50 : 96.500;
+      box.style.setProperty("--s", Math.min(1, room / Math.max(need, 1)).toFixed(4));
+    }
+    box.append(...els);
+    if (zoom && !list.length) box.append(h("p", { class: "none", text: "No books in this cube. Open the menu to add one, or edit a book to move it here." }));
+    if (c.id === "r1-right") box.append(art("vase"));
+  }
+  if (live) {
+    const bs = [...box.querySelectorAll(".spine")];
+    bs.forEach((b, i) => b.tabIndex = i ? -1 : 0);
+    box.addEventListener("focusin", e => { const t = e.target.closest(".spine"); if (t) bs.forEach(b => b.tabIndex = b === t ? 0 : -1); });
+    box.addEventListener("keydown", e => {
+      const i = bs.indexOf(document.activeElement); if (i < 0) return;
+      const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: bs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault(); if (bs[to]) { bs[to].focus(); }
+    });
+  }
+  return box;
+}
+function tapBook(id) {
+  if (ui.select) { ui.sel.has(id) ? ui.sel.delete(id) : ui.sel.add(id); render(); }
+  else openBook(id);
+}
+
+/* ================= Views ================= */
+const hlSwitch = () => h("label", { class: "switch" }, h("input", { type: "checkbox", role: "switch", checked: state.highlightedOnly, "data-focus": "hlonly", onchange: e => { state.highlightedOnly = e.target.checked; commit(); } }), h("span", { text: "Highlighted only" }));
+function hlHint() {
+  if (!state.highlightedOnly || state.books.some(b => b.highlight)) return null;
+  return h("p", { class: "hint", text: "You have no highlighted books yet, so every book is dimmed. Open a book, or use Select, to highlight some." });
+}
+function groupButton(label, books) {
+  const all = books.length && books.every(b => ui.sel.has(b.id));
+  return h("button", { class: "quiet", type: "button", disabled: !books.length, "data-focus": "grp:" + label, text: `${all ? "Unselect" : "Select"} ${label}`, onclick: () => pickGroup(books, all) });
+}
+function pickGroup(books, off) { ui.select = true; books.forEach(b => off ? ui.sel.delete(b.id) : ui.sel.add(b.id)); render(); }
+
+function viewShelf() {
+  const live = wide.matches;
+  const unit = h("div", { class: "unit" + (live ? "" : " small") + (state.highlightedOnly ? " dimmed" : "") });
+  for (const id of GRID) {
+    const c = cubeOf(id), el = h("div", { class: "cube", "data-cube": id });
+    if (c) {
+      const list = inCube(id), picked = list.filter(b => ui.sel.has(b.id)).length;
+      el.append(h("button", { class: "cubehit", type: "button", "data-focus": "cube:" + id, "aria-label": `Zoom in: ${cubeName(c)} cube, ${plural(list.length)}${ui.select ? `, ${picked} selected` : ""}`, onclick: () => go("cube/" + id) }), cubeInside(c, live, false));
+      if (ui.select && picked && !live) el.append(h("span", { class: "tally", text: picked, "aria-hidden": "true" }));
+    } else el.append(art(id));
+    unit.append(el);
+  }
+  return [h("div", { class: "bar" }, h("span", { class: "grow", text: live ? `${plural(state.books.length)}. Click a book to open it.` : ui.select ? "Tap a cube, then its books" : `${plural(state.books.length)}. Tap a cube.` }), hlSwitch()), hlHint(), unit].filter(Boolean);
+}
+function bigShelf(cubes, fit) {
+  const run = h("div", { class: "run" + (state.highlightedOnly ? " dimmed" : "") }, ...cubes.map(c => h("div", { class: "cube zoom", "data-cube": c.id }, cubeInside(c, true, true))));
+  return h("div", { class: "frame" + (fit ? " fit" : "") }, h("div", { class: "scroller", "data-scroll": cubes.map(c => c.id).join() }, run));
+}
+function viewCube() {
+  const c = cubeOf(ui.arg), list = inCube(c.id);
+  return [
+    h("div", { class: "bar" }, h("button", { class: "quiet", type: "button", "data-focus": "back", onclick: () => go("shelf") }, icon("back"), "Whole shelf"), h("h2", { class: "grow", text: cubeName(c) }), h("span", { text: plural(list.length) })),
+    ui.select && h("div", { class: "bar" }, groupButton("this cube", list), groupButton("this row", inRow(c.row))),
+    bigShelf([c], true), h("div", { class: "bar" }, hlSwitch()), hlHint()
+  ].filter(Boolean);
+}
+function viewRows() {
+  const r = +ui.arg, cubes = CUBES.filter(c => c.row === r);
+  return [
+    h("div", { class: "bar" }, h("h2", { class: "vh", text: `Row ${r}` }), h("div", { class: "tabs grow", role: "group", "aria-label": "Choose a row" }, ...[1, 2, 3].map(n => h("button", { class: "pill", type: "button", "data-focus": "row:" + n, "aria-pressed": String(n === r), text: `Row ${n}`, onclick: () => go("rows/" + n) }))), h("span", { text: plural(inRow(r).length) })),
+    ui.select && h("div", { class: "bar" }, groupButton("this row", inRow(r)), ...(cubes.length > 1 ? cubes.map(c => groupButton(`${c.name} cube`, inCube(c.id))) : [])),
+    bigShelf(cubes), h("div", { class: "bar" }, hlSwitch()), hlHint()
+  ].filter(Boolean);
+}
+
+/* Search ignores case, accents, Arabic vowel marks and the different forms of alef, yeh and teh marbuta. */
+const norm = s => s.normalize("NFKD").replace(/[\p{M}\u0640]/gu, "").toLowerCase().replace(/[ٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/['’‘`]/g, "").replace(/[-–—_:,.!?؟،()]/g, " ").replace(/\s+/g, " ").trim();
+const collate = new Intl.Collator(["en", "ar"], { numeric: true, sensitivity: "base", ignorePunctuation: true });
+function found() {
+  const f = ui.list, q = norm(f.q).split(" ").filter(Boolean);
+  let out = shelfOrder().filter(b => {
+    const hay = norm(b.title + " " + b.author);
+    return q.every(t => hay.includes(t)) && (!f.row || cubeOf(b.cube).row === +f.row) && (!f.status || b.status === f.status) && (!f.hl || (f.hl === "any" ? b.highlight : f.hl === "none" ? !b.highlight : b.highlight === f.hl));
+  });
+  if (f.sort === "title") out.sort((a, b) => collate.compare(a.title, b.title));
+  if (f.sort === "author") out.sort((a, b) => !a.author - !b.author || collate.compare(a.author, b.author) || collate.compare(a.title, b.title));
+  return out;
+}
+function drop(label, key, opts) {
+  return h("label", { class: "field" }, label, h("select", { onchange: e => { ui.list[key] = e.target.value; listResults(); } }, ...opts.map(([v, t]) => h("option", { value: v, text: t, selected: ui.list[key] === v }))));
+}
+function viewList() {
+  const box = h("div", { class: "paper", id: "listbox" }, h("h2", { class: "vh", text: "All books" }),
+    h("div", { class: "controls" },
+      h("label", { class: "field wide" }, "Search by title or author", h("input", { type: "search", id: "q", dir: "auto", value: ui.list.q, autocomplete: "off", oninput: e => { ui.list.q = e.target.value; listResults(); } })),
+      drop("Sort by", "sort", [["shelf", "Shelf order"], ["title", "Title"], ["author", "Author"]]),
+      drop("Row", "row", [["", "All rows"], ["1", "Row 1"], ["2", "Row 2"], ["3", "Row 3"]]),
+      drop("Status", "status", [["", "Any status"], ...Object.entries(STATUS)]),
+      drop("Highlight", "hl", [["", "Any or none"], ["any", "Highlighted"], ["none", "Not highlighted"], ...Object.entries(GLOW).map(([k, v]) => [k, v[0]])])),
+    h("p", { class: "found", id: "count", role: "status" }), h("div", { id: "results" }));
+  return [box];
+}
+function listResults() {
+  const list = found();
+  $("count").textContent = list.length === state.books.length ? plural(list.length) : `${list.length} of ${plural(state.books.length)}`;
+  if (!list.length) return $("results").replaceChildren(h("div", { class: "empty" }, h("h3", { text: state.books.length ? "No books match" : "Your shelf is empty" }), h("p", { text: state.books.length ? "Try fewer words, or clear the search and filters." : "Add your first book and it will appear on the shelf." }),
+    state.books.length ? h("button", { class: "solid", type: "button", text: "Clear search and filters", onclick: () => { ui.list = { q: "", sort: ui.list.sort, row: "", status: "", hl: "" }; $("main").replaceChildren(...viewList()); listResults(); $("q").focus(); } }) : h("button", { class: "solid", type: "button", text: "Add a book", onclick: () => openForm() })));
+  $("results").replaceChildren(h("ul", { class: "list" }, ...list.map(b => {
+    const on = ui.select && ui.sel.has(b.id);
+    return h("li", {}, h("button", { class: "item", type: "button", "data-focus": "book:" + b.id, "data-id": b.id, "aria-pressed": ui.select ? String(on) : null, onclick: () => tapBook(b.id) },
+      ui.select && h("span", { class: "box", "aria-hidden": "true" }, on ? icon("check") : ""),
+      h("span", { class: "sw", vars: { "--c": b.color } }),
+      h("span", { class: "tx" }, words("b", b.title), b.author && words("small", b.author), h("small", { text: cubeName(cubeOf(b.cube)) }), b.needsTitle && h("small", { class: "addt", text: "Add title" })),
+      h("span", { class: "marks" }, b.highlight && starBadge(b.highlight), b.highlight && h("span", { class: "vh", text: `Highlighted ${b.highlight}` }), state.queue.includes(b.id) && h("span", { class: "rb" }), state.queue.includes(b.id) && h("span", { class: "vh", text: "In To Read Soon" }), b.status !== "unread" && h("span", { class: "st " + b.status, text: STATUS[b.status] }))));
+  })));
+}
+
+function viewQueue() {
+  if (!state.queue.length) return [h("div", { class: "paper" }, h("div", { class: "empty" }, h("h3", { text: "Nothing lined up yet" }), h("p", { text: "Open any book and choose “Add to To Read Soon”. The first one you add becomes your next read." }), h("button", { class: "solid", type: "button", text: "Go to the shelf", onclick: () => go("shelf") })))];
+  const last = state.queue.length - 1;
+  const ol = h("ol", { class: "queue" }, ...state.queue.map((id, i) => {
+    const b = book(id), first = i === 0;
+    const mv = h("span", { class: "mv" },
+      first && h("button", { class: "sq2 grip", type: "button", tabindex: "-1", "aria-hidden": "true", title: "Drag to reorder", onpointerdown: e => drag(e, i) }, icon("grip")),
+      h("button", { class: "sq2", type: "button", "data-focus": "up:" + id, disabled: first, "aria-label": `Move ${b.title} up`, onclick: () => move(i, i - 1, "up") }, icon("up")),
+      h("button", { class: "sq2", type: "button", "data-focus": "down:" + id, disabled: i === last, "aria-label": `Move ${b.title} down`, onclick: () => move(i, i + 1, "down") }, icon("down")));
+    const acts = h("span", { class: "acts" }, h("button", { class: first ? "solid" : "plain", type: "button", "data-focus": "start:" + id, "aria-label": `Start reading ${b.title}`, text: "Start reading", onclick: () => { b.status = "reading"; dequeue(id); toast(`Now reading: ${b.title}`); } }), h("button", { class: "plain", type: "button", "data-focus": "rem:" + id, "aria-label": `Remove ${b.title} from To Read Soon`, text: "Remove", onclick: () => { dequeue(id); toast("Removed from To Read Soon."); } }));
+    const tx = h("span", { class: "tx" }, first && h("span", { class: "up", text: "1. Next up" }), words("button", b.title, { type: "button", "data-focus": "book:" + id, onclick: () => openBook(id) }), b.author && words("small", b.author), h("small", { text: cubeName(cubeOf(b.cube)) }));
+    if (first) return h("li", { class: "next", "data-id": id }, h("span", { class: "cover", vars: paint(b), "aria-hidden": "true" }, words("span", b.title, { class: "ct" }), words("span", b.author, { class: "ca" })), tx, acts, mv);
+    return h("li", { "data-id": id }, h("button", { class: "sq2 grip", type: "button", tabindex: "-1", "aria-hidden": "true", title: "Drag to reorder", onpointerdown: e => drag(e, i) }, icon("grip")), h("span", { class: "no", text: i + 1 }), tx, mv, acts);
+  }));
+  return [h("div", { class: "bar", style: "max-width:860px;margin-inline:auto" }, h("h2", { class: "grow", text: "To Read Soon" }), h("span", { text: plural(state.queue.length) })), h("div", { class: "paper" }, ol)];
+}
+function dequeue(id) { state.queue = state.queue.filter(x => x !== id); commit(); if (ui.view === "queue" && document.activeElement === document.body) $("main").focus(); }
+function move(from, to, dir) {
+  const [id] = state.queue.splice(from, 1); state.queue.splice(to, 0, id); commit();
+  if (dir) { const k = [dir, dir === "up" ? "down" : "up"].map(d => byFocus(`${d}:${id}`)).find(b => b && !b.disabled); if (k) k.focus(); }
+}
+function drag(e, from) {
+  if (e.button) return;
+  e.preventDefault();
+  const grip = e.currentTarget, li = grip.closest("li"), all = [...li.parentElement.children], y0 = e.clientY + scrollY;
+  let to = from, y = e.clientY, frame = 0, live = true;
+  grip.setPointerCapture(e.pointerId); li.classList.add("lift");
+  const boxes = all.map(x => { const r = x.getBoundingClientRect(); return r.top + scrollY + r.height / 2; });
+  const place = () => {
+    const now = y + scrollY; li.style.translate = `0 ${now - y0}px`;
+    to = boxes.filter((m, i) => i !== from && m < now).length;
+    all.forEach(x => x.classList.remove("before", "after"));
+    if (to < from) all[to].classList.add("before"); else if (to > from) all[to].classList.add("after");
+  };
+  const tick = () => { if (!live) return; const edge = y < 80 ? -9 : y > innerHeight - 130 ? 9 : 0; if (edge) { scrollBy(0, edge); place(); } frame = requestAnimationFrame(tick); };
+  const mv = ev => { y = ev.clientY; place(); };
+  const end = ev => {
+    live = false; cancelAnimationFrame(frame);
+    grip.removeEventListener("pointermove", mv); grip.removeEventListener("pointerup", end); grip.removeEventListener("pointercancel", end);
+    li.classList.remove("lift"); li.style.translate = ""; all.forEach(x => x.classList.remove("before", "after"));
+    if (ev.type === "pointerup" && to !== from) move(from, to);
+  };
+  grip.addEventListener("pointermove", mv); grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+  tick();
+}
+
+/* ================= Render and routes ================= */
+const VIEWS = { shelf: viewShelf, cube: viewCube, rows: viewRows, list: viewList, queue: viewQueue };
+const byFocus = k => [...document.querySelectorAll("[data-focus]")].find(e => e.dataset.focus === k);
+let shown = "";
+function render() {
+  const main = $("main"), key = ui.view + "/" + ui.arg, same = key === shown;
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : null, top = scrollY, sc = main.querySelector("[data-scroll]"), left = sc ? sc.scrollLeft : 0;
+  if (!(same && ui.view === "list")) main.replaceChildren(...VIEWS[ui.view]());
+  if (ui.view === "list") listResults();
+  if (same) {
+    const s2 = main.querySelector("[data-scroll]"); if (s2) s2.scrollLeft = left;
+    if (scrollY !== top) scrollTo(0, top);
+    if (focus) { const f = byFocus(focus); if (f && f !== document.activeElement) f.focus({ preventScroll: true }); }
+  }
+  shown = key;
+  const nav = ui.view === "cube" ? "shelf" : ui.view;
+  document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("qnum").hidden = !state.queue.length; $("qnum").textContent = state.queue.length;
+  const bar = ui.select && ui.view !== "queue";
+  $("selbtn").hidden = ui.view === "queue"; $("selbtn").setAttribute("aria-pressed", ui.select);
+  document.body.classList.toggle("selecting", bar); $("selbar").hidden = !bar;
+  if (bar) selBar();
+  if (same && focus && document.activeElement === document.body) { const f = byFocus(focus); if (f) f.focus({ preventScroll: true }); }
+}
+function go(hash) { if (location.hash === "#" + hash) route(); else location.hash = hash; }
+function route() {
+  const [v, a] = location.hash.slice(1).split("/"), from = ui.view, fromArg = ui.arg;
+  const cubeEl = document.querySelector(`.unit [data-cube="${CSS.escape(a || "")}"]`), start = v === "cube" && cubeEl ? cubeEl.getBoundingClientRect() : null;
+  ui.view = VIEWS[v] ? v : "shelf"; ui.arg = null;
+  if (ui.view === "cube") { if (cubeOf(a)) ui.arg = a; else ui.view = "shelf"; }
+  if (ui.view === "rows") ui.arg = ["1", "2", "3"].includes(a) ? a : "1";
+  if (ui.view === "queue") { ui.select = false; ui.sel.clear(); }
+  if ($("sheet").open) $("sheet").close();
+  const moved = from !== ui.view || fromArg !== ui.arg;
+  render();
+  if (!moved) return;
+  scrollTo(0, 0);
+  if (ui.view === "cube") {
+    byFocus("back").focus({ preventScroll: true });
+    if (start && !calm()) {
+      const f = document.querySelector(".frame"), r = f.getBoundingClientRect();
+      f.animate([{ transform: `translate(${start.left - r.left}px,${start.top - r.top}px) scale(${start.width / r.width},${start.height / r.height})`, opacity: .5 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  } else if (from === "cube" && ui.view === "shelf") { const c = byFocus("cube:" + fromArg); if (c) c.focus({ preventScroll: !wide.matches }); }
+  else if (from === "rows" && ui.view === "rows") byFocus("row:" + ui.arg).focus({ preventScroll: true });
+  else $("main").focus({ preventScroll: true });
+}
+
+/* ================= Select mode ================= */
+function selBar() {
+  const n = ui.sel.size, ids = [...ui.sel];
+  const act = (k, ic, t, f, need = true) => h("button", { class: "plain", type: "button", "data-focus": "sel:" + k, disabled: need && !n, onclick: f }, icon(ic), t);
+  $("selbar").replaceChildren(
+    h("div", { class: "ln" }, h("strong", { role: "status", text: n ? `${n} selected` : "Tap books to select" }), h("button", { class: "plain", type: "button", "data-focus": "sel:clear", disabled: !n, text: "Clear", onclick: () => { ui.sel.clear(); render(); } }), h("button", { class: "solid", type: "button", text: "Done", onclick: toggleSelect })),
+    h("div", { class: "go" },
+      act("hl", "star", "Highlight", pickHighlight),
+      act("q", "mark", "To Read Soon", () => { const add = ids.filter(id => !state.queue.includes(id)); state.queue.push(...add); commit(); toast(add.length ? `Added ${plural(add.length)} to To Read Soon.` : "Those books are already in To Read Soon."); }),
+      act("st", "book", "Status", pickStatus),
+      act("grp", "cube", "Cube or row", pickGroups, false)));
+}
+function toggleSelect() { ui.select = !ui.select; ui.sel.clear(); render(); $("selbtn").focus({ preventScroll: true }); }
+function chosen() { return [...ui.sel].map(book).filter(Boolean); }
+function pickHighlight() {
+  const n = plural(ui.sel.size), put = c => { chosen().forEach(b => b.highlight = c); closeSheet(); commit(); toast(c ? `Highlighted ${n}.` : `Removed the highlight from ${n}.`); };
+  sheet(`Highlight ${n}`, h("div", { class: "sws five" }, ...Object.entries(GLOW).map(([k, [t, g]]) => h("button", { type: "button", vars: { "--g": g }, onclick: () => put(k) }, h("i", {}, icon("star", true)), t))),
+    h("button", { class: "plain", type: "button", text: "Remove highlight", onclick: () => put(null) }));
+}
+function pickStatus() {
+  const n = plural(ui.sel.size);
+  sheet(`Set status for ${n}`, h("div", { class: "stackv" }, ...Object.entries(STATUS).map(([k, t]) => h("button", { class: "plain", type: "button", text: t, onclick: () => { chosen().forEach(b => b.status = k); closeSheet(); commit(); toast(`Set ${n} to ${t}.`); } }))));
+}
+function pickGroups() {
+  const line = (t, books) => { const all = books.length && books.every(b => ui.sel.has(b.id)); return h("button", { class: "plain", type: "button", disabled: !books.length, text: `${all ? "Unselect" : "Select"} ${t} (${books.length})`, onclick: () => { closeSheet(); pickGroup(books, all); } }); };
+  const c = ui.view === "cube" && cubeOf(ui.arg), r = c ? c.row : ui.view === "rows" ? +ui.arg : 0;
+  sheet("Select a cube or row", h("div", { class: "stackv" },
+    c && line("this cube", inCube(c.id)), r && line("this row", inRow(r)),
+    ...[1, 2, 3].flatMap(n => [line(`all of Row ${n}`, inRow(n)), ...(n < 3 ? CUBES.filter(x => x.row === n).map(x => line(`${cubeName(x)} cube`, inCube(x.id))) : [])])));
+}
+
+/* ================= Dialogs ================= */
+let after = null, locked = false;
+function sheet(title, ...body) {
+  const d = $("sheet"); locked = false;
+  if (!d.open) after = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : null;
+  const head = title instanceof Node ? title : h("header", {}, h("div", {}, h("h2", { id: "sheet-h", text: title })));
+  head.append(h("button", { class: "sq2", type: "button", "aria-label": "Close", onclick: closeSheet }, icon("close")));
+  d.replaceChildren(h("div", { class: "sheet" }, head, ...body.filter(Boolean)));
+  d.scrollTop = 0;
+  if (!d.open) d.showModal();
+}
+function closeSheet() { if ($("sheet").open) $("sheet").close(); }
+$("sheet").addEventListener("close", () => {
+  const id = ui.open; ui.open = null;
+  if (id) document.querySelectorAll(".spine.out").forEach(e => e.classList.remove("out"));
+  const f = after && byFocus(after); after = null;
+  if (f && !f.disabled) f.focus({ preventScroll: true });
+});
+$("sheet").addEventListener("click", e => { if (e.target === $("sheet") && !locked) closeSheet(); });
+function ask(title, msg, yes, opt = {}) {
+  return new Promise(done => {
+    const d = $("ask"); let ans = false;
+    d.replaceChildren(h("div", { class: "sheet" }, h("h2", { id: "ask-h", text: title }), h("p", { text: msg }), h("div", { class: "bar", style: "color:inherit;margin:0;justify-content:flex-end" }, !opt.only && h("button", { class: "plain", type: "button", text: "Cancel", onclick: () => d.close() }), h("button", { class: "solid" + (opt.danger ? " warn" : ""), type: "button", text: yes, onclick: () => { ans = true; d.close(); } }))));
+    d.addEventListener("close", () => done(ans), { once: true });
+    d.showModal();
+  });
+}
+const where = b => { const l = inCube(b.cube), c = cubeOf(b.cube); return `${cubeName(c)} cube, book ${l.indexOf(b) + 1} of ${l.length} ${c.stack ? "from the top" : "from the left"}`; };
+
+function openBook(id) {
+  const b = book(id); if (!b) return;
+  ui.open = id;
+  document.querySelectorAll(".spine").forEach(e => e.classList.toggle("out", e.dataset.id === id));
+  const head = h("header", {}, h("span", { class: "sw", vars: { "--c": b.color } }), h("div", {}, words("h2", b.title, { id: "sheet-h" }), b.author ? words("p", b.author, { class: "au2" }) : h("p", { class: "au2", text: "No author yet" }), h("p", { class: "loc", text: where(b) })));
+  const queued = state.queue.includes(id);
+  const qb = h("button", { class: queued ? "plain" : "solid", type: "button", onclick: () => {
+    const i = state.queue.indexOf(id); i < 0 ? state.queue.push(id) : state.queue.splice(i, 1); commit();
+    const now = i < 0; qb.className = now ? "plain" : "solid"; qb.lastChild.textContent = now ? "Remove from To Read Soon" : "Add to To Read Soon";
+  } }, icon("mark"), h("span", { text: queued ? "Remove from To Read Soon" : "Add to To Read Soon" }));
+  sheet(head,
+    b.needsTitle && h("button", { class: "solid", type: "button", onclick: () => openForm(b) }, icon("pen"), "Add title"),
+    qb,
+    h("fieldset", {}, h("legend", { text: "Status" }), h("div", { class: "seg" }, ...Object.entries(STATUS).map(([k, t]) => h("label", {}, h("input", { type: "radio", name: "st", value: k, checked: b.status === k, onchange: () => { b.status = k; commit(); } }), h("span", { text: t }))))),
+    h("fieldset", {}, h("legend", { text: "Highlight" }), h("div", { class: "sws" }, ...[[null, ["None", "#ffffff"]], ...Object.entries(GLOW)].map(([k, [t, g]]) => h("label", { vars: { "--g": g } }, h("input", { type: "radio", name: "hl", value: k || "none", checked: b.highlight === k, onchange: () => { b.highlight = k; commit(); } }), h("i", {}, k ? icon("star", true) : icon("close")), h("span", { text: t }))))),
+    h("label", { class: "field" }, "Notes", h("textarea", { dir: "auto", maxlength: 20000, value: b.notes, oninput: e => { b.notes = e.target.value; save(); } })),
+    h("div", { class: "two" }, h("button", { class: "plain", type: "button", onclick: () => openForm(b) }, icon("pen"), "Edit or move"), h("button", { class: "warn plain", type: "button", text: "Delete book", onclick: () => remove(id) })));
+}
+function remove(id) {
+  const b = book(id), at = state.books.indexOf(b), q = state.queue.indexOf(id);
+  closeSheet(); state.books.splice(at, 1); if (q >= 0) state.queue.splice(q, 1); ui.sel.delete(id); commit();
+  if (document.activeElement === document.body) $("main").focus({ preventScroll: true });
+  toast(`Deleted “${b.title}”.`, () => { if (book(id)) return; state.books.splice(at, 0, b); if (q >= 0) state.queue.splice(q, 0, id); commit(); toast("Book put back."); });
+}
+function openForm(b) {
+  const edit = !!b, cur = b || { title: "", author: "", color: "#2f5f8a", text: "#ffffff", cube: ui.view === "cube" ? ui.arg : "r3-left" };
+  const T = h("input", { id: "f-title", required: true, maxlength: 300, dir: "auto", value: cur.needsTitle ? "" : cur.title, placeholder: cur.needsTitle ? cur.title : null });
+  const A = h("input", { id: "f-author", maxlength: 300, dir: "auto", value: cur.author });
+  const C = h("input", { type: "color", id: "f-color", value: cur.color }), X = h("input", { type: "color", id: "f-text", value: cur.text });
+  const Q = h("select", { id: "f-cube" }, ...CUBES.map(c => h("option", { value: c.id, text: cubeName(c) + (c.stack ? " (flat stack)" : ""), selected: c.id === cur.cube })));
+  const P = h("select", { id: "f-pos" });
+  const spots = () => {
+    const same = edit && Q.value === b.cube, others = inCube(Q.value).filter(x => x !== b), n = others.length + 1;
+    P.replaceChildren(...Array.from({ length: n }, (_, i) => h("option", { value: i, text: i === 0 ? `1 (${cubeOf(Q.value).stack ? "top" : "far left"})` : i === n - 1 ? `${n} (${cubeOf(Q.value).stack ? "bottom" : "far right"})` : i + 1 })));
+    P.value = same ? inCube(b.cube).indexOf(b) : n - 1;
+  };
+  const pre = h("div", { class: "pre", "aria-hidden": "true" }), err = h("p", { class: "err", role: "alert", id: "f-err" });
+  const look = () => { const t = T.value || cur.title || "Your book's spine"; pre.replaceChildren(words("span", t)); pre.style.removeProperty("--plate"); const p = paint({ color: C.value, text: X.value }); for (const k in p) pre.style.setProperty(k, p[k]); };
+  Q.onchange = spots; [T, C, X].forEach(e => e.addEventListener("input", look)); spots(); look();
+  sheet(edit ? cur.needsTitle ? "Add title" : "Edit or move book" : "Add a book", h("form", { class: "sheet", style: "padding:0", novalidate: true, onsubmit: e => {
+    e.preventDefault();
+    const title = T.value.trim() || (cur.needsTitle ? cur.title : "");
+    if (!title) { err.textContent = "Type a title so you can find this book."; T.setAttribute("aria-invalid", "true"); T.setAttribute("aria-describedby", "f-err"); return T.focus(); }
+    const t = edit ? b : { id: "b-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), needsTitle: false, status: "unread", highlight: null, notes: "" };
+    if (T.value.trim()) t.needsTitle = false;
+    Object.assign(t, { title, author: A.value.trim(), color: C.value, text: X.value, cube: Q.value });
+    state.books = state.books.filter(x => x !== t);
+    const mates = inCube(t.cube), next = mates[+P.value];
+    state.books.splice(next ? state.books.indexOf(next) : state.books.length, 0, t);
+    closeSheet(); commit(); toast(edit ? "Changes saved." : `Added to ${cubeName(cubeOf(t.cube))}.`);
+  } },
+    h("label", { class: "field" }, "Title", T), h("label", { class: "field" }, "Author", A),
+    h("div", { class: "two" }, h("label", { class: "field" }, "Cube", Q), h("label", { class: "field" }, "Position", P)),
+    h("div", { class: "two" }, h("label", { class: "field" }, "Spine colour", C), h("label", { class: "field" }, "Text colour", X)),
+    pre, err, h("button", { class: "solid", type: "submit", text: edit ? "Save changes" : "Add book" })));
+  locked = true; T.focus();
+}
+function openMenu() {
+  const b = (t, f, c = "plain") => h("button", { class: c, type: "button", text: t, onclick: f });
+  sheet("My Shelf", h("div", { class: "stackv" },
+    b("Add a book", () => openForm()), b("Export backup", () => { closeSheet(); exportBackup(); }), b("Import backup", () => { closeSheet(); pickFile(); }), b("Privacy and about", about),
+    b("Delete all my data", async () => {
+      closeSheet();
+      if (!await ask("Delete all your data?", "This removes your highlights, notes, statuses, To Read Soon list and any books you added from this browser, and goes back to the original 81 books. You can't undo it. Export a backup first if you may want it later.", "Delete everything", { danger: true })) return;
+      try { localStorage.removeItem(KEY); window.name = ""; } catch { return banner("Your data could not be deleted, because this browser is blocking storage."); }
+      state = seed(); held = false; ui.sel.clear(); ui.select = false; undo = null; banner(null); render(); toast("Your data is deleted. The shelf is back to the original.");
+    }, "plain warn")));
+}
+function about() {
+  sheet("Privacy and about",
+    h("p", { text: "Your shelf stays on this device. Books, notes, highlights and your To Read Soon list are saved only in this browser. Nothing is sent anywhere, and there are no accounts, cookies, ads, tracking or outside services." }),
+    h("p", { text: "Clearing your browser data also clears your shelf, so export a backup now and then. Backup files include your notes and are not encrypted, so keep them somewhere private." }),
+    h("p", { text: "To delete everything, open the menu and choose “Delete all my data”." }),
+    h("p", { text: "The shelf and decor are original drawings, and the text uses fonts already on your device. Book titles and author names belong to their owners and are listed here only to catalogue a personal shelf." }));
+}
+
+/* ================= Start ================= */
+$("selbtn").onclick = toggleSelect;
+$("menubtn").dataset.focus = "menu"; $("selbtn").dataset.focus = "select";
+$("menubtn").onclick = openMenu;
+$("file").onchange = e => { if (e.target.files[0]) importFile(e.target.files[0]); };
+wide.addEventListener("change", render);
+addEventListener("hashchange", route);
+/* Keep two open tabs in step. */
+addEventListener("storage", e => { if (e.key !== KEY && e.key !== null) return; try { state = e.newValue ? validate(JSON.parse(e.newValue)) : seed(); } catch { return; } [...ui.sel].forEach(id => book(id) || ui.sel.delete(id)); if (!(ui.open && book(ui.open))) closeSheet(); render(); });
+load();
+route();
+</script>
+</body>
+</html>
