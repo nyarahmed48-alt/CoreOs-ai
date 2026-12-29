@@ -27,7 +27,9 @@ const PATHS = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', cart: 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01', box: 'M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', book: 'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM9 9h6M9 13h4', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
   more: 'M4 6h16M4 12h16M4 18h16', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', check: 'M5 13l4 4L19 7',
-  print: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', save: 'M12 4v11M7 11l5 5 5-5M5 20h14', share: 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01', tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', swap: 'M4 8h13l-3-3M20 16H7l3 3', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6',
+  print: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', save: 'M12 4v11M7 11l5 5 5-5M5 20h14', share: 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01', barcode: 'M3 6v12M6 6v12M9 6v12M13 6v12M16 6v12M18 6v12M21 6v12', camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7',
+  tire: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 8a4 4 0 100 8 4 4 0 000-8M12 3v5M12 16v5M3 12h5M16 12h5', battery: 'M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6 13h4M14 13h4M16 11v4', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14M16 16l5 5', tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', swap: 'M4 8h13l-3-3M20 16H7l3 3', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6',
 };
 export function icon(name) {
   const NS = 'http://www.w3.org/2000/svg';

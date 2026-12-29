@@ -39,6 +39,7 @@ export async function addClaim({ warrantyId, result, note = '', productId, seria
       if (status === 'expired' && !isOwner()) throw new AppError('err.warrantyExpired');
       const p = await t.get('products', productId || w.productId);
       if (p?.type !== 'battery') throw new AppError('err.notFound');
+      if (p.removedAt) throw new AppError('err.removed');
       const s = { ...DEFAULTS, ...await t.get('settings', 'shop') };
       const taken = await take(t, p.id, 1, null, 'warranty', claimId);
       await t.add('saleCosts', { id: claimId, kind: 'claim', lines: [taken] });

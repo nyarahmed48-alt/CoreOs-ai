@@ -13,14 +13,14 @@ export function isOld(product, batch, s) {
   return Date.parse(addMonths(start, product.type === 'tire' ? s.tireMonths : s.batteryMonths)) < now();
 }
 
-export async function listProducts({ query = '', type = '', only = '', limit = 200 } = {}) {
+export async function listProducts({ query = '', type = '', only = '', removed = false, limit = 200 } = {}) {
   needLogin();
   return read(['products', 'batches', 'settings'], async (t) => {
     const s = { ...DEFAULTS, ...await t.get('settings', 'shop') };
     const byProduct = Map.groupBy ? Map.groupBy(await t.all('batches'), (b) => b.productId) : group(await t.all('batches'));
     const out = [];
     for (const p of await t.all('products')) {
-      if ((type && p.type !== type) || !matchProduct(p, query)) continue;
+      if (!!p.removedAt !== removed || (type && p.type !== type) || !matchProduct(p, query)) continue;
       const batches = byProduct.get(p.id) || [];
       const qty = batches.reduce((a, b) => a + b.qty, 0);
       const row = { ...p, qty, low: qty <= p.minStock, old: s.features.oldStock && batches.some((b) => isOld(p, b, s)) };
@@ -79,13 +79,36 @@ export async function saveProduct(input) {
     rec.terminal = input.terminal === 'left' ? 'left' : 'right';
   } else throw new AppError('err.fill');
   return tx(['products', 'activityLog'], async (t) => {
-    if (rec.barcode && (await t.all('products')).some((p) => p.barcode === rec.barcode && p.id !== input.id)) throw new AppError('err.barcode');
+    if (rec.barcode && (await t.all('products')).some((p) => p.barcode === rec.barcode && !p.removedAt && p.id !== input.id)) throw new AppError('err.barcode');
     const old = input.id ? await t.get('products', input.id) : null;
     const out = old ? await t.put('products', { ...old, ...rec }) : await t.add('products', rec);
     if (!old) await log(t, 'productAdd', { productId: out.id });
     else if (old.sellPrice !== rec.sellPrice) await log(t, 'price', { productId: out.id, from: old.sellPrice, to: rec.sellPrice });
     else await log(t, 'productEdit', { productId: out.id });
     return out.id;
+  });
+}
+
+// Removing hides an item and keeps its record: old sales, receipts and warranties still point to it.
+export async function removeProduct(id) {
+  needOwner();
+  return tx(['products', 'activityLog'], async (t) => {
+    const p = await t.get('products', id);
+    if (!p) throw new AppError('err.notFound');
+    if (p.removedAt) return;
+    await t.put('products', { ...p, removedAt: nowIso() });
+    await log(t, 'productRemove', { productId: id });
+  });
+}
+export async function restoreProduct(id) {
+  needOwner();
+  return tx(['products', 'activityLog'], async (t) => {
+    const p = await t.get('products', id);
+    if (!p) throw new AppError('err.notFound');
+    if (!p.removedAt) return;
+    if (p.barcode && (await t.all('products')).some((x) => x.barcode === p.barcode && !x.removedAt)) throw new AppError('err.barcode');
+    await t.put('products', { ...p, removedAt: null });
+    await log(t, 'productRestore', { productId: id });
   });
 }
 
@@ -101,6 +124,7 @@ export async function receive({ productId, qty, dot = '', cost, reason = 'delive
   return tx(['products', 'batches', 'batchCosts', 'movements', 'activityLog'], async (t) => {
     const p = await t.get('products', productId);
     if (!p) throw new AppError('err.notFound');
+    if (p.removedAt) throw new AppError('err.removed');
     if (p.type === 'tire' && d && !/^(0[1-9]|[1-4]\d|5[0-3])\d\d$/.test(d)) throw new AppError('err.dot');
     if (d && p.type === 'tire' && dotDate(d) > now()) throw new AppError('err.dot');
     const b = await t.add('batches', { productId, qty: n, received: n, dot: p.type === 'tire' ? d : '', receivedAt: nowIso() });
@@ -165,7 +189,8 @@ export async function missingCosts() {
     for (const c of await t.all('batchCosts')) {
       if (c.cost !== null) continue;
       const batch = await t.get('batches', c.id);
-      out.push({ batch, product: await t.get('products', batch.productId) });
+      const product = await t.get('products', batch.productId);
+      if (!product.removedAt) out.push({ batch, product });
     }
     return out;
   });

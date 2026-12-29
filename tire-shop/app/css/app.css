@@ -94,7 +94,15 @@ a.row,button.row{cursor:pointer}a.row:active,button.row:active{background:var(--
 .pos-left::before,.pos-right::after{background:#e3342a!important}
 
 .finder{display:grid;gap:.7rem}.finder-row{display:flex;gap:.6rem}.finder .search{font-size:1.25rem;min-height:64px!important;border-width:2px;border-color:var(--ink)}.finder .btn{min-height:64px;font-size:1.1rem;padding-inline:1.5rem;flex:none}
-.rack{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:10px;overflow-x:auto;padding-bottom:4px}
+.rack{display:flex;gap:1rem}.rack-part{flex:1 1 0;min-width:0}.rack h2,.part-head{display:flex;align-items:center;gap:.5rem;font:700 1.25rem/1.6 var(--sign);margin-bottom:.4rem}
+.bays{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.parts{display:grid;grid-template-columns:minmax(0,1fr);gap:1.4rem}.part-head small{color:var(--soft);font:500 .95rem/1.4 Barlow,"Noto Sans Arabic",sans-serif}
+.with-act{display:flex;align-items:center}.with-act .row{flex:1;min-width:0}.with-act .icon-btn{color:var(--bad);margin-inline-end:.5rem}.with-act>.btn{margin-inline-end:.8rem}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.scan{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem}.scan video{width:100%;max-height:44vh;object-fit:cover;background:#000;border-radius:4px}
+.scan-out{display:flex;align-items:center;gap:1rem;min-height:132px;padding:1rem 1.2rem;background:var(--panel);border:2px dashed var(--edge);border-radius:4px;font-size:1.1rem}.scan-out .grow{display:grid;gap:.5rem;justify-items:start}.scan-out>.icon{width:40px;height:40px}
+.scan-out.ok{background:var(--good-bg);border:2px solid var(--good)}.scan-out.ok .icon{color:var(--good)}.scan-out.bad{background:var(--bad-bg);border:2px solid var(--bad)}.scan-out.bad>.icon{color:var(--bad)}
+.scan-item{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem}.code{display:inline-flex;align-items:center;gap:.3rem}
 .bay{background:var(--panel);display:flex;flex-direction:column}
 .bay h3{background:var(--rubber);color:#fff;font:700 1.5rem/1.2 var(--wall);padding:.45rem .8rem .8rem;min-height:56px;background-image:linear-gradient(var(--stripe,transparent),var(--stripe,transparent)),linear-gradient(var(--stripe,transparent),var(--stripe,transparent))!important;background-size:100% 5px,100% 3px;background-repeat:no-repeat;background-position:0 100%,0 calc(100% - 8px)}
 .bay-battery h3{font:700 1.05rem/1.7 var(--sign);--stripe:#e3342a}
@@ -204,7 +212,7 @@ dialog>form>.form-error{padding:.3rem 1.2rem}
   html{font-size:16px}
   .sell,.login{grid-template-columns:minmax(0,1fr)}.cart{position:static;max-height:none}
   .content{padding:.8rem}.nav a span{font-size:.68rem}.top .who{display:none}
-  .login-side{padding:1.2rem}.row{flex-wrap:wrap;gap:.3rem .7rem}.plate{min-width:7rem;font-size:1.25rem}.finder-row{flex-direction:column}
+  .login-side{padding:1.2rem}.row{flex-wrap:wrap;gap:.3rem .7rem}.plate{min-width:7rem;font-size:1.25rem}.finder-row{flex-direction:column}.rack{flex-direction:column}.with-act{align-items:center}.with-act .product .grow{flex-basis:calc(100% - 8.5rem)}
   .cards,.columns{grid-template-columns:minmax(0,1fr)}
 }
 @media print{body{background:#fff}#app,dialog,.toast{display:none!important}#print{position:static}}

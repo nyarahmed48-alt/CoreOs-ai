@@ -1,6 +1,6 @@
 // Keeps the whole app on the device. Raise VERSION for every release.
 // tests/unit/files.test.mjs fails if a file is missing from this list.
-const VERSION = 'demo-1';
+const VERSION = 'demo-2';
 const FILES = [
   './',
   'css/app.css',
@@ -43,7 +43,7 @@ const FILES = [
   'js/ui/backup.js',
   'js/ui/dom.js',
   'js/ui/product.js',
-  'js/ui/receipt.js',
+  'js/ui/receipt.js', 'js/ui/scan.js',
   'manifest.webmanifest',
 ];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));

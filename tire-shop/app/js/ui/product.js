@@ -1,4 +1,4 @@
-import { h, ltr, badge } from './dom.js';
+import { h, ltr, badge, icon } from './dom.js';
 import { t } from '../i18n.js';
 import { sizeText } from '../logic/text.js';
 
@@ -15,7 +15,7 @@ export const specs = (p) => (p.type === 'tire'
   : [ltr(`${p.cca} CCA`), ltr(`${p.voltage}V`), t(`terminal.${p.terminal}`)]).filter(Boolean).map((x) => h('span', {}, x));
 export const flags = (p) => [p.qty === 0 ? badge(t('stock.none'), 'bad') : p.low && badge(t('stock.low'), 'warn'), p.old && badge(t('stock.old'), 'warn')];
 
-// Sizes in stock, one column per rim, batteries last.
+// Sizes in stock: tires with one column per rim, then batteries.
 export function rack(products, perColumn = 5) {
   const cols = new Map();
   for (const p of products) {
@@ -26,10 +26,16 @@ export function rack(products, perColumn = 5) {
     const cells = cols.get(col); const cell = cells.get(key) || { key, qty: 0, low: true };
     cell.qty += p.qty; cell.low = cell.low && p.low; cells.set(key, cell);
   }
-  const order = [...cols.keys()].sort((a, b) => (a === 'battery') - (b === 'battery') || a - b);
-  return h('div.rack', {}, order.map((c) => {
+  const bay = (c) => {
     const cells = [...cols.get(c).values()].sort((a, b) => b.qty - a.qty).slice(0, perColumn).sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }));
-    return h('section.bay', { class: c === 'battery' ? 'bay-battery' : rimClass(c) }, h('h3', {}, c === 'battery' ? t('batteries') : ltr(`R${c}`)),
+    return h('div.bay', { class: c === 'battery' ? 'bay-battery' : rimClass(c) }, h('h3', {}, c === 'battery' ? ltr('Ah') : ltr(`R${c}`)),
       cells.map((x) => h('a.cell', { href: `#/sell/${encodeURIComponent(x.key)}` }, ltr(c === 'battery' ? x.key : x.key.replace(/R\d+$/, '')), h('b', { class: x.low ? 'low' : '' }, ltr(x.qty)))));
-  }));
+  };
+  const part = (type, keys) => {
+    if (!keys.length) return null;
+    const el = h('section.rack-part', { class: type }, h('h2', {}, icon(type), t(type === 'tire' ? 'tires' : 'batteries')), h('div.bays', {}, keys.map(bay)));
+    el.style.flexGrow = keys.length;
+    return el;
+  };
+  return h('div.rack', {}, part('tire', [...cols.keys()].filter((c) => c !== 'battery').sort((a, b) => a - b)), part('battery', cols.has('battery') ? ['battery'] : []));
 }

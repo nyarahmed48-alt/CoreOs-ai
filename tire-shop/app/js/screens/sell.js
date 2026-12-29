@@ -7,12 +7,14 @@ import { listCustomers } from '../logic/customers.js';
 import { isOwner, can, user } from '../logic/session.js';
 import { fmtDate } from '../logic/clock.js';
 import { digits, wholeNumber, productName } from '../logic/text.js';
+import { scanPanel } from '../ui/scan.js';
+import { unknownCode } from './stock.js';
 import { plate, specs, flags } from '../ui/product.js';
 import { receiptDialog } from './sales.js';
 
 const blank = () => ({ items: [], discount: null, tradeIn: [], paid: null, customer: null });
 
-export async function sellScreen({ refresh, params: [preset = ''] }) {
+export async function sellScreen({ refresh, go, scan, params: [preset = ''] }) {
   const s = await getSettings();
   const services = s.features.services ? await listServices() : [];
   const d = (await getDevice(`draft:${user().id}`))?.draft || blank();
@@ -28,9 +30,10 @@ export async function sellScreen({ refresh, params: [preset = ''] }) {
     const p = await stock.getProduct(id); info.set(id, p);
     const line = d.items.find((i) => i.productId === id && !i.batchId);
     const inCart = d.items.filter((i) => i.productId === id).reduce((a, i) => a + i.qty, 0);
-    if (inCart >= p.qty) { toast(t('err.stock', { n: p.qty }), true); return; }
+    if (inCart >= p.qty) { toast(t('err.stock', { n: p.qty }), true); return 0; }
     if (line) line.qty++; else d.items.push({ kind: 'product', productId: id, qty: 1, serials: [] });
     changed();
+    return inCart + 1;
   };
   const addService = (id) => { const l = d.items.find((i) => i.serviceId === id); if (l) l.qty++; else d.items.push({ kind: 'service', serviceId: id, qty: 1 }); changed(); };
 
@@ -41,6 +44,14 @@ export async function sellScreen({ refresh, params: [preset = ''] }) {
     const rows = hit ? [hit] : await stock.listProducts({ query: v });
     if (v && rows.length === 1) { await addProduct(rows[0].id); e.target.value = ''; query = ''; drawResults(); }
   } });
+
+  // Barcode mode: every scan adds one straight to the sale.
+  const scanned = async (code) => {
+    const p = await stock.findBarcode(code);
+    if (!p) return { ok: false, body: unknownCode(code, go) };
+    const n = await addProduct(p.id);
+    return { ok: n > 0, body: [h('div.scan-item', {}, plate(p), h('strong', {}, ltr(`${p.brand} ${p.model}`)), iqd(p.sellPrice)), h('p', {}, n ? t('scan.added', { n }) : t('err.stock', { n: p.qty }))] };
+  };
 
   async function drawResults() {
     const rows = await stock.listProducts({ query, limit: 60 });
@@ -139,7 +150,10 @@ export async function sellScreen({ refresh, params: [preset = ''] }) {
         refresh();
       }, { kind: 'primary big', ic: 'check', disabled: !!m.problem })));
   }
-  await drawResults(); drawCart();
-  setTimeout(() => { if (matchMedia('(hover:hover)').matches) search.focus(); }, 0);
-  return h('section.sell', {}, h('div.pick', {}, h('h1.sr', {}, t('nav.sell')), search, services.length > 0 && h('div.chips', {}, services.map((x) => btn(x.name, () => addService(x.id), { ic: 'plus' }))), results), cart);
+  const samples = scan && s.demo ? (await stock.listProducts()).filter((p) => p.barcode && p.qty).map((p) => p.barcode) : [];
+  if (!scan) await drawResults();
+  drawCart();
+  setTimeout(() => { if (!scan && matchMedia('(hover:hover)').matches) search.focus(); }, 0);
+  return h('section.sell', {}, h('div.pick', {}, h('h1.sr', {}, t('nav.sell')), h('div.mode', {}, [['sell', 'scan.search', !scan], ['scan', 'scan.mode', scan]].map(([to, key, on]) => btn(t(key), () => { if (!on) go(to); }, { ic: to === 'scan' ? 'barcode' : 'search', kind: on ? 'on' : '', 'aria-pressed': String(!!on) }))),
+    scan ? scanPanel({ onscan: scanned, samples }) : search, services.length > 0 && h('div.chips', {}, services.map((x) => btn(x.name, () => addService(x.id), { ic: 'plus' }))), !scan && results), cart);
 }

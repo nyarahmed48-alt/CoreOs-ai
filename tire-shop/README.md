@@ -42,6 +42,8 @@ The app itself has no build step. Netlify publishes only `app/`. After adding a 
 - The PIN stops workers from casually seeing or changing things. It cannot stop a technical person who has full access to the device. The tablet or laptop needs its own screen lock too.
 - There is no cloud copy. Clearing the browser's site data, or losing the device, loses everything since the last backup file.
 - A web app cannot back up while it is closed. A due backup is saved when someone logs in, or while the app is open.
+- Scanning with the camera needs a browser with built-in barcode reading, such as Chrome on Android. Elsewhere, use a USB or Bluetooth scanner that types the code and presses Enter.
+- Removing an item hides it and keeps its record, because old sales and warranties point to it.
 - If the backup password is lost, nobody can open the file.
 
 ## Not in the demo yet

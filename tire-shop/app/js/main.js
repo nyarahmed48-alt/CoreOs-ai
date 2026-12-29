@@ -16,11 +16,11 @@ import { debtsScreen, customerScreen } from './screens/debts.js';
 import { warrantyScreen } from './screens/warranty.js';
 import * as more from './screens/more.js';
 
-const SCREENS = { home: homeScreen, sell: sellScreen, stock: stockScreen, product: productScreen, sales: salesScreen, sale: saleScreen, debts: debtsScreen, customer: customerScreen, warranty: warrantyScreen,
+const SCREENS = { home: homeScreen, sell: sellScreen, scan: (c) => sellScreen({ ...c, params: [], scan: true }), stock: stockScreen, product: productScreen, sales: salesScreen, sale: saleScreen, debts: debtsScreen, customer: customerScreen, warranty: warrantyScreen,
   more: more.moreScreen, backup: more.backupScreen, settings: more.settingsScreen, workers: more.workersScreen, scrap: more.scrapScreen, log: more.logScreen, privacy: more.privacyScreen };
 const NAV = [['home', 'home'], ['sell', 'cart'], ['stock', 'box'], ['sales', 'receipt'], ['debts', 'book'], ['warranty', 'shield'], ['more', 'more']];
 const OWNER_ONLY = ['settings', 'workers', 'scrap', 'log'];
-const PARENT = { product: 'stock', sale: 'sales', customer: 'debts', backup: 'more', settings: 'more', workers: 'more', scrap: 'more', log: 'more', privacy: 'more' };
+const PARENT = { scan: 'sell', product: 'stock', sale: 'sales', customer: 'debts', backup: 'more', settings: 'more', workers: 'more', scrap: 'more', log: 'more', privacy: 'more' };
 
 const root = document.querySelector('#app');
 let ui = { lang: 'ar', theme: 'light' };

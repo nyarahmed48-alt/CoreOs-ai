@@ -54,6 +54,7 @@ export async function finishSale(draft) {
       }
       const p = await t.get('products', item.productId);
       if (!p) throw new AppError('err.notFound');
+      if (p.removedAt) throw new AppError('err.removed');
       const taken = await take(t, p.id, item.qty, item.batchId || null, 'sale', saleId);
       lines.push({ kind: p.type, productId: p.id, name: productName(p), qty: item.qty, price: p.sellPrice, batches: taken.map(({ batchId, qty }) => ({ batchId, qty })) });
       costs.push(taken);

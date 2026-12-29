@@ -16,7 +16,7 @@ export async function homeScreen({ go, refresh }) {
   const [r, low, old, b, s, missing] = [await dayReport(), await listProducts({ only: 'low' }), await listProducts({ only: 'old' }), await backupStatus(), await getSettings(), owner ? await missingCosts() : []];
   const find = searchBox(t('search.sell'), '', () => {}, { onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) go(`sell/${encodeURIComponent(e.target.value.trim())}`); } });
   return h('section.page', {},
-    h('div.finder', {}, h('h1', {}, t('home.ask')), h('div.finder-row', {}, find, btn(t('home.newSale'), () => go(find.value.trim() ? `sell/${encodeURIComponent(find.value.trim())}` : 'sell'), { kind: 'primary', ic: 'cart' }))),
+    h('div.finder', {}, h('h1', {}, t('home.ask')), h('div.finder-row', {}, find, btn(t('home.newSale'), () => go(find.value.trim() ? `sell/${encodeURIComponent(find.value.trim())}` : 'sell'), { kind: 'primary', ic: 'cart' }), btn(t('scan.mode'), () => go('scan'), { ic: 'barcode' }))),
     rack(await listProducts({ limit: Infinity })),
     h('div.figs', {},
       fig(t('home.today'), iqd(r.sales), `${t('home.count', { n: r.count })}${r.cancelled ? `، ${t('home.cancelled', { n: r.cancelled })}` : ''}`, '#/sales'),

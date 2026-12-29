@@ -126,13 +126,13 @@ test('receipts print at 80 mm and A4, with the sale only', async () => {
   await done(page);
 });
 
-for (const [name, size] of [['laptop', LAPTOP], ['tablet wide', WIDE], ['tablet tall', TALL]]) {
+for (const [name, size] of [['laptop', LAPTOP], ['tablet wide', WIDE], ['tablet tall', TALL], ['phone', { width: 390, height: 844 }]]) {
   test(`${name}: nothing spills out, and touch targets are at least 48 px`, async () => {
     const page = await shop(size);
     for (const lang of ['ar', 'ckb', 'en']) {
       await at(page, 'more'); await page.locator('.content .tabs button', { hasText: { ar: 'العربية', ckb: 'کوردی', en: 'English' }[lang] }).click();
       await page.waitForFunction((l) => document.documentElement.lang === l && document.querySelector('.content')?.children.length, lang);
-      for (const p of ['home', 'sell', 'stock', 'sales', 'debts', 'warranty', 'more', 'backup', 'settings', 'workers', 'scrap', 'log', 'privacy']) {
+      for (const p of ['home', 'scan', 'sell', 'stock', 'sales', 'debts', 'warranty', 'more', 'backup', 'settings', 'workers', 'scrap', 'log', 'privacy']) {
         await at(page, p);
         if (p === 'sell') for (const i of [2, -1]) await page.locator('.results .row:not([disabled])').nth(i).click();
         const bad = await page.evaluate(() => {

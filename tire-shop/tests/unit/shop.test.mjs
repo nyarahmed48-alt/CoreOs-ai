@@ -244,3 +244,20 @@ test('customer details are removed only when nothing is owed', async () => {
   await cust.payDebt(id, 5000); await cust.removeDetails(id);
   assert.ok(!JSON.stringify(await dump()).includes('Omar'));
 });
+
+test('a removed item leaves stock and selling, keeps its history, and comes back with its stock', async () => {
+  const p = await tire({ barcode: '12345678' }); await stock.receive({ productId: p, qty: 5, cost: 1000 });
+  const sale = await sales.finishSale({ items: [line(p, 1)] });
+  await as('worker'); await assert.rejects(stock.removeProduct(p), err('err.ownerOnly')); await as('owner');
+  await stock.removeProduct(p);
+  assert.equal((await stock.listProducts()).length, 0); assert.equal(await stock.findBarcode('12345678'), null);
+  await assert.rejects(sales.finishSale({ items: [line(p, 1)] }), err('err.removed'));
+  await assert.rejects(stock.receive({ productId: p, qty: 1 }), err('err.removed'));
+  assert.equal((await sales.getSale(sale)).lines[0].productId, p);
+  await sales.cancelSale(sale, 'returned'); assert.equal(await qty(p), 5);
+  const other = await tire({ barcode: '12345678' });
+  await assert.rejects(stock.restoreProduct(p), err('err.barcode'));
+  await stock.removeProduct(other); await stock.restoreProduct(p);
+  assert.deepEqual((await stock.listProducts()).map((x) => [x.id, x.qty]), [[p, 5]]);
+  assert.ok((await auth.readLog()).some((l) => l.action === 'productRemove'));
+});
