@@ -23,7 +23,7 @@ const done = async (page) => { assert.deepEqual(page.problems, []); await page.c
 test('tires are named on the home screen and in stock', async () => {
   for (const [name, size] of [['w', undefined], ['phone', { width: 390, height: 844 }]]) {
     const page = await shop('258036', size);
-    assert.deepEqual((await page.locator('.rack h2').allTextContents()), ['إطارات', 'بطاريات']); await shot(page, `n-home-${name}`);
+    await page.waitForSelector('.rack'); assert.deepEqual((await page.locator('.rack h2').allTextContents()), ['إطارات', 'بطاريات']); await shot(page, `n-home-${name}`);
     await at(page, 'stock'); assert.deepEqual(await page.locator('.part-head').evaluateAll((x) => x.map((e) => e.childNodes[1].textContent)), ['إطارات', 'بطاريات']);
     assert.equal(await page.locator('.parts section').first().locator('li').count(), 8); await shot(page, `n-stock-${name}`);
     await done(page);

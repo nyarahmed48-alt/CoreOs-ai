@@ -38,7 +38,7 @@ export async function backupScreen({ refresh, relogin }) {
     const sure = await dialog({ title: t('restore.preview'), danger: true, submit: t('restore.do'), body: [
       h('dl.preview', {}, [[t('shop.name'), p.shopName], [t('date'), ltr(fmtDateTime(p.savedAt))], [t('device'), ltr(p.device || '-')], [t('restore.products'), ltr(p.products)], [t('nav.sales'), ltr(p.sales)], [t('restore.customers'), ltr(p.customers)]].map(([a, v]) => h('div', {}, h('dt', {}, a), h('dd', {}, v)))),
       h('p.warning', {}, icon('warn'), h('span', {}, t('restore.replace'))), p.deviceNewer && h('p.warning', {}, icon('warn'), h('span', {}, t('restore.newer')))],
-    onsubmit: async () => { download(await bak.makeBackup({ safety: true })); await bak.restore(opened); } });
+    onsubmit: async () => { await bak.makeBackup({ safety: true, deliver: download }); await bak.restore(opened); } });
     if (sure) { await dialog({ title: t('restore.done'), body: h('p', {}, t('restore.doneHelp')) }); relogin(); }
   };
   return page(t('backup'), null,

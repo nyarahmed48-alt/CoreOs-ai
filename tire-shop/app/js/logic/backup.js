@@ -35,20 +35,22 @@ const fileName = (shop, tag = 'backup') => {
 };
 
 // Any user may save a backup: the file is encrypted. Only the owner can restore.
-export async function makeBackup({ auto = false, safety = false } = {}) {
+export async function makeBackup({ auto = false, safety = false, deliver } = {}) {
   needLogin();
   const { data, key, device } = await snapshot();
   if (!key) throw new AppError('err.noPassword');
   const shop = { ...DEFAULTS, ...data.settings.find((s) => s.id === 'shop') };
   const file = { app: 'tbshop', format: FORMAT, salt: key.salt, iterations: key.iterations };
   Object.assign(file, await encrypt(key.key, JSON.stringify({ savedAt: nowIso(), device, shopName: shop.shopName, data }), headerText(file)));
+  const out = { name: fileName(shop.shopName, safety ? 'safety' : 'backup'), text: JSON.stringify(file) };
+  await deliver?.(out);      // a file that was not saved does not count as a backup
   if (!safety) {
     await tx(['device', 'activityLog'], async (t) => {
       await t.put('device', { id: 'lastBackup', at: nowIso(), confirmed: false });
       await log(t, 'backup', { auto });
     });
   }
-  return { name: fileName(shop.shopName, safety ? 'safety' : 'backup'), text: JSON.stringify(file) };
+  return out;
 }
 
 export const confirmBackup = () => tx(['device'], async (t) => {

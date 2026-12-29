@@ -1,4 +1,5 @@
 import { h, fill, page, iqd, ltr, icon, empty, btn, tabs, searchBox, dialog, field, text, select, badge, toast } from '../ui/dom.js';
+import { host } from '../ui/host.js';
 import { t } from '../i18n.js';
 import { listSales, getSale, cancelSale, saleProfit } from '../logic/sales.js';
 import { getSettings } from '../logic/settings.js';
@@ -23,9 +24,9 @@ export async function salesScreen() {
   return page(t('nav.sales'), null, searchBox(t('search.sales'), state.query, (v) => { state.query = v; draw(); }), bar, list);
 }
 
-const printButtons = (sale, s) => s.features.receipts && [
+const printButtons = (sale, s) => s.features.receipts && (host.print ? [
   btn(t('print.80'), () => printReceipt(sale, s, '80'), { ic: 'print', kind: s.receiptPaper === '80' ? 'primary' : '' }),
-  btn(t('print.a4'), () => printReceipt(sale, s, 'a4'), { ic: 'print', kind: s.receiptPaper === 'a4' ? 'primary' : '' })];
+  btn(t('print.a4'), () => printReceipt(sale, s, 'a4'), { ic: 'print', kind: s.receiptPaper === 'a4' ? 'primary' : '' })] : h('p.hint', {}, t('print.installed')));
 
 export async function receiptDialog(sale) {
   const s = await getSettings();

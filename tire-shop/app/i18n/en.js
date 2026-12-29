@@ -225,6 +225,8 @@ export default {
   "receipt.demo": "Demo receipt, not valid",
   "receipt.note": "Note at the bottom",
   "receipt.paper": "Usual paper",
+  "print.installed": "Printing (80 mm and A4) works in the installed app.",
+  "err.save": "The file was not saved. Try again, or open the page in Chrome.",
   "print.80": "Print 80 mm",
   "print.a4": "Print A4",
   "debt": "Debt",

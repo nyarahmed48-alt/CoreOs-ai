@@ -6,6 +6,7 @@ import { logout } from './logic/auth.js';
 import { backupStatus } from './logic/backup.js';
 import { t, setLang } from './i18n.js';
 import { h, fill, icon, btn, closeDialogs, errorText, toast, empty } from './ui/dom.js';
+import { host, here, visit } from './ui/host.js';
 import { saveBackup } from './ui/backup.js';
 import { loginScreen } from './screens/login.js';
 import { homeScreen } from './screens/home.js';
@@ -28,22 +29,22 @@ let lockMs = 5 * 60000; let lastTouch = Date.now(); let content; let drawing = 0
 
 const applyUi = () => { setLang(ui.lang); document.documentElement.dataset.theme = ui.theme; };
 const saveUi = async (patch) => { ui = { ...ui, ...patch }; applyUi(); await setDevice('ui', ui); await render(); };
-const go = (path) => { if (location.hash === `#/${path}`) draw(); else location.hash = `#/${path}`; };
+const go = (path) => { if (here() === `#/${path}`) draw(); else visit(`#/${path}`); };
 const ctx = { go, refresh: (shell) => (shell ? render() : draw()), changeLang: (lang) => saveUi({ lang }), changeTheme: (theme) => saveUi({ theme }), relogin: () => lock() };
 
 async function lock() { logout(); closeDialogs(); document.querySelector('#print')?.remove(); await render(); }
 
 async function draw() {
   if (!user()) return;
-  const [name, ...params] = location.hash.replace(/^#\//, '').split('/');
+  const [name, ...params] = here().replace(/^#\//, '').split('/');
   const key = SCREENS[name] ? name : 'home';
   const mine = ++drawing;
   root.querySelectorAll('.nav a').forEach((a) => { if (a.dataset.nav === (PARENT[key] || key)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   let node;
   try { needLogin(); if (OWNER_ONLY.includes(key)) needOwner(); node = await SCREENS[key]({ ...ctx, params, theme: ui.theme }); } catch (e) { node = empty(errorText(e), t('err.goHome'), btn(t('nav.home'), () => go('home'))); }
   if (mine !== drawing || !user()) return;
-  const same = content.dataset.at === location.hash; const top = scrollY;
-  fill(content, node); content.dataset.at = location.hash; scrollTo(0, same ? top : 0);
+  const same = content.dataset.at === here(); const top = scrollY;
+  fill(content, node); content.dataset.at = here(); scrollTo(0, same ? top : 0);
 }
 
 async function render() {
@@ -77,7 +78,7 @@ function showUpdate() {
 }
 
 async function offline() {
-  if (!('serviceWorker' in navigator)) return;
+  if (!host.offline || !('serviceWorker' in navigator)) return;
   const had = !!navigator.serviceWorker.controller;
   const reg = await navigator.serviceWorker.register('sw.js');
   const watch = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) { waiting = w; showUpdate(); } });

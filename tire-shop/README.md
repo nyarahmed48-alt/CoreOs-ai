@@ -18,6 +18,8 @@ Installing needs HTTPS, so do not open `app/index.html` as a file.
 
 - **As one file:** `npm run single` packs the whole demo into `build/tire-shop-demo.html`. It opens straight from disk, which is handy for a quick look on a laptop. It cannot be installed, some phones and tablets open it without storage (it then says that changes are cleared on closing), and the real shop should use the installed app.
 
+- **As a claude.ai page:** `npm run single` also writes `build/artifact/index.html`. Publish that file as an artifact and declare the `camera` and `downloads` capabilities. Printing, sharing, installing and offline use do not work there.
+
 Keep the same web address. The data belongs to the address, so a new address opens empty until a backup is restored.
 
 ## Develop
