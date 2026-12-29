@@ -13,16 +13,18 @@ export class View {
   uBloom = uniform(0.16); uHeat = uniform(0); uGrain = uniform(0.018); uTime = uniform(0); uFade = uniform(1);
   width = 4; height = 4;
 
-  constructor(private renderer: THREE.WebGPURenderer, makeVolume: (depth: THREE.Texture) => VolumeRenderer, aa: boolean) {
+  constructor(private renderer: THREE.WebGPURenderer, makeVolume: (depth: THREE.Texture) => VolumeRenderer, aa: boolean, makeFar?: (depth: THREE.Texture) => VolumeRenderer) {
     this.target = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.target.depthTexture = new THREE.DepthTexture(4, 4);
     this.target.depthTexture.type = THREE.FloatType;
-    this.volume = makeVolume(this.target.depthTexture);
+    this.volume = makeVolume(this.target.depthTexture); if (makeFar) this.far = makeFar(this.target.depthTexture);
     this.pipeline = new THREE.RenderPipeline(renderer);
     this.pipeline.outputColorTransform = false;
     this.build(aa);
   }
   volume: VolumeRenderer;
+  /** Second, simpler volume for fires away from the simulated one. */
+  far: VolumeRenderer | null = null; private uFar = uniform(0); farOn = false;
 
   private build(aa: boolean) {
     const sceneT = texture(this.target.texture), depthT = texture(this.target.depthTexture!);
@@ -43,7 +45,11 @@ export class View {
         acc.addAssign(vol.out.sample(u).mul(w)); wsum.addAssign(w);
       }
       const v = acc.div(wsum);
-      return vec4(base.mul(v.w).add(v.xyz), 1);
+      if (!this.far) return vec4(base.mul(v.w).add(v.xyz), 1);
+      // two volumes: the nearer one covers the other
+      const f = mix(vec4(0, 0, 0, 1), this.far.out.sample(uv), this.uFar).toVar(), near = this.far.outAux.sample(uv).z.lessThan(vol.outAux.sample(uv).z);
+      const lit = T.select(near, f.xyz.add(v.xyz.mul(f.w)), v.xyz.add(f.xyz.mul(v.w)));
+      return vec4(base.mul(v.w).mul(f.w).add(lit), 1);
     })();
     const hdrTex = T.convertToTexture(hdr);
     const glow = bloom(hdrTex, 1, 0.62, 0.85);
@@ -68,13 +74,13 @@ export class View {
 
   setSize(w: number, h: number) {
     this.width = w; this.height = h;
-    this.target.setSize(w, h); this.volume.setSize(w, h);
+    this.target.setSize(w, h); this.volume.setSize(w, h); this.far?.setSize(w, h);
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt: number) {
     const r = this.renderer; this.uTime.value += dt;
     r.setRenderTarget(this.target); r.render(scene, camera); r.setRenderTarget(null);
-    this.volume.render(r, camera, dt);
+    this.volume.render(r, camera, dt); if (this.far && this.farOn) this.far.render(r, camera, dt); this.uFar.value = this.farOn ? 1 : 0;
     if (this.capture) r.setRenderTarget(this.capture);
     this.pipeline.render(); r.setRenderTarget(null);
   }

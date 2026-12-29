@@ -11,7 +11,7 @@ interface Flying { m: MatchModel; body: RAPIER.RigidBody; age: number; life: num
 
 export interface MatchHooks {
   spark(p: THREE.Vector3, n: number): void; strike(): void; toss(): void; land(v: number): void; hiss(): void;
-  /** a lit match is touching something here */ heat(p: THREE.Vector3, dt: number): void; scorch(p: THREE.Vector3): void;
+  /** a lit match is touching something here */ heat(p: THREE.Vector3, dt: number): void; scorch(p: THREE.Vector3): void; /** inside needles that would hold it */ snag(p: THREE.Vector3): boolean;
 }
 
 const HOLD = 15, GROUND = 9, SIT = 0.012, STRIKE = 0.62;
@@ -51,7 +51,7 @@ export class Matches {
     const f = this.pool.find((x) => !x.used) ?? this.pool.reduce((a, b) => (b.age > a.age ? b : a)), h = this.held.stick; h.updateWorldMatrix(true, false);
     const q = h.getWorldQuaternion(new THREE.Quaternion()), mid = V(0, STICK / 2, 0).applyMatrix4(h.matrixWorld), d = this.aim!.clone().sub(mid), T = Math.min(1.5, Math.max(0.2, d.length() / 7.2));
     const v = V(d.x / T, d.y / T + 0.5 * 9.81 * T, d.z / T).multiplyScalar(1 + 0.12 * T), side = V(1, 0, 0).applyQuaternion(cam.quaternion);
-    f.body.setEnabled(true); f.body.setTranslation(mid, true); f.body.setRotation(q, true); f.body.setLinvel(v, true); f.body.setAngvel(side.multiplyScalar(-6.283 * 0.9 / T), true); f.used = true; f.out = false; f.landed = false; f.age = 0; f.v.copy(v); f.life = GROUND; f.m.reset(); f.m.copyFrom(this.held); f.m.stick.visible = true; this.held.reset();
+    f.body.setEnabled(true); f.body.setGravityScale(1, true); f.body.setTranslation(mid, true); f.body.setRotation(q, true); f.body.setLinvel(v, true); f.body.setAngvel(side.multiplyScalar(-6.283 * 0.9 / T), true); f.used = true; f.out = false; f.landed = false; f.age = 0; f.v.copy(v); f.life = GROUND; f.m.reset(); f.m.copyFrom(this.held); f.m.stick.visible = true; this.held.reset();
   }
 
   /** `reach` extends the arm to hold the flame to something. */
@@ -75,6 +75,8 @@ export class Matches {
       f.m.stick.quaternion.set(r.x, r.y, r.z, r.w); f.m.stick.position.set(0, -STICK / 2, 0).applyQuaternion(f.m.stick.quaternion).add(p as any); const g = heightAt(p.x, p.z);
       // a match weighs nothing: the first knock takes most of its speed
       if (Math.hypot(v.x - f.v.x, v.y - f.v.y, v.z - f.v.z) > 1.3) { f.body.setLinvel({ x: v.x * 0.22, y: v.y * 0.22, z: v.z * 0.22 }, true); f.body.setAngvel({ x: 0, y: 3, z: 0 }, true); v.x *= 0.22; v.y *= 0.22; v.z *= 0.22; } f.v.set(v.x, v.y, v.z);
+      // branches catch about one match in two on the way through
+      if (!f.landed && f.age > 0.15 && Math.random() < simDt * 7 && this.hooks.snag(p as THREE.Vector3)) { f.landed = true; f.body.setLinvel({ x: 0, y: 0, z: 0 }, true); f.body.setGravityScale(0, true); f.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.hooks.land(0.4); }
       if (!f.landed && f.age > 0.05 && sp < 2.4 && f.age > 0.18) { f.landed = true; this.hooks.land(sp); if (!f.out) this.hooks.spark(f.m.tip, 0.8); }
       if (f.landed) f.m.stick.position.y -= 0.0035;
       if (p.y < WATER_Y + 0.01 && g < WATER_Y) { if (!f.out) { f.out = true; this.hooks.hiss(); } if (p.y < WATER_Y - 0.4) { f.used = false; f.body.setEnabled(false); f.m.stick.visible = f.m.flame.visible = false; continue; } }

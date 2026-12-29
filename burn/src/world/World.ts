@@ -23,7 +23,15 @@ export function heightAt(x: number, z: number) {
   return h;
 }
 
+/** One standing pine: where it is, and the pieces needed to draw it on its own once it burns. */
+export interface Tree { x: number; z: number; y: number; scale: number; height: number; start: number; variant: number; matrix: THREE.Matrix4; index: number }
+
 export class World {
+  readonly trees: Tree[] = []; readonly treeParts: { trunk: THREE.BufferGeometry; crown: THREE.BufferGeometry; meshes: THREE.InstancedMesh[] }[] = [];
+  /** Takes a tree out of the instanced forest, or puts it back. */
+  hideTree(t: Tree, hidden: boolean) { const m = hidden ? new THREE.Matrix4().makeScale(0, 0, 0) : t.matrix; for (const im of this.treeParts[t.variant].meshes) { im.setMatrixAt(t.index, m); im.instanceMatrix.needsUpdate = true; } }
+  /** Needle cards that sway; `eaten` 0..1 burns the needles off and leaves the stem. */
+  needles!: () => { mat: THREE.MeshStandardNodeMaterial; tex: any; shade: any };
   readonly scene: THREE.Scene; readonly sun: THREE.DirectionalLight; readonly hemi: THREE.HemisphereLight;
   look!: Look; readonly time = uniform(0); readonly wind = uniform(new THREE.Vector3());
   readonly trunks: { x: number; z: number; r: number }[] = [];
@@ -117,10 +125,12 @@ export class World {
     }
     for (const [x, z] of spots) { const h = 0.75 + r() * 0.65; mats.push({ m: new THREE.Matrix4().compose(new V(x, heightAt(x, z) - 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.05, r() * 6.283, (r() - 0.5) * 0.05)), new V(h * (0.85 + r() * 0.3), h, h * (0.85 + r() * 0.3))), v: Math.floor(r() * variants) }); this.trunks.push({ x, z, r: 0.2 * h }); }
     const B = barkSet(), tm = new THREE.MeshStandardNodeMaterial(); tm.colorNode = texture(B.map, uv()); tm.roughnessNode = texture(B.roughnessMap, uv()).r; tm.normalNode = normalMap(texture(B.normalMap, uv()).xyz);
+    this.needles = () => {
     const lm = new THREE.MeshStandardNodeMaterial(); lm.side = THREE.DoubleSide; const tx = texture(bt, uv()), sh = attribute('aAO', 'float');
     lm.colorNode = vec4(tx.rgb.mul(sh), 1); lm.opacityNode = tx.a; lm.alphaTest = 0.5; lm.roughnessNode = float(0.82); lm.normalNode = select(frontFacing, normalView, normalView.negate());
     const sway = attribute('aSway', 'float'), ph = positionLocal.x.mul(0.13).add(positionLocal.z.mul(0.17)), W = this.wind;
-    lm.positionNode = positionLocal.add(vec3(W.x, 0, W.z).mul(sway).mul(sin(this.time.mul(0.9).add(ph)).mul(0.03).add(0.035))).add(vec3(0, sin(this.time.mul(1.7).add(ph.mul(5)).add(uv().y.mul(2))).mul(0.018).mul(uv().y).mul(length(W)), 0));
+    lm.positionNode = positionLocal.add(vec3(W.x, 0, W.z).mul(sway).mul(sin(this.time.mul(0.9).add(ph)).mul(0.03).add(0.035))).add(vec3(0, sin(this.time.mul(1.7).add(ph.mul(5)).add(uv().y.mul(2))).mul(0.018).mul(uv().y).mul(length(W)), 0)); return { mat: lm, tex: tx, shade: sh };
+    }; const lm = this.needles().mat;
     for (let v = 0; v < variants; v++) {
       const H = 11 + v * 1.8, trunk = new THREE.CylinderGeometry(0.03, 0.24, H, 9, 12), TP = trunk.attributes.position as THREE.BufferAttribute; trunk.translate(0, H / 2, 0);
       const bend = (y: number) => Math.sin(y * 0.33 + v) * 0.12 * (y / H); for (let i = 0; i < TP.count; i++) { TP.setX(i, TP.getX(i) + bend(TP.getY(i))); const U = trunk.attributes.uv; U.setXY(i, U.getX(i) * 2, U.getY(i) * H / 1.4); } trunk.computeVertexNormals();
@@ -137,8 +147,9 @@ export class World {
           g.setAttribute('aAO', new THREE.Float32BufferAttribute(ao, 1)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(sw, 1)); cards.push(g);
         }
       }
-      const mine = mats.filter((m) => m.v === v), mk = (g: THREE.BufferGeometry, m: THREE.Material) => { const im = new THREE.InstancedMesh(g, m, mine.length); mine.forEach((t, i) => im.setMatrixAt(i, t.m)); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.scene.add(im); };
-      mk(trunk, tm); mk(mergeGeometries(cards)!, lm);
+      const mine = mats.filter((m) => m.v === v), mk = (g: THREE.BufferGeometry, m: THREE.Material) => { const im = new THREE.InstancedMesh(g, m, mine.length); mine.forEach((t, i) => im.setMatrixAt(i, t.m)); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.scene.add(im); return im; };
+      const crown = mergeGeometries(cards)!, e = new V(); this.treeParts.push({ trunk, crown, meshes: [mk(trunk, tm), mk(crown, lm)] });
+      mine.forEach((t, i) => { e.setFromMatrixPosition(t.m); const s = t.m.elements[5]; this.trees.push({ x: e.x, y: e.y, z: e.z, scale: s, height: H * s, start: start * s, variant: v, matrix: t.m, index: i }); });
     }
   }
 

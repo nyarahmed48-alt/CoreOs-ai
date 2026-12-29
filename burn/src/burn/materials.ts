@@ -30,6 +30,8 @@ export const FUELS: FuelSpec[] = [
   f({ name: 'twig', burn: 16, coal: 26, heatRate: 200, conduct: 0.03, flame: 0.75, smoke: 0.03, smoulder: 0.02, embers: 0.7, moisture: 0.1 }),
   f({ name: 'metal', ignite: 1e9, pyrolysis: 1e9, heatRate: 34, conduct: 0.35, flame: 0, smoke: 0, smoulder: 0, embers: 0, moisture: 0 }),
   f({ name: 'kindling', burn: 34, coal: 60, heatRate: 330, conduct: 0.03, smoke: 0.008, dark: 0.2, embers: 0.8, moisture: 0.04, interior: true }),
+  f({ name: 'needles', pyrolysis: 430, ignite: 520, burn: 7.5, coal: 4, heatRate: 170, conduct: 0.04, flame: 1, smoke: 0.045, smoulder: 0.04, dark: 0.1, embers: 0.5, moisture: 0.22 }),
+  f({ name: 'bark', burn: 48, coal: 70, heatRate: 210, conduct: 0.03, flame: 0.8, smoke: 0.02, smoulder: 0.03, dark: 0.3, embers: 0.3, moisture: 0.08 }),
 ];
 export const fuelId = (n: string) => FUELS.findIndex((x) => x.name === n);
-export const WOOD = 1, OIL = 2, LEAF = 3, TWIG = 4, METAL = 5, KINDLING = 6;
+export const WOOD = 1, OIL = 2, LEAF = 3, TWIG = 4, METAL = 5, KINDLING = 6, NEEDLES = 7, BARK = 8;

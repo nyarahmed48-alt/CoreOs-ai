@@ -34,6 +34,8 @@ export class Burnable {
   power = 0; glowing = 0; readonly fireCenter = new THREE.Vector3(); top = 0; kind = 0;
   active = false;
   moistureScale = 1;
+  /** scales the summary power; a whole tree would otherwise outshine everything */ gain = 1; /** its fire spans this much height, for tall things */ tall = 0;
+  /** 1 while the simple plume stands in for the gas simulation */ plume = 1;
   /** keeps this fraction of fuel alive: used by the endless campfire */
   endless = false;
 
@@ -178,7 +180,7 @@ export class Burnable {
       if (fl > 0.02) { power += fl; cx += this.exitW[i * 3] * fl; cy += this.exitW[i * 3 + 1] * fl; cz += this.exitW[i * 3 + 2] * fl; kindSum += F.kind * fl; if (this.exitW[i * 3 + 1] > top) top = this.exitW[i * 3 + 1]; }
       if (t > 315 || fl > 0) hotAny = true;
     }
-    this.power = power * this.cell * this.cell; this.glowing = glow * this.cell * this.cell; this.top = top;
+    this.power = power * this.cell * this.cell * this.gain; this.glowing = glow * this.cell * this.cell * this.gain; this.top = top;
     if (power > 0) { this.fireCenter.set(cx / power, cy / power, cz / power); this.kind = kindSum / power; }
     this.active = hotAny;
   }

@@ -144,11 +144,12 @@ export class FireWorld {
 
   private updateLights(dt: number) {
     // merge fires closer than 1.3 m into one light, brightest first
+    const lean = new THREE.Vector3(this.wind.x, 0, this.wind.z).setLength(3.5); // keeps a tree's light off its own trunk
     const cl: { p: THREE.Vector3; w: number; k: number; t: number }[] = [];
     for (const b of [...this.burnables].sort((a, c) => c.power - a.power)) {
-      const w = b.power + b.glowing * 0.05; if (w < 0.0004) continue;
+      const w = (b.power + b.glowing * 0.05) * (b.tall ? 8 : 1); if (w < 0.0004) continue;
       const src = b.power > 0.0004 ? b.fireCenter : b.center, m = cl.find((c) => c.p.distanceTo(src) < 1.3);
-      if (m) { m.p.lerp(src, w / (w + m.w)); m.w += w; m.k = Math.max(m.k, b.kind); } else cl.push({ p: src.clone(), w, k: b.kind, t: b.power > 0.0004 ? Math.min(b.top, src.y + 0.9) : src.y });
+      if (m) { m.p.lerp(src, w / (w + m.w)); m.w += w; m.k = Math.max(m.k, b.kind); } else cl.push({ p: b.tall ? src.clone().add(lean) : src.clone(), w, k: b.kind, t: b.power > 0.0004 && !b.tall ? Math.min(b.top, src.y + 0.9) : src.y });
     }
     cl.length = Math.min(cl.length, this.lights.length);
     const st = this.lightState; for (const s of st) s.used = false;
@@ -161,8 +162,8 @@ export class FireWorld {
       const D = Math.max(0.12, Math.sqrt(s.power)), f0 = 1.5 / Math.sqrt(D);  // puffing frequency of a fire of width D
       const fl = 0.62 + 0.34 * noise1(t * f0 * 2.1, 20 + i) + 0.24 * noise1(t * f0 * 5.3, 30 + i) + 0.12 * noise1(t * 17, 40 + i);
       l.intensity = 27 * Math.pow(s.power, 0.72) * fl * this.lightScale;
-      const j = 0.1 * D + 0.02;
-      l.position.set(s.pos.x + (noise1(t * f0 * 2.7, 50 + i) - 0.5) * j * 2 + this.wind.x * 0.1, Math.max(s.pos.y + 0.36 + 0.5 * D, s.top + 0.22 + 0.42 * D) + (noise1(t * f0 * 3.1, 60 + i) - 0.5) * j, s.pos.z + (noise1(t * f0 * 2.3, 70 + i) - 0.5) * j * 2 + this.wind.z * 0.1);
+      const j = 0.1 * D + 0.02, up = Math.min(D, 1.2);
+      l.position.set(s.pos.x + (noise1(t * f0 * 2.7, 50 + i) - 0.5) * j * 2 + this.wind.x * 0.1, Math.max(s.pos.y + 0.36 + 0.5 * up, s.top + 0.22 + 0.42 * up) + (noise1(t * f0 * 3.1, 60 + i) - 0.5) * j, s.pos.z + (noise1(t * f0 * 2.3, 70 + i) - 0.5) * j * 2 + this.wind.z * 0.1);
       if (s.power < 0.0005) l.intensity = 0;
       l.color.setRGB(1, 0.43 - 0.05 * s.kind, 0.13 - 0.05 * s.kind);
     });
@@ -170,13 +171,18 @@ export class FireWorld {
 
   heatNear(p: THREE.Vector3) { let q = 0; for (const b of this.burnables) if (b.power > 0.005) q += b.power / Math.max(0.25, b.fireCenter.distanceToSquared(p)); return clamp01(q * 1.2); }
 
+  /** Box that holds every plume with room for the wind to bend it. */
+  static plumeBox(ps: Plume[], out: THREE.Box3) { out.makeEmpty(); for (const p of ps) { const r = p.radius * 2.6 + p.height * 0.3; out.expandByPoint(new THREE.Vector3(p.pos.x - r, p.pos.y - 0.2, p.pos.z - r)); out.expandByPoint(new THREE.Vector3(p.pos.x + r, p.pos.y + p.height * 2.4, p.pos.z + r)); } return out; }
+
+  /** Analytic stand-ins, each faded by the object's `plume` weight. */
   plumes(): Plume[] {
     const o: Plume[] = [];
     for (const b of this.burnables) {
-      const w = b.power + b.glowing * 0.04; if (!b.active || w < 0.002) continue;
+      const w = b.power + b.glowing * 0.04; if (!b.active || w < 0.002 || b.plume < 0.02) continue;
+      if (b.tall) { const span = Math.min(b.tall, Math.max(2, (b.top - b.fireCenter.y) * 2)), k = Math.min(1, b.power / 5) * b.plume, y = Math.max(b.center.y - b.tall / 2, b.top - span); o.push({ pos: new THREE.Vector3(b.fireCenter.x, y, b.fireCenter.z), radius: (0.5 + 1.3 * k) * Math.sqrt(b.plume), height: (span + 2) * (0.5 + 0.5 * k), smoke: 0.5 * b.plume, dark: 0.55, kind: 0 }); continue; }
       const src = b.power > 0.002 ? b.fireCenter : b.center;
-      const r = Math.min(b.size.length() * 0.42, 0.12 + Math.sqrt(w) * 0.42), hgt = 0.22 + Math.pow(Math.min(b.power, 3), 0.55) * 1.05;
-      o.push({ pos: new THREE.Vector3(src.x, src.y - 0.06, src.z), radius: r, height: Math.max(0.3, hgt), smoke: 0.12 + b.kind * 0.9, dark: 0.35 + b.kind * 0.6, kind: b.kind });
+      const r = Math.min(b.size.length() * 0.42, 0.12 + Math.sqrt(w) * 0.42) * Math.sqrt(b.plume), hgt = 0.22 + Math.pow(Math.min(b.power, 3), 0.55) * 1.05;
+      o.push({ pos: new THREE.Vector3(src.x, src.y - 0.06, src.z), radius: r, height: Math.max(0.3, hgt) * (0.4 + 0.6 * b.plume), smoke: (0.12 + b.kind * 0.9) * b.plume, dark: 0.35 + b.kind * 0.6, kind: b.kind });
     }
     return o;
   }

@@ -11,7 +11,7 @@ const shot = (n) => p.screenshot({ path: `${out}/${kind}-${n}.png`, timeout: 600
 const until = (f) => p.waitForFunction(f, null, { timeout: 60000, polling: 100 }), press = (sel) => (touch ? p.tap(sel) : p.click(sel)), say = async (l) => console.log(kind, l, JSON.stringify(await st()));
 // the same kind of policy a strict host applies
 await c.route('**/*', async (r) => { const q = await r.fetch(); await r.fulfill({ response: q, headers: { ...q.headers(), 'content-security-policy': "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src blob:" } }); });
-await p.goto(`http://localhost:${port}/?webgl&q=low`); await p.waitForSelector('.choices:not([hidden])', { timeout: 90000 }); await p.evaluate(() => { window.__game.view.setSize = ((f, v) => (a, b) => f.call(v, Math.round(a / 3), Math.round(b / 3)))(window.__game.view.setSize, window.__game.view); window.__game.resize(); });
+await p.goto(`http://localhost:${port}/?webgl&debug&q=low`); await p.waitForSelector('.choices:not([hidden])', { timeout: 90000 }); await p.evaluate(() => { window.__game.view.setSize = ((f, v) => (a, b) => f.call(v, Math.round(a / 3), Math.round(b / 3)))(window.__game.view.setSize, window.__game.view); window.__game.resize(); });
 await press('text=Pick a size'); await until(() => window.__game.mode === 'camp'); await press('text=Light the fire'); await until(() => window.__game.campLit); await say('camp lit by button'); await shot('camp');
 await press('text=Back'); await press('text=Walk up to'); await until(() => window.__game.mode === 'yard');
 if (touch) {

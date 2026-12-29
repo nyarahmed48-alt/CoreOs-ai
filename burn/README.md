@@ -2,7 +2,7 @@
 
 A first-person fire sandbox for the browser, with a campfire mode for just sitting by the lake. Three.js (WebGPU, with a WebGL 2 fallback), TypeScript and Rapier.
 
-**Status: Phase 1.** One log, one oil drum and one bush to burn, the campfire, matches and water. Spreading grass, vehicles, explosions, more tools and the full map come in later phases.
+**Status: Phase 1.** One log, one oil drum and one bush to burn, the campfire, matches and water. Any standing pine can catch fire too: hold or throw a lit match into its lower branches. The fire climbs, burns the needles off, leaves a charred trunk, and may jump to one close neighbour. Reset puts the forest back. Spreading grass, vehicles, explosions, more tools and the full map come in later phases.
 
 ## Run it
 
