@@ -5,6 +5,7 @@ import { FEED_POS } from '../game/matchSim';
 import { Arena } from './arena';
 import { BallView } from './ballView';
 import { CameraRig } from './cameraRig';
+import { Fx } from './fx';
 import { PaddleView } from './paddle';
 import { Post } from './post';
 import { PRESETS, guessQuality, type Quality } from './quality';
@@ -21,6 +22,7 @@ export class Stage {
   readonly table = new TableView();
   readonly arena = new Arena();
   readonly ball = new BallView();
+  readonly fx = new Fx();
   readonly you = new PaddleView(1, false);
   readonly them = new PaddleView(-1, true);
   readonly guess: Quality;
@@ -39,7 +41,7 @@ export class Stage {
     const s = this.scene;
     s.background = new THREE.Color(0x04060b); s.fog = new THREE.Fog(0x05070d, 11, 27);
     const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(Arena.lightRig(), 0.02).texture; pm.dispose(); s.environmentIntensity = 0.62;
-    s.add(this.arena.group, this.table.group, this.ball.group, this.you.group, this.them.group);
+    s.add(this.arena.group, this.table.group, this.ball.group, this.you.group, this.them.group, this.fx.group);
     this.buildMachine(); s.add(this.machine);
     const ring = ringTexture();
     for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), new THREE.MeshBasicMaterial({ map: ring, transparent: true, depthWrite: false, color: 0xffb02e })); m.rotation.x = -Math.PI / 2; m.visible = false; this.targets.push(m); s.add(m); }
@@ -67,14 +69,18 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, p.dpr));
     this.table.setMirror(p.mirror); this.table.setColor(this.tableColor, p.aniso);
     this.arena.setQuality(p.crowdRows, p.beams, p.shadow);
+    this.fx.setLight(p.beams); this.fx.amount = q === 'low' ? 0.55 : q === 'medium' ? 0.8 : 1;
     this.resize();
   }
   setTable(hex: string): void { this.tableColor = hex; this.table.setColor(hex, PRESETS[this.quality].aniso); }
 
   resize(): void {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-    this.renderer.setSize(w, h, false); this.rig.resize(w, h); this.post.configure(PRESETS[this.quality], w, h);
+    this.renderer.setSize(w, h, false); this.rig.resize(w, h); this.fx.setHeight(h * this.renderer.getPixelRatio()); this.post.configure(PRESETS[this.quality], w, h);
   }
+
+  /** Arcade opponents are drawn larger, matching their larger hitting area. */
+  setArcade(on: boolean, scale: number): void { this.arena.setArcade(on); this.them.group.scale.setScalar(on ? scale : 1); }
 
   showMachine(on: boolean): void { this.machine.visible = on; this.them.group.visible = !on; }
 
@@ -90,7 +96,7 @@ export class Stage {
     this.rig.update(dt, ball, paddleX);
     this.ball.update(ball, spin, dt, this.rig.cam, t);
     this.arena.showScreen(this.rig.current !== 'play');
-    this.table.update(dt); this.arena.update(dt);
+    this.table.update(dt); this.arena.update(dt); this.fx.update(dt);
     this.table.renderMirror(this.renderer, this.scene, this.rig.cam);
     this.post.render();
   }

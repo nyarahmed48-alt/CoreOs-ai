@@ -30,7 +30,11 @@ The paddle reaches forward and back by itself. Meeting the ball off-centre steer
 
 ## Modes
 
+**Arcade:** good shots fill a power meter. When it is full, your next return is a special: flick up for a fireball, sideways for a banana curve, down for a ghost ball that vanishes over the net. Opponents have a meter too. Their hitting area is a little larger here than in the other modes, because the specials are hard to reach.
+
 Quick match, Tournament (four opponents), Endless rally, Target practice, Practice (a ball machine with spin, speed, placement and aim help), and a three-step tutorial.
+
+In matches, opponents try harder when you pull ahead and ease off when you fall behind. This only changes how well they play, never the ball or the score. Turn it off under Settings, Closer matches.
 
 ## Build and deploy
 
@@ -47,7 +51,7 @@ Before a public launch, fill in `OPERATOR` in `src/ui/legal.ts` (your name and a
 
 ```bash
 npm test            # physics, rules, modes
-npm run simulate    # 200 AI v AI points per level, plus simulated people of three skill levels
+npm run simulate    # takes a few minutes: 200 AI v AI points per level, plus simulated people of three skill levels
 ```
 
 ## How it is put together
@@ -65,7 +69,7 @@ npm run simulate    # 200 AI v AI points per level, plus simulated people of thr
 
 `MatchSim` runs without a browser, so the game, the tests and the simulations all use the same code.
 
-Where to tune: `src/ai/levels.ts` (opponents), `ASSIST` in `src/input/playerController.ts` (help per level), `src/physics/constants.ts` (ball, table and rubber), `src/render/quality.ts` (Low, Medium, High).
+Where to tune: `src/ai/levels.ts` (opponents), `ASSIST` in `src/input/playerController.ts` (help per level), `src/physics/constants.ts` (ball, table and rubber), `src/render/quality.ts` (Low, Medium, High), `src/game/power.ts` (specials and how fast the meter fills), `src/game/drama.ts` (closer matches), `src/ai/personas.ts` (what opponents say and look like).
 
 Adding `#debug` to the address exposes the running game as `window.game`.
 

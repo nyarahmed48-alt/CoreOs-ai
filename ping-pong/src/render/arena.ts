@@ -19,6 +19,9 @@ export class Arena {
   private screenGroup = new THREE.Group();
   private screen: { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D };
   private perRow: number[] = [];
+  private court!: THREE.MeshStandardMaterial; private ribbon = new THREE.MeshBasicMaterial({ color: 0x12327c }); private beamMat!: THREE.MeshBasicMaterial;
+  private lights: { l: THREE.Light; base: number; keep: number }[] = [];
+  private dimWant = 0; private dim = 0; private arcade = false; private spots: THREE.SpotLight[] = []; private spotK = 0;
 
   constructor() {
     const g = this.group;
@@ -37,6 +40,11 @@ export class Arena {
     back.position.set(1.5, 6.4, -6); back.target.position.set(0, 0.7, 0);
     g.add(this.key, this.key.target, fill, fill.target, back, back.target, new THREE.HemisphereLight(0x8ea4c8, 0x331a16, 0.35));
 
+    // `keep`: how much of each lamp stays on at match point. The table itself always stays bright.
+    this.lights = [{ l: this.key, base: this.key.intensity, keep: 0.95 }, { l: fill, base: fill.intensity, keep: 0.35 }, { l: back, base: back.intensity, keep: 0.45 }];
+    // Coloured show lights that sweep the floor in Arcade and on big moments.
+    for (const [c, x] of [[0xff3d9a, -4], [0x3d8bff, 4]] as const) { const s = new THREE.SpotLight(c, 0, 16, 0.32, 0.7, 1.4); s.position.set(x, 6.2, -5); s.target.position.set(x * 0.6, 0, -2); g.add(s, s.target); this.spots.push(s); }
+
     // Big screen above the far stand, visible in menus and replays.
     const c = document.createElement('canvas'); c.width = 1024; c.height = 384;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
@@ -48,6 +56,22 @@ export class Arena {
     this.setScreen('NIGHT RALLY', '');
   }
 
+  private courtMap!: THREE.Texture; private arcadeMap: THREE.Texture | null = null;
+  /** Arcade swaps the sports floor for a dark violet one with neon lines, and turns the show lights on. */
+  setArcade(on: boolean): void {
+    if (this.arcade === on) return; this.arcade = on;
+    if (on && !this.arcadeMap) this.arcadeMap = canvasTexture(1024, 2048, (g, w, h) => {
+      g.fillStyle = '#160c33'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 5000; i++) { g.fillStyle = 'rgba(170,150,255,0.03)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      g.strokeStyle = '#ff2f92'; g.lineWidth = 9; g.strokeRect(70, 120, w - 140, h - 240); g.strokeStyle = '#2fd6ff'; g.lineWidth = 6; g.strokeRect(110, 165, w - 220, h - 330);
+      for (let i = 0; i < 7; i++) { g.strokeStyle = `rgba(255,190,60,${0.75 - i * 0.1})`; g.lineWidth = 12; g.beginPath(); g.moveTo(w / 2 - 170, 330 + i * 62); g.lineTo(w / 2, 250 + i * 62); g.lineTo(w / 2 + 170, 330 + i * 62); g.stroke(); g.beginPath(); g.moveTo(w / 2 - 170, h - 330 - i * 62); g.lineTo(w / 2, h - 250 - i * 62); g.lineTo(w / 2 + 170, h - 330 - i * 62); g.stroke(); }
+    });
+    this.court.map = on ? this.arcadeMap : this.courtMap; this.court.emissiveMap = on ? this.arcadeMap : null; this.court.emissive.set(on ? 0x8a8a8a : 0x000000); this.court.needsUpdate = true;
+    this.ribbon.color.set(on ? 0xff2f92 : 0x12327c); this.beamMat.color.set(on ? 0x4a2a70 : 0x2a3040);
+  }
+  /** 0 = normal light, 1 = the hall goes dark around the table. */
+  mood(dark: number): void { this.dimWant = dark; }
+
   private floor(): void {
     const grain = grainTexture(512, 100, 170); grain.repeat.set(14, 14);
     const map = canvasTexture(1024, 1024, (g, w, h) => {
@@ -57,7 +81,8 @@ export class Arena {
       g.fillStyle = 'rgba(40,6,6,0.35)'; for (let x = 0; x < w; x += w / 5) g.fillRect(x, 0, 1.6, h);
     });
     map.anisotropy = 8;
-    const court = new THREE.Mesh(new THREE.PlaneGeometry(COURT_HALF_W * 2, COURT_HALF_L * 2), new THREE.MeshStandardMaterial({ map, roughness: 0.66, roughnessMap: grain, bumpMap: grain, bumpScale: 0.2, envMapIntensity: 0.75 }));
+    this.courtMap = map;
+    const court = new THREE.Mesh(new THREE.PlaneGeometry(COURT_HALF_W * 2, COURT_HALF_L * 2), this.court = new THREE.MeshStandardMaterial({ map, roughness: 0.66, roughnessMap: grain, bumpMap: grain, bumpScale: 0.2, envMapIntensity: 0.75 }));
     court.rotation.x = -Math.PI / 2; court.receiveShadow = true;
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x0b0d14, roughness: 0.7 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01;
@@ -99,7 +124,7 @@ export class Arena {
         }
       }
       // glowing ribbon board along the front
-      const rb = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.1), new THREE.MeshBasicMaterial({ color: 0x12327c }));
+      const rb = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.1), this.ribbon);
       rb.position.set(off, 0.5, -(d0 - depth / 2 - 0.01)); g.add(rb);
       this.group.add(g);
     };
@@ -154,7 +179,7 @@ export class Arena {
     for (const x of [-2.6, 0, 2.6]) for (const dy of [0, 0.35]) for (const dx of [-0.16, 0.16]) {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 13, 8), dark); b.rotation.x = Math.PI / 2; b.position.set(x + dx, LAMP_Y + 0.35 + dy, 0); this.group.add(b);
     }
-    const beam = new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, color: 0x2a3040, opacity: 0.55 });
+    const beam = this.beamMat = new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, color: 0x2a3040, opacity: 0.55 });
     for (const [x, z] of LAMPS) {
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.42), dark); h.position.set(x, LAMP_Y + 0.1, z);
       const l = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.34), glow); l.rotation.x = Math.PI / 2; l.position.set(x, LAMP_Y + 0.015, z); l.layers.enable(MIRROR_LAYER);
@@ -177,7 +202,7 @@ export class Arena {
   }
 
   setQuality(rows: number, beams: boolean, shadow: number): void {
-    this.rows = rows; this.crowd.count = this.perRow[Math.min(rows, this.perRow.length - 1)]; this.beams.visible = beams;
+    this.rows = rows; this.crowd.count = this.perRow[Math.min(rows, this.perRow.length - 1)]; this.beams.visible = beams; for (const s of this.spots) s.visible = beams;
     if (this.key.shadow.mapSize.x !== shadow) { this.key.shadow.mapSize.set(shadow, shadow); this.key.shadow.map?.dispose(); this.key.shadow.map = null; }
   }
   get crowdRows(): number { return this.rows; }
@@ -197,7 +222,12 @@ export class Arena {
   }
 
   update(dt: number): void {
-    this.crowdU.uTime.value += dt;
+    this.crowdU.uTime.value += dt; const t = this.crowdU.uTime.value;
+    this.dim += (this.dimWant - this.dim) * Math.min(1, dt * 2.2);
+    for (const { l, base, keep } of this.lights) l.intensity = base * (this.arcade ? 0.9 : 1) * (1 + (keep - 1) * this.dim);
+    (this.crowd.material as THREE.MeshBasicMaterial).color.setScalar(1 - 0.6 * this.dim); for (const b of this.boards) b.color.setScalar(0.24 * (1 - 0.55 * this.dim));
+    this.spotK += ((this.arcade ? 0.55 + this.hype * 0.6 : this.hype > 0.75 ? 0.7 : 0) - this.spotK) * Math.min(1, dt * 3);
+    this.spots.forEach((s, i) => { s.intensity = 60 * this.spotK; const a = t * 0.7 + i * Math.PI; s.target.position.set(Math.sin(a) * 2.6, 0, -2.4 + Math.cos(a * 0.8) * 2); });
     this.hype = Math.max(0, this.hype - dt * 0.28);
     this.crowdU.uHype.value += (this.hype - this.crowdU.uHype.value) * Math.min(1, dt * 5);
   }

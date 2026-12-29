@@ -5,6 +5,7 @@ import type { Sample } from '../physics/predict';
 import { clamp, copy, lerp, v3, type V3 } from '../physics/vec';
 import { BASE_Z, STANDOFF, playable, strokeOffset, type Controller } from '../game/controller';
 import type { MatchSim } from '../game/matchSim';
+import type { PowerKind } from '../game/power';
 import type { LevelId } from '../ai/levels';
 
 export interface Assist {
@@ -199,6 +200,12 @@ export class PlayerController implements Controller {
   preview(): { x: number; z: number } | null {
     if (!this.plan) return null;
     const i = shotFromFlick(0, 0, this.plan.pos, this.smooth, this.assist, false); return { x: i.tx, z: i.tz };
+  }
+
+  /** The flick picks the special: sideways curves, down vanishes, anything else burns. */
+  power(): PowerKind {
+    const f = this.lastFlick;
+    return Math.abs(f.x) > 1.5 && Math.abs(f.x) > Math.abs(f.y) ? 'curve' : f.y < -1.1 ? 'ghost' : 'fire';
   }
 
   intent(sim: MatchSim, ball: Ball): StrokeIntent {

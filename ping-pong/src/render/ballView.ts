@@ -4,6 +4,7 @@ import type { V3 } from '../physics/vec';
 import { MIRROR_LAYER } from './table';
 import { ballTexture, blobTexture, ringTexture } from './textures';
 import type { SpinKind } from '../game/matchSim';
+import type { PowerKind } from '../game/power';
 
 /** One colour per spin, used by the trail, the shot label and the practice panel. */
 export const SPIN_COLOR: Record<SpinKind, number> = { topspin: 0xff7a2f, backspin: 0x35c4ff, sidespin: 0xd66bff, flat: 0xffffff };
@@ -20,6 +21,7 @@ class Trail {
   color = new THREE.Color(1, 1, 1);
   strength = 0.2;
   life = 0.12;
+  width = 1;
   constructor() {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
@@ -41,7 +43,7 @@ class Trail {
       const a = this.pts[Math.max(0, k - 1)]?.p ?? p, b = this.pts[Math.min(n - 1, k + 1)]?.p ?? p;
       dir.subVectors(a, b); eye.subVectors(cam.position, c); side.crossVectors(dir, eye);
       if (side.lengthSq() < 1e-12) side.set(0, 0, 0); else side.normalize();
-      const f = n > 1 ? 1 - k / (n - 1) : 0, w = BALL_R * 0.92 * (0.15 + 0.85 * f);
+      const f = n > 1 ? 1 - k / (n - 1) : 0, w = BALL_R * 0.92 * this.width * (0.15 + 0.85 * f);
       this.pos.set([c.x + side.x * w, c.y + side.y * w, c.z + side.z * w, c.x - side.x * w, c.y - side.y * w, c.z - side.z * w], i * 6);
       const al = i < n ? f * f * this.strength : 0;
       for (const o of [0, 4]) this.col.set([this.color.r, this.color.g, this.color.b, al], i * 8 + o);
@@ -62,7 +64,7 @@ export class BallView {
   private q = new THREE.Quaternion();
 
   constructor() {
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 40, 28), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.62, emissive: 0xfff6e6, emissiveIntensity: 0.16 }));
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 40, 28), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.62, emissive: 0xfff6e6, emissiveIntensity: 0.16, transparent: true }));
     this.mesh.castShadow = true; this.mesh.layers.enable(MIRROR_LAYER);
     const flat = (tex: THREE.Texture, color: number, op: number, size: number, add = false) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
@@ -83,6 +85,14 @@ export class BallView {
     this.trail.color.set(smash ? 0xffc46b : SPIN_COLOR[kind]);
     this.trail.strength = smash ? 0.95 : kind === 'flat' ? 0.16 : 0.35 + Math.min(0.35, rps / 160);
     this.trail.life = smash ? 0.2 : 0.13;
+  }
+
+  private power: PowerKind | null = null; private seen = 1;
+  setPower(k: PowerKind | null): void {
+    this.power = k; const m = this.mesh.material as THREE.MeshStandardMaterial;
+    m.emissive.set(k === 'fire' ? 0xff5a14 : k === 'curve' ? 0xb84bff : k === 'ghost' ? 0x8fe9ff : 0xfff6e6); m.emissiveIntensity = k ? 0.9 : 0.16;
+    this.trail.width = k === 'fire' ? 2.1 : k ? 1.4 : 1;
+    if (k) { this.trail.color.set(k === 'fire' ? 0xff6a1c : k === 'curve' ? 0xc45bff : 0x7fe6ff); this.trail.strength = k === 'ghost' ? 0.5 : 0.95; this.trail.life = k === 'curve' ? 0.34 : 0.2; }
   }
 
   /** Expanding ring where the ball touched down. */
@@ -111,6 +121,10 @@ export class BallView {
       const shown = w < 50 ? w : 50 + (w - 50) * 0.12;
       this.axis.set(spin.x / w, spin.y / w, spin.z / w); this.q.setFromAxisAngle(this.axis, shown * dt); this.mesh.quaternion.premultiply(this.q);
     }
+    // A ghost ball fades out over the net and returns after it bounces. Its shadow on the table never hides.
+    const hide = this.power === 'ghost' && Math.abs(p.z) < 0.95;
+    this.seen += ((hide ? 0.04 : 1) - this.seen) * (1 - Math.exp(-dt * (hide ? 14 : 10)));
+    (this.mesh.material as THREE.MeshStandardMaterial).opacity = this.seen; this.mesh.castShadow = this.seen > 0.5; (this.trail.mesh.material as THREE.MeshBasicMaterial).opacity = this.seen;
     this.trail.update(this.mesh.position, cam, t);
     const h = p.y - TABLE_H - BALL_R, on = Math.abs(p.x) < 0.77 && Math.abs(p.z) < 1.37 && h > -0.005;
     this.shadow.visible = on;

@@ -2,7 +2,7 @@ import { BALL_R, HALF_L, HALF_W } from '../physics/constants';
 import type { V3 } from '../physics/vec';
 import type { Rng } from './rng';
 
-export type ModeId = 'quick' | 'tournament' | 'endless' | 'target' | 'practice' | 'tutorial';
+export type ModeId = 'quick' | 'arcade' | 'tournament' | 'endless' | 'target' | 'practice' | 'tutorial';
 
 export interface Target { x: number; z: number; r: number; points: number; pop: number }
 

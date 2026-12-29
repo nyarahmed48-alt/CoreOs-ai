@@ -1,3 +1,4 @@
+import { PERSONAS } from '../ai/personas';
 import { LEVELS, LEVEL_ORDER, type LevelId } from '../ai/levels';
 import { SKINS, type Progress, type Skin } from '../game/progress';
 import type { MatchStats, SpinKind } from '../game/matchSim';
@@ -32,7 +33,8 @@ export class Ui {
     this.root.innerHTML = `
       <div class="hud" hidden>
         <div class="bug"></div>
-        <div class="meter"><span data-k="rl"></span><b data-k="rv"></b><span data-k="cl"></span><b data-k="cv"></b><div class="bar"><u data-k="cb" style="width:0"></u></div></div>
+        <div class="meter"><span data-k="rl"></span><b data-k="rv"></b><span data-k="cl"></span><b data-k="cv"></b><div class="bar"><u data-k="cb" style="width:0"></u></div><span class="foe-l" data-k="fl"></span><div class="bar foe-l"><u data-k="fb" style="width:0"></u></div></div>
+        <div class="say" hidden></div><div class="intro" hidden></div>
         <div class="panel machine" hidden></div>
         <div class="shot"><b data-k="sv"></b><span data-k="sn"></span></div>
         <div class="call" hidden></div>
@@ -43,7 +45,7 @@ export class Ui {
       </div>
       <div class="screen"></div><div class="sr" aria-live="polite"></div>`;
     this.hud = this.root.querySelector('.hud')!; this.screen = this.root.querySelector('.screen')!; this.live = this.root.querySelector('.sr')!;
-    for (const k of ['bug', 'meter', 'machine', 'shot', 'call', 'hint', 'replay', 'fps']) this.el[k] = this.root.querySelector(`.${k}`)!;
+    for (const k of ['bug', 'meter', 'machine', 'shot', 'call', 'hint', 'replay', 'fps', 'say', 'intro']) this.el[k] = this.root.querySelector(`.${k}`)!;
     this.root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
     this.root.querySelector('.pausebtn')!.addEventListener('click', () => this.a.pause());
     this.root.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) this.a.click(); });
@@ -64,22 +66,23 @@ export class Ui {
     const b = this.p.data.bests, t = this.p.data.tournament;
     const row = (m: string, n: string, d: string, best = '') => `<button class="row" data-a="${m}"><b>${n}</b><small>${d}</small>${best ? `<span class="best">${best}</span>` : ''}</button>`;
     this.show(`<nav class="panel menu" aria-label="Main menu"><h1>Night<br> Rally</h1><div class="rows">
+      ${row('arcade', 'Arcade', 'Fireballs, curves and ghost balls')}
       ${row('quick', 'Quick match', 'One game to 11 against an opponent you pick')}
       ${row('tournament', 'Tournament', t ? `Round ${t.round + 1} of 4 is waiting` : 'Four opponents, each one tougher')}
       ${row('endless', 'Endless rally', 'Keep one rally alive as it speeds up', b.endless ? `Best ${b.endless}` : '')}
       ${row('target', 'Target practice', 'Hit the rings, 60 seconds', b.target ? `Best ${b.target}` : '')}
       ${row('practice', 'Practice', 'A ball machine set up your way, no score')}
       </div><div class="links"><button class="link" data-a="how">How to play</button><button class="link" data-a="skins">Colours</button><button class="link" data-a="settings">Settings</button><button class="link" data-a="legal">Privacy and terms</button></div></nav>`, {
-      quick: () => this.pick(), tournament: () => this.a.play('tournament'), endless: () => this.a.play('endless'), target: () => this.a.play('target'), practice: () => this.a.play('practice'),
+      arcade: () => this.pick('arcade'), quick: () => this.pick('quick'), tournament: () => this.a.play('tournament'), endless: () => this.a.play('endless'), target: () => this.a.play('target'), practice: () => this.a.play('practice'),
       how: () => this.how(() => this.menu()), skins: () => this.skins(), settings: () => this.settings(() => this.menu()), legal: () => this.legal(),
     }, null, matchMedia('(pointer: fine)').matches && this.back !== null);
   }
 
-  private pick(): void {
-    this.show(`<div class="scrim"></div><section class="panel center" role="dialog" aria-modal="true" aria-label="Choose an opponent"><h2>Choose an opponent</h2><div class="foes">
+  private pick(mode: ModeId): void {
+    this.show(`<div class="scrim"></div><section class="panel center" role="dialog" aria-modal="true" aria-label="Choose an opponent"><h2>${mode === 'arcade' ? 'Arcade: pick an opponent' : 'Choose an opponent'}</h2><div class="foes">
       ${LEVEL_ORDER.map((id) => { const l = LEVELS[id]; return `<button class="foe" data-a="go" data-id="${id}"><b>${l.label}</b><span>${l.name}, ${l.style}</span><small>${l.blurb}</small></button>`; }).join('')}
       </div><div class="acts"><button class="btn line" data-a="back">Back</button></div></section>`,
-    { go: (b) => this.a.play('quick', b.dataset.id as LevelId), back: () => this.menu() }, () => this.menu());
+    { go: (b) => this.a.play(mode, b.dataset.id as LevelId), back: () => this.menu() }, () => this.menu());
   }
 
   how(back: () => void): void {
@@ -88,7 +91,7 @@ export class Ui {
       <p class="lead">${touch ? 'Slide your finger' : 'Move the mouse'} to put the paddle in the ball's path. That alone returns the ball. How your hand is moving at contact changes the shot.</p>
       <table><tbody>
       <tr><td>Flick up</td><td style="color:#ffb68c">Topspin: dips and kicks forward</td></tr><tr><td>Flick down</td><td style="color:#8fe0ff">Backspin: floats and slows</td></tr>
-      <tr><td>Flick sideways</td><td style="color:#edb8ff">Sidespin: curves</td></tr><tr><td>Flick fast on a high ball</td><td>Smash</td></tr><tr><td>Serve</td><td>Hold to toss, flick to hit</td></tr></tbody></table>
+      <tr><td>Flick sideways</td><td style="color:#edb8ff">Sidespin: curves</td></tr><tr><td>Flick fast on a high ball</td><td>Smash</td></tr><tr><td>Power shot (Arcade)</td><td>Up burns, sideways curves, down vanishes</td></tr><tr><td>Serve</td><td>Hold to toss, flick to hit</td></tr></tbody></table>
       <p>${touch ? 'Meet the ball near the paddle edge to steer it left or right.' : 'Keyboard: arrows to move, Space for topspin and to serve, X to chop, Q and E to hook, Esc to pause.'}</p>
       <div class="acts"><button class="btn hot" data-a="try">Try it, 15 seconds</button><button class="btn line" data-a="back">Back</button></div></section>`,
     { try: () => this.a.play('tutorial'), back }, back);
@@ -103,13 +106,14 @@ export class Ui {
     this.show(`<div class="scrim"></div><section class="panel center" role="dialog" aria-modal="true" aria-label="Settings"><h2>Settings</h2><div class="set">
       <span class="lab">Picture quality</span>${seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], s.quality)}
       <label for="vol">Sound</label><input id="vol" type="range" min="0" max="100" value="${s.volume * 100}"><label for="crd">Crowd</label><input id="crd" type="range" min="0" max="100" value="${s.crowd * 100}">
-      <span class="lab">Camera shake</span>${seg('shake', yn, s.shake ? 'on' : 'off')}<span class="lab">Replays</span>${seg('replays', yn, s.replays ? 'on' : 'off')}<span class="lab">Show frame rate</span>${seg('fps', yn, s.fps ? 'on' : 'off')}${touch && 'vibrate' in navigator ? `<span class="lab">Vibration</span>${seg('buzz', yn, s.buzz ? 'on' : 'off')}` : ''}${document.fullscreenEnabled ? `<span class="lab">Full screen</span>${seg('full', yn, document.fullscreenElement ? 'on' : 'off')}` : ''}
+      <label for="mus">Music</label><input id="mus" type="range" min="0" max="100" value="${s.music * 100}">
+      <span class="lab">Closer matches</span>${seg('closer', yn, s.closer ? 'on' : 'off')}<span class="lab">Camera shake</span>${seg('shake', yn, s.shake ? 'on' : 'off')}<span class="lab">Replays</span>${seg('replays', yn, s.replays ? 'on' : 'off')}<span class="lab">Show frame rate</span>${seg('fps', yn, s.fps ? 'on' : 'off')}${touch && 'vibrate' in navigator ? `<span class="lab">Vibration</span>${seg('buzz', yn, s.buzz ? 'on' : 'off')}` : ''}${document.fullscreenEnabled ? `<span class="lab">Full screen</span>${seg('full', yn, document.fullscreenElement ? 'on' : 'off')}` : ''}
       </div><div class="acts"><button class="btn" data-a="back">Done</button></div></section>`, {
-      quality: redraw((b) => (s.quality = b.dataset.v as QualityChoice)), shake: redraw((b) => (s.shake = b.dataset.v === 'on')), replays: redraw((b) => (s.replays = b.dataset.v === 'on')), fps: redraw((b) => (s.fps = b.dataset.v === 'on')), buzz: redraw((b) => (s.buzz = b.dataset.v === 'on')),
+      quality: redraw((b) => (s.quality = b.dataset.v as QualityChoice)), closer: redraw((b) => (s.closer = b.dataset.v === 'on')), shake: redraw((b) => (s.shake = b.dataset.v === 'on')), replays: redraw((b) => (s.replays = b.dataset.v === 'on')), fps: redraw((b) => (s.fps = b.dataset.v === 'on')), buzz: redraw((b) => (s.buzz = b.dataset.v === 'on')),
       full: (b) => { const done = () => { this.settings(back); this.screen.querySelector<HTMLElement>(`[data-a="full"][data-v="${b.dataset.v}"]`)?.focus(); }; (b.dataset.v === 'on' ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.fullscreenElement ? document.exitFullscreen() : Promise.resolve()).then(done, done); }, back,
     }, back);
     const bind = (id: string, f: (v: number) => void) => this.screen.querySelector<HTMLInputElement>(id)!.addEventListener('input', (e) => { f(Number((e.target as HTMLInputElement).value) / 100); this.p.save(); this.a.settingsChanged(); });
-    bind('#vol', (v) => (s.volume = v)); bind('#crd', (v) => (s.crowd = v));
+    bind('#vol', (v) => (s.volume = v)); bind('#mus', (v) => (s.music = v)); bind('#crd', (v) => (s.crowd = v));
   }
 
   private skins(): void {
@@ -167,7 +171,7 @@ export class Ui {
   startHud(solo: boolean, meter = true): void {
     this.close(); (document.activeElement as HTMLElement | null)?.blur(); this.hud.hidden = false;
     this.hud.classList.toggle('solo', solo); this.hud.classList.remove('note-on');
-    this.el.call.hidden = true; this.el.hint.hidden = true; this.el.replay.hidden = true; this.el.machine.hidden = true; this.el.bug.hidden = false; this.el.meter.hidden = !meter; this.el.shot.classList.remove('on');
+    this.el.call.hidden = true; this.el.hint.hidden = true; this.el.replay.hidden = true; this.el.machine.hidden = true; this.el.bug.hidden = false; this.el.meter.hidden = !meter; this.el.shot.classList.remove('on'); this.hud.classList.remove('arcade'); this.el.say.hidden = true; this.intro(null);
   }
   score(you: number, them: number, foe: string, server: 1 | -1, note: string): void {
     this.el.bug.innerHTML = `<div class="nm ${server === 1 ? 'srv' : ''}">You</div><div class="pt">${you}</div><div class="nm ${server === -1 ? 'srv' : ''}">${esc(foe)}</div><div class="pt">${them}</div>${note ? `<div class="note">${note}</div>` : ''}`;
@@ -177,8 +181,32 @@ export class Ui {
   meter(label: string, n: number, c: Combo): void {
     this.el.rl.textContent = label; this.el.rv.textContent = String(n); this.el.cl.textContent = 'Combo'; this.el.cv.textContent = `x${c.mult}`; this.el.cb.style.width = `${c.fill * 100}%`;
   }
-  shot(kmh: number, spin: SpinKind, smash: boolean): void {
-    this.el.sv.innerHTML = `${Math.round(kmh)} <small>km/h</small>`; this.el.sn.textContent = smash ? 'Smash' : SPIN_NAME[spin]; this.el.sn.style.color = smash ? '#ffd23f' : SPIN_CSS[spin];
+  /** Arcade meters: yours, and a slimmer one so you can see theirs coming. */
+  power(you: number, them: number, foe: string, rally: number): void {
+    this.hud.classList.add('arcade'); this.el.rl.textContent = 'Rally'; this.el.rv.textContent = String(rally);
+    this.el.cl.textContent = 'Power'; this.el.cv.textContent = you >= 1 ? 'Ready' : `${Math.floor(you * 100)}%`; this.el.cb.style.width = `${you * 100}%`; this.el.meter.classList.toggle('full', you >= 1);
+    this.el.fl.textContent = `${foe.split(' ')[0]}'s power`; this.el.fb.style.width = `${them * 100}%`;
+  }
+  private sayT = 0;
+  /** Speech bubble; `sayAt` keeps it beside the opponent's paddle. */
+  say(text: string, ms = 1900): void {
+    const s = this.el.say; s.textContent = text; s.hidden = false; s.classList.remove('in'); void s.offsetWidth; s.classList.add('in'); this.live.textContent = text;
+    clearTimeout(this.sayT); this.sayT = window.setTimeout(() => (s.hidden = true), ms);
+  }
+  sayAt(x: number, y: number): void {
+    const s = this.el.say; if (s.hidden) return;
+    const w = s.offsetWidth, right = x + 26 + w < innerWidth - 10; s.classList.toggle('left', !right);
+    s.style.translate = `${Math.round(right ? x + 26 : Math.max(10, x - 26 - w))}px ${Math.round(Math.max(8, y - s.offsetHeight / 2))}px`;
+  }
+  /** Walk-on card before a match. */
+  intro(level: LevelId | null, tag = ''): void {
+    const el = this.el.intro; el.hidden = !level; this.hud.classList.toggle('walk-on', !!level); if (!level) return;
+    const l = LEVELS[level], p = PERSONAS[level];
+    el.innerHTML = `<div class="who" style="--c:${p.color};--i:${p.ink}"><small>${esc(tag)}</small><b>${l.name}</b><span>${l.style[0].toUpperCase()}${l.style.slice(1)}</span></div><p>${esc(p.intro)}</p><small class="skip">Tap to start</small>`;
+    this.live.textContent = `${l.name}, ${l.style}. ${p.intro}`;
+  }
+  shot(kmh: number, spin: SpinKind, smash: boolean, power = ''): void {
+    this.el.sv.innerHTML = `${Math.round(kmh)} <small>km/h</small>`; this.el.sn.textContent = power || (smash ? 'Smash' : SPIN_NAME[spin]); this.el.sn.style.color = smash || power ? '#ffd23f' : SPIN_CSS[spin];
     this.el.shot.classList.add('on'); clearTimeout(this.shotT); this.shotT = window.setTimeout(() => this.el.shot.classList.remove('on'), 1300);
   }
   call(title: string, sub: string, them = false, ms = 1500): void {
@@ -192,7 +220,7 @@ export class Ui {
     if (h.dataset.v === html && h.hidden === !text) return; h.dataset.v = html; h.hidden = !text; h.innerHTML = html;
     h.querySelector('button')?.addEventListener('click', () => this.a.skipTutorial());
   }
-  replay(on: boolean): void { this.el.replay.hidden = !on; for (const k of ['bug', 'meter', 'shot']) this.el[k].style.visibility = on ? 'hidden' : ''; if (on) this.hideCall(); }
+  replay(on: boolean): void { this.el.replay.hidden = !on; this.el.say.hidden = true; for (const k of ['bug', 'meter', 'shot']) this.el[k].style.visibility = on ? 'hidden' : ''; if (on) this.hideCall(); }
   fps(v: number | null, q = ''): void { this.el.fps.hidden = v === null; if (v !== null) this.el.fps.textContent = `${Math.round(v)} fps, ${q}`; }
 
   machine(s: PracticeSetup, assist: LevelId): void {

@@ -2,8 +2,8 @@ import type { QualityChoice } from '../render/quality';
 
 const KEY = 'night-rally:v1';
 
-export interface Settings { quality: QualityChoice; volume: number; crowd: number; shake: boolean; replays: boolean; fps: boolean; buzz: boolean }
-export interface Totals { hits: number; wins: number; smashes: number; spins: number; targets: number; style: number; cups: number }
+export interface Settings { quality: QualityChoice; volume: number; crowd: number; music: number; closer: boolean; shake: boolean; replays: boolean; fps: boolean; buzz: boolean }
+export interface Totals { hits: number; wins: number; smashes: number; spins: number; targets: number; style: number; cups: number; arcade: number; powers: number }
 export interface Bests { rally: number; endless: number; target: number; fastest: number }
 export interface Save {
   settings: Settings; totals: Totals; bests: Bests;
@@ -12,8 +12,8 @@ export interface Save {
 }
 
 const fresh = (): Save => ({
-  settings: { quality: 'auto', volume: 0.8, crowd: 0.7, shake: true, replays: true, fps: false, buzz: true },
-  totals: { hits: 0, wins: 0, smashes: 0, spins: 0, targets: 0, style: 0, cups: 0 },
+  settings: { quality: 'auto', volume: 0.8, crowd: 0.7, music: 0.45, closer: true, shake: true, replays: true, fps: false, buzz: true },
+  totals: { hits: 0, wins: 0, smashes: 0, spins: 0, targets: 0, style: 0, cups: 0, arcade: 0, powers: 0 },
   bests: { rally: 0, endless: 0, target: 0, fastest: 0 },
   paddle: 'classic', table: 'arena', seen: [], tutorialDone: false, tournament: null,
 });
@@ -26,6 +26,8 @@ export const SKINS: Skin[] = [
   { id: 'lime', kind: 'paddle', name: 'Lime', color: '#5fae12', need: 'Play 40 spin shots', at: 40, have: (s) => s.totals.spins },
   { id: 'violet', kind: 'paddle', name: 'Violet', color: '#7a2bd0', need: 'Reach a 20-shot rally', at: 20, have: (s) => Math.max(s.bests.rally, s.bests.endless) },
   { id: 'pink', kind: 'paddle', name: 'Hot pink', color: '#e0257f', need: 'Land 25 smashes', at: 25, have: (s) => s.totals.smashes },
+  { id: 'ember', kind: 'paddle', name: 'Ember', color: '#ff6a00', need: 'Win 3 Arcade matches', at: 3, have: (s) => s.totals.arcade },
+  { id: 'ice', kind: 'paddle', name: 'Ice', color: '#37c8e6', need: 'Hit 40 power shots', at: 40, have: (s) => s.totals.powers },
   { id: 'gold', kind: 'paddle', name: 'Champion gold', color: '#d99a12', need: 'Win a tournament', at: 1, have: (s) => s.totals.cups },
   { id: 'arena', kind: 'table', name: 'Arena blue', color: '#15488f', need: 'Yours from the start', at: 0, have: () => 0 },
   { id: 'club', kind: 'table', name: 'Club green', color: '#12583c', need: 'Win your first match', at: 1, have: (s) => s.totals.wins },

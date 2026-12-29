@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { PADDLE_R } from '../physics/constants';
 import type { V3 } from '../physics/vec';
+import { PERSONAS, type Mood, type Persona } from '../ai/personas';
+import type { LevelId } from '../ai/levels';
+import { FaceTexture } from './face';
 import { MIRROR_LAYER } from './table';
 import { grainTexture, woodTexture } from './textures';
 
@@ -52,6 +55,10 @@ export class PaddleView {
   readonly group = new THREE.Group();
   private face: THREE.MeshPhysicalMaterial;
   private roll = 0;
+  private persona: Persona | null = null; private faceTex: FaceTexture | null = null; private hasFace = false;
+  private mood: Mood = 'calm'; private moodT = 0; private clock = 0;
+  private act: 'win' | 'lose' | 'hello' | null = null; private actT = 0;
+  private glow = new THREE.Color(); private glowK = 0; private glowWant = 0;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
 
@@ -79,6 +86,17 @@ export class PaddleView {
     g.traverse((o) => o.layers.enable(MIRROR_LAYER));
   }
 
+  /** Gives an opponent their own rubber: an emblem, or a living face in Arcade. */
+  setPersona(id: LevelId, face: boolean): void {
+    this.persona = PERSONAS[id]; this.hasFace = face; this.faceTex ??= new FaceTexture(R); this.face.map = this.faceTex.tex; this.face.needsUpdate = true; this.face.color.setScalar(0.62);
+    this.mood = 'calm'; this.act = null; this.faceTex.draw(this.persona, face, 'calm', false);
+  }
+  feel(m: Mood, seconds = 1.6): void { this.mood = m; this.moodT = seconds; }
+  /** A bit of body language: a twirl, a droop, or a bow on entry. */
+  emote(a: 'win' | 'lose' | 'hello'): void { this.act = a; this.actT = 0; }
+  /** Glows while a power shot is loaded. */
+  charge(color: number | null): void { this.glowWant = color === null ? 0 : 1; if (color !== null) this.glow.set(color); }
+
   setColor(hex: string): void { this.face.color.set(hex).multiplyScalar(0.55); }
 
   /** Pose from physics: position and face normal. The wrist roll follows an arm coming from the body. */
@@ -91,5 +109,15 @@ export class PaddleView {
     const y = new THREE.Vector3(Math.sin(-this.roll), Math.cos(this.roll), 0);
     const x = new THREE.Vector3().crossVectors(y, z).normalize(); y.crossVectors(z, x);
     this.m.makeBasis(x, y, z); this.q.setFromRotationMatrix(this.m); g.quaternion.copy(this.q);
+    this.clock += dt;
+    if (this.act) {
+      const len = this.act === 'hello' ? 1.1 : 0.85, t = (this.actT += dt) / len; if (t >= 1) this.act = null;
+      else if (this.act === 'lose') { const k = Math.sin(t * Math.PI); g.rotateX(this.side * 0.7 * k); g.position.y -= 0.07 * k; }
+      else { const e = t * t * (3 - 2 * t); g.rotateY(e * Math.PI * (this.act === 'hello' ? 4 : 2)); g.position.y += Math.sin(t * Math.PI) * 0.12; }
+    }
+    if (this.moodT > 0 && (this.moodT -= dt) <= 0) this.mood = 'calm';
+    if (this.persona) this.faceTex!.draw(this.persona, this.hasFace, this.mood, this.clock % 3.4 < 0.12);
+    this.glowK += (this.glowWant - this.glowK) * (1 - Math.exp(-dt * 6));
+    this.face.emissive.copy(this.glow); this.face.emissiveIntensity = this.glowK * (0.16 + 0.1 * Math.sin(this.clock * 9));
   }
 }

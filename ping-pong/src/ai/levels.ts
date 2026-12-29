@@ -47,6 +47,25 @@ export const LEVELS: Record<LevelId, Level> = {
   },
 };
 
+type Skillset = Pick<Level, 'reaction' | 'maxSpeed' | 'accel' | 'seeNoise' | 'handNoise' | 'strokeNoise' | 'readSpin' | 'pressure'>;
+/** What each opponent is capable of when a match gets away from them. Still human limits. */
+const PEAK: Record<LevelId, Skillset> = {
+  easy: { reaction: 0.17, maxSpeed: 5, accel: 60, seeNoise: 0.03, handNoise: 0.016, strokeNoise: 0.02, readSpin: 0.9, pressure: 0.04 },
+  medium: { reaction: 0.16, maxSpeed: 5.8, accel: 68, seeNoise: 0.03, handNoise: 0.017, strokeNoise: 0.022, readSpin: 0.9, pressure: 0.04 },
+  hard: { reaction: 0.16, maxSpeed: 5.8, accel: 68, seeNoise: 0.034, handNoise: 0.018, strokeNoise: 0.022, readSpin: 0.9, pressure: 0.04 },
+  pro: { reaction: 0.15, maxSpeed: 6.2, accel: 74, seeNoise: 0.028, handNoise: 0.016, strokeNoise: 0.022, readSpin: 0.95, pressure: 0.03 },
+};
+
+/** The same player trying harder (d > 0, towards their peak) or easing off (d < 0). */
+export function tuned(l: Level, d: number): Level {
+  if (d > 0) {
+    const p = PEAK[l.id], o = { ...l }; for (const k of Object.keys(p) as (keyof Skillset)[]) o[k] = l[k] + (p[k] - l[k]) * d;
+    return o;
+  }
+  const n = -d;
+  return n ? { ...l, reaction: l.reaction * (1 + 0.3 * n), maxSpeed: l.maxSpeed * (1 - 0.25 * n), accel: l.accel * (1 - 0.2 * n), seeNoise: l.seeNoise * (1 + 0.8 * n), handNoise: l.handNoise * (1 + 0.6 * n), strokeNoise: l.strokeNoise * (1 + 0.7 * n), pressure: l.pressure * (1 + 0.5 * n) } : l;
+}
+
 export const LEVEL_ORDER: LevelId[] = ['easy', 'medium', 'hard', 'pro'];
 
 /** Endless Rally partner: steady and friendly, but bound by the same speed limits. */

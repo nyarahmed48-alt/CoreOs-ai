@@ -6,6 +6,7 @@ import type { Paddle } from '../physics/world';
 import type { Sample } from '../physics/predict';
 import { clamp, type V3 } from '../physics/vec';
 import type { MatchSim } from './matchSim';
+import type { PowerKind } from './power';
 
 /** Anything that can hold a paddle: a person or the AI. Controllers may only ask; the sim limits paddle speed. */
 export interface Controller {
@@ -16,6 +17,8 @@ export interface Controller {
   update(sim: MatchSim, dt: number, pos: V3, normal: V3): void;
   /** Called at the moment the ball physically touches the paddle. */
   intent(sim: MatchSim, ball: Ball, paddle: Paddle): StrokeIntent;
+  /** Arcade: which special to play when the meter is full. */
+  power?(sim: MatchSim): PowerKind;
   onServeReady(sim: MatchSim): void;
   onStruck(sim: MatchSim, by: Side): void;
 }

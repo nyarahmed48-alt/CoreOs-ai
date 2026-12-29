@@ -6,7 +6,8 @@ import { clamp, copy, len, lerp, set, v3, type V3 } from '../physics/vec';
 import { BASE_Z, STANDOFF, playable, strokeOffset, type Controller } from '../game/controller';
 import type { MatchSim } from '../game/matchSim';
 import type { Rng } from '../game/rng';
-import type { Level } from './levels';
+import type { PowerKind } from '../game/power';
+import { tuned, type Level } from './levels';
 
 type Shot = Pick<StrokeIntent, 'tx' | 'tz' | 'speed' | 'top' | 'sideSpin' | 'clearance'>;
 
@@ -19,6 +20,9 @@ export class AiController implements Controller {
   maxSpeed: number;
   /** 0..1 extra tempo, used by Endless Rally as the run gets longer. */
   tempo = 0;
+  level: Level;
+  /** -1..1, how hard it is trying. See game/drama.ts. */
+  drive = 0;
   private vel = v3();
   private target: V3;
   private contactT = -1;      // absolute sim time of the planned contact
@@ -35,10 +39,22 @@ export class AiController implements Controller {
   private home = { x: 0, y: 1 };
   private closing = 0;
 
-  constructor(readonly side: Side, readonly level: Level, private rng: Rng) {
+  constructor(readonly side: Side, private base: Level, private rng: Rng) {
+    this.level = base; const level = base;
     this.maxSpeed = level.maxSpeed;
     this.target = v3(0, 1, side * BASE_Z);
     this.sway = rng.range(0, 10);
+  }
+
+  setDrive(d: number): void { this.drive = d; this.level = tuned(this.base, d); this.maxSpeed = this.level.maxSpeed; }
+
+  power(): PowerKind {
+    switch (this.level.style) {
+      case 'defender': return 'ghost';
+      case 'spinner': return 'curve';
+      case 'attacker': return 'fire';
+      default: return (['fire', 'curve', 'ghost'] as const)[Math.floor(this.rng.next() * 3)];
+    }
   }
 
   onServeReady(sim: MatchSim): void {
@@ -61,7 +77,9 @@ export class AiController implements Controller {
     this.replanAt = this.reactAt;
     const l = this.level;
     this.hand.x = this.rng.gauss() * l.handNoise; this.hand.y = this.rng.gauss() * l.handNoise;
-    this.bias.x = this.rng.gauss() * l.seeNoise; this.bias.y = this.rng.gauss() * l.seeNoise * 0.6;
+    const lost = sim.power?.active === 'ghost' ? 2.6 : 1; // it cannot see a ghost ball any better than you can
+    if (lost > 1) { this.reactAt += 0.1; this.replanAt = this.reactAt; }
+    this.bias.x = this.rng.gauss() * l.seeNoise * lost; this.bias.y = this.rng.gauss() * l.seeNoise * 0.6 * lost;
   }
 
   update(sim: MatchSim, dt: number, pos: V3, normal: V3): void {
@@ -167,6 +185,9 @@ export class AiController implements Controller {
     const inSpeed = len(ball.vel), inSpin = len(ball.spin);
     const stretch = clamp(len(paddle.vel) / l.maxSpeed, 0, 1);
     let k = l.strokeNoise;
+    // Long rallies tire everyone: they get faster and looser until someone cracks.
+    const long = sim.format === 'match' ? clamp((sim.rally - 10) / 14, 0, 2) : 0;
+    shot.speed *= 1 + 0.16 * long; k *= 1 + 0.9 * long;
     if (serve) k *= 0.9;
     else k *= 1 + l.pressure * Math.max(0, inSpeed - 5) + (1 - l.readSpin) * (inSpin / 300) + stretch * 0.35 + Math.max(0, shot.speed - 8) * 0.05;
     return {
@@ -185,8 +206,15 @@ export class AiController implements Controller {
     }
   }
 
-  /** Picks a shot in the level's own style, given how good the ball is. */
+  /** How hard it is trying also shows in how bold the shots are. */
   private chooseShot(sim: MatchSim, ball: Ball): Shot {
+    const s = this.pickShot(sim, ball), d = this.drive;
+    if (!d || sim.format !== 'match') return s;
+    return d > 0 ? { ...s, tx: s.tx * (1 + 0.4 * d), speed: s.speed * (1 + (this.level.style === 'defender' ? 0.6 : 0.15) * d), clearance: s.clearance * (1 - 0.4 * d) } : { ...s, tx: s.tx * (1 + 0.5 * d), speed: s.speed * (1 + 0.22 * d) };
+  }
+
+  /** Picks a shot in the level's own style, given how good the ball is. */
+  private pickShot(sim: MatchSim, ball: Ball): Shot {
     const r = this.rng, y = ball.pos.y;
     const you = sim.paddle(this.side === 1 ? -1 : 1).pos;
     const away = you.x > 0 ? -1 : 1;

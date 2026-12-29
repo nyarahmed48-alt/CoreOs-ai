@@ -1,4 +1,6 @@
+import type { PowerKind } from '../game/power';
 import type { HitKind } from '../physics/world';
+import { Music } from './music';
 
 /** All sound is synthesised, so there are no audio files. Volume and pitch follow impact speed. */
 export class Sound {
@@ -11,6 +13,8 @@ export class Sound {
   private murmur!: GainNode;
   volume = 0.8;
   crowdVolume = 0.7;
+  musicVolume = 0.45;
+  music: Music | null = null;
 
   /** Browsers only allow audio after a tap or key press. */
   unlock(): void {
@@ -27,6 +31,7 @@ export class Sound {
     for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.28)); }
     const conv = c.createConvolver(); conv.buffer = ir; this.wet.gain.value = 0.16;
     this.fx.connect(this.master); this.fx.connect(this.wet); this.wet.connect(conv).connect(this.master); this.crowd.connect(this.master);
+    this.music = new Music(c, this.noise, this.master);
     // Constant low murmur.
     this.murmur = c.createGain(); this.murmur.gain.value = 0.05; this.murmur.connect(this.crowd);
     for (const [f, q, g] of [[260, 0.7, 1], [520, 1.1, 0.55], [1150, 1.4, 0.18]]) {
@@ -37,7 +42,7 @@ export class Sound {
     }
     this.apply();
   }
-  apply(): void { if (this.ctx) { this.master.gain.value = this.volume; this.crowd.gain.value = this.crowdVolume; } }
+  apply(): void { if (this.ctx) { this.master.gain.value = this.volume; this.crowd.gain.value = this.crowdVolume; this.music!.out.gain.value = this.musicVolume * 0.8; } }
   suspend(on: boolean): void { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
 
   private burst(freq: number, q: number, gain: number, dur: number, pan: number, type: BiquadFilterType = 'bandpass', at = 0, out: AudioNode = this.fx, attack = 0.0006): void {
@@ -72,6 +77,20 @@ export class Sound {
     }
   }
   smash(): void { if (this.ctx) { this.ping(150, 0.5, 0.16, 0, 0.4); this.burst(1500, 0.7, 0.5, 0.05, 0); } }
+
+  get live(): boolean { return this.ctx?.state === 'running'; }
+
+  /** Whoosh plus a character of its own for each special. */
+  power(k: PowerKind): void {
+    if (this.ctx?.state !== 'running') return;
+    this.ping(90, 0.8, 0.4, 0, 0.35); this.burst(k === 'fire' ? 500 : 1400, 0.5, 0.7, 0.5, 0, 'bandpass', 0, this.fx, 0.05);
+    if (k === 'fire') this.burst(180, 0.4, 0.9, 0.7, 0, 'lowpass', 0.02, this.fx, 0.04);
+    else for (let i = 0; i < 5; i++) setTimeout(() => this.ping(k === 'ghost' ? 900 - i * 90 : 420 + i * 130, 0.13, 0.22, 0, k === 'ghost' ? 0.7 : 1.4), i * 55);
+  }
+  ready(): void { if (this.ctx?.state === 'running') [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.ping(f, 0.13, 0.16, 0, 1), i * 55)); }
+  flame(): void { if (this.ctx?.state === 'running') this.burst(320, 0.4, 0.55, 0.9, 0, 'lowpass', 0, this.crowd, 0.08); }
+  /** Cartoon chatter for a speech bubble; every opponent has their own pitch. */
+  chatter(pitch: number, n: number): void { if (this.ctx?.state === 'running') for (let i = 0; i < Math.min(9, n); i++) setTimeout(() => this.ping(pitch * (0.85 + Math.random() * 0.4), 0.07, 0.06, 0, 1.15), i * 62); }
 
   /** Applause and cheering; `level` 0..1 sets size and length. */
   cheer(level: number): void {

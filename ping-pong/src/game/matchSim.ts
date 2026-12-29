@@ -8,6 +8,7 @@ import { clone, copy, len, norm, v3, type V3 } from '../physics/vec';
 import { Referee, type Reason, type Verdict } from '../rules/referee';
 import { Score } from '../rules/score';
 import type { Controller } from './controller';
+import { specialShot, type PowerKind, type PowerMeter } from './power';
 import { Rng } from './rng';
 
 export type Format = 'match' | 'endless' | 'target' | 'tutorial' | 'practice';
@@ -16,11 +17,11 @@ export type SpinKind = 'topspin' | 'backspin' | 'sidespin' | 'flat';
 
 export type GameEvent =
   | { type: 'contact'; hit: HitEvent; live: boolean }
-  | { type: 'stroke'; side: Side; kmh: number; smash: boolean; spin: SpinKind; rps: number; serve: boolean; pos: V3; rally: number }
+  | { type: 'stroke'; side: Side; kmh: number; smash: boolean; spin: SpinKind; rps: number; serve: boolean; pos: V3; rally: number; power: PowerKind | null }
   | { type: 'serveReady'; side: Side }
   | { type: 'toss'; side: Side }
   | { type: 'caught' }
-  | { type: 'point'; winner: Side; reason: Reason; rally: number; lastSmash: boolean; ace: boolean }
+  | { type: 'point'; winner: Side; reason: Reason; rally: number; lastSmash: boolean; ace: boolean; power: PowerKind | null }
   | { type: 'let' }
   | { type: 'feed' }
   | { type: 'gameOver'; winner: Side | null };
@@ -63,11 +64,13 @@ export class MatchSim {
   feedDelay = 0.75;
   feed: () => { x: number; z: number; speed: number; top: number; side: number } = () => ({ x: this.rng.range(-0.4, 0.4), z: 0.85, speed: 4.6, top: 40, side: 0 });
   deadTime = 1.7;
+  /** Set for Arcade matches only. */
+  power: PowerMeter | null = null;
 
   private quiet = 0;
   private tossY = 1;
   private hits: HitEvent[] = [];
-  private lastStroke: { side: Side; smash: boolean } | null = null;
+  private lastStroke: { side: Side; smash: boolean; power: PowerKind | null } | null = null;
   private wantPos = v3();
   private wantN = v3();
 
@@ -185,7 +188,7 @@ export class MatchSim {
     const p = this.paddle(this.server), s = this.server;
     return v3(p.pos.x + HOLD_OFFSET.x, Math.max(0.93, Math.min(1.12, p.pos.y + HOLD_OFFSET.y)), Math.max(HALF_L + 0.05, p.pos.z * s - HOLD_OFFSET.z) * s);
   }
-  private holdBall(): void { copy(this.ball.pos, this.holdPoint()); this.ball.vel = v3(); this.ball.spin = v3(); }
+  private holdBall(): void { this.ball.lift = 1; if (this.power) this.power.active = null; copy(this.ball.pos, this.holdPoint()); this.ball.vel = v3(); this.ball.spin = v3(); }
 
   private strike(p: Paddle, b: Ball, n: V3): void {
     const serve = this.phase === 'toss' && p.side === this.server;
@@ -196,13 +199,19 @@ export class MatchSim {
       b.vel.x -= 1.5 * vn * n.x; b.vel.y -= 1.5 * vn * n.y; b.vel.z -= 1.5 * vn * n.z;
       return;
     }
-    const it = this.ctrl(p.side).intent(this, b, p);
+    let it = this.ctrl(p.side).intent(this, b, p), lift = 1, power: PowerKind | null = null;
     it.serve = serve;
-    const r = stroke(b, p.side, it);
+    if (this.power && !serve && this.power.ready(p.side)) {
+      power = this.ctrl(p.side).power?.(this) ?? 'fire';
+      ({ it, lift } = specialShot(power, it, p.side, this.rng)); this.power.spend(p.side);
+    }
+    if (this.power) this.power.active = power;
+    b.lift = lift;
+    const r = stroke(b, p.side, it, lift);
     copy(b.vel, r.vel); copy(b.spin, r.spin);
     if (serve) { this.referee.startServe(p.side); this.setPhase('rally'); }
     const speed = len(b.vel);
-    const smash = !serve && speed > 13;
+    const smash = !serve && (speed > 13 || power === 'fire');
     const top = topspinOf(b), side = Math.abs(b.spin.y);
     const spin: SpinKind = side > 110 && side > Math.abs(top) * 0.8 ? 'sidespin' : top > 130 ? 'topspin' : top < -90 ? 'backspin' : 'flat';
     const st = p.side === 1 ? this.stats.you : this.stats.them;
@@ -212,8 +221,9 @@ export class MatchSim {
     st.fastest = Math.max(st.fastest, speed * 3.6);
     this.stats.hits++;
     if (this.format === 'endless') { if (p.side === 1) this.rally++; } else this.rally++;
-    this.lastStroke = { side: p.side, smash };
-    this.events.push({ type: 'stroke', side: p.side, kmh: speed * 3.6, smash, spin, rps: len(b.spin) / (2 * Math.PI), serve, pos: clone(b.pos), rally: this.rally });
+    if (!power) this.power?.charge(p.side, spin, smash);
+    this.lastStroke = { side: p.side, smash, power };
+    this.events.push({ type: 'stroke', side: p.side, kmh: speed * 3.6, smash, spin, rps: len(b.spin) / (2 * Math.PI), serve, pos: clone(b.pos), rally: this.rally, power });
   }
 
   private refreshArc(): void {
@@ -252,7 +262,8 @@ export class MatchSim {
     if (winnerShot) ws.winners++; else ls.errors++;
     if (ace) ws.aces++;
     if (v.winner === this.server) ws.servePoints++;
-    this.events.push({ type: 'point', winner: v.winner, reason: v.reason, rally, lastSmash: !!(winnerShot && this.lastStroke?.smash), ace });
+    this.events.push({ type: 'point', winner: v.winner, reason: v.reason, rally, lastSmash: !!(winnerShot && this.lastStroke?.smash), ace, power: (winnerShot && this.lastStroke?.power) || null });
+    this.power?.consolation(other(v.winner));
     if (this.format === 'match') {
       this.score.add(v.winner);
       if (this.score.winner) this.end(this.score.winner);

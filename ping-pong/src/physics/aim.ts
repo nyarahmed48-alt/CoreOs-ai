@@ -9,11 +9,11 @@ const tmp = makeBall();
 
 interface Flight { end: V3; netY: number; netX: number; edgeY: number; edgeX: number }
 
-function fly(p0: V3, v0: V3, w: V3, T: number, side: Side): Flight {
+function fly(p0: V3, v0: V3, w: V3, T: number, side: Side, lift: number): Flight {
   const b = tmp;
   b.pos.x = p0.x; b.pos.y = p0.y; b.pos.z = p0.z;
   b.vel.x = v0.x; b.vel.y = v0.y; b.vel.z = v0.z;
-  b.spin.x = w.x; b.spin.y = w.y; b.spin.z = w.z;
+  b.spin.x = w.x; b.spin.y = w.y; b.spin.z = w.z; b.lift = lift;
   const n = Math.max(4, Math.round(T / SOLVE_DT));
   const dt = T / n;
   let netY = Infinity, netX = 0, edgeY = Infinity, edgeX = 0;
@@ -28,14 +28,14 @@ function fly(p0: V3, v0: V3, w: V3, T: number, side: Side): Flight {
 }
 
 /** Shooting method: velocity that carries the ball from p0 to `target` in exactly T seconds, with drag and spin. */
-export function velocityFor(p0: V3, w: V3, target: V3, T: number, side: Side): { v: V3; f: Flight } {
+export function velocityFor(p0: V3, w: V3, target: V3, T: number, side: Side, lift = 1): { v: V3; f: Flight } {
   const v = v3((target.x - p0.x) / T, (target.y - p0.y) / T + 4.9 * T, (target.z - p0.z) / T);
-  let f = fly(p0, v, w, T, side);
+  let f = fly(p0, v, w, T, side, lift);
   for (let i = 0; i < 7; i++) {
     const ex = target.x - f.end.x, ey = target.y - f.end.y, ez = target.z - f.end.z;
     if (Math.abs(ex) + Math.abs(ey) + Math.abs(ez) < 0.004) break;
     v.x += ex / T; v.y += ey / T; v.z += ez / T;
-    f = fly(p0, v, w, T, side);
+    f = fly(p0, v, w, T, side, lift);
   }
   return { v, f };
 }
@@ -51,6 +51,7 @@ export interface LaunchRequest {
   clearance?: number;
   /** The hitter's end. */
   side: Side;
+  lift?: number;
 }
 
 /** Fastest launch, up to the wanted speed, that clears the net and lands on the target. */
@@ -59,14 +60,14 @@ export function solveLaunch(r: LaunchRequest): { v: V3; T: number } {
   const dist = Math.hypot(r.tx - r.from.x, r.tz - r.from.z);
   const need = NET_TOP + BALL_R + (r.clearance ?? 0.05);
   let T = Math.max(0.09, dist / Math.max(r.speed, 1));
-  let best = velocityFor(r.from, r.spin, target, T, r.side);
+  let best = velocityFor(r.from, r.spin, target, T, r.side, r.lift);
   for (let i = 0; i < 40; i++) {
     const f = best.f;
     const netOk = f.netY > need || Math.abs(f.netX) > NET_HALF_W + 0.05;
     const edgeOk = f.edgeY > LAND_Y + 0.02 || Math.abs(f.edgeX) > HALF_W + 0.04;
     if ((netOk && edgeOk) || T > 1.3) break;
     T *= 1.06;
-    best = velocityFor(r.from, r.spin, target, T, r.side);
+    best = velocityFor(r.from, r.spin, target, T, r.side, r.lift);
   }
   return { v: best.v, T };
 }
@@ -75,7 +76,7 @@ const serveWorld = new World();
 
 /** Runs a serve and reports its bounces. Good = own side, over the net untouched, far side. */
 export function checkServe(p0: V3, v: V3, w: V3, side: Side): { good: boolean; land: V3 | null; clear: number } {
-  const b: Ball = copyBall(makeBall(), { pos: p0, vel: v, spin: w });
+  const b: Ball = copyBall(makeBall(), { pos: p0, vel: v, spin: w, lift: 1 });
   const evs: HitEvent[] = [];
   let own = false, clear = 1;
   for (let i = 0; i < 480; i++) {
