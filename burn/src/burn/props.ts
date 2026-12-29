@@ -111,7 +111,7 @@ export function makeDrum(S: BurnShared): Prop {
   const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
   const oilM = new THREE.MeshStandardNodeMaterial({ color: 0x050403, roughness: 0.09, metalness: 0 }), oil = new THREE.Mesh(new THREE.CircleGeometry(R - 0.012, 48), oilM); oil.rotation.x = -Math.PI / 2; oil.position.y = oilY; group.add(oil);
   group.name = 'Oil drum';
-  return { group, burnable, solids: [{ center: new THREE.Vector3(0, H / 2 - 0.02, 0), axis: new THREE.Vector3(0, 1, 0), radius: R, half: H / 2 - 0.02 }] };
+  return { group, burnable, solids: [{ center: new THREE.Vector3(0, 0.35, 0), axis: new THREE.Vector3(0, 1, 0), radius: R, half: 0.35 }] };
 }
 
 function leafGeometry() {
