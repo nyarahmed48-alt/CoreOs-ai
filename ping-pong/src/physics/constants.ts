@@ -38,3 +38,6 @@ export const DT = 1 / 480;
 /** Side of the table: +1 is the player's end (+z), -1 the opponent's end. */
 export type Side = 1 | -1;
 export const other = (s: Side): Side => (s === 1 ? -1 : 1);
+
+/** Height of the ball's centre when it touches the table. */
+export const LAND_Y = TABLE_H + BALL_R;

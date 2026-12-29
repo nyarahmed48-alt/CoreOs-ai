@@ -19,9 +19,10 @@ import { PRACTICE_DEFAULT, TargetGame, practiceFeed, type ModeId, type PracticeS
 import { Progress } from './progress';
 import { Replay } from './replay';
 import { Rng } from './rng';
+import { wildLevel } from './send';
 import { Tutorial } from './tutorial';
 
-const FORMAT: Record<ModeId, Format> = { quick: 'match', arcade: 'match', tournament: 'match', endless: 'endless', target: 'target', practice: 'practice', tutorial: 'tutorial' };
+const FORMAT: Record<ModeId, Format> = { quick: 'match', arcade: 'match', send: 'match', tournament: 'match', endless: 'endless', target: 'target', practice: 'practice', tutorial: 'tutorial' };
 
 const ARCADE_REACH = 1.3;
 const POWER_COLOR: Record<PowerKind, number> = { fire: 0xff5a14, curve: 0xb84bff, ghost: 0x39d6ff };
@@ -105,12 +106,12 @@ export class App {
   private applySkins(): void { this.stage.you.setColor(this.progress.skin('paddle').color); this.stage.setTable(this.progress.skin('table').color); }
 
   /** A match to 11 against one of the four opponents. */
-  private get versus(): boolean { return this.mode === 'quick' || this.mode === 'arcade' || this.mode === 'tournament'; }
+  private get versus(): boolean { return this.mode === 'quick' || this.mode === 'arcade' || this.mode === 'send' || this.mode === 'tournament'; }
   private get persona(): Persona { return PERSONAS[this.level]; }
 
   // ---- flow ----
   toMenu(): void {
-    this.leavePlay(); this.mode = null; this.stage.setArcade(false, 1); this.stage.them.setPersona('hard', false);
+    this.leavePlay(); this.mode = null; this.stage.setTheme(null, 1); this.stage.them.setPersona('hard', false);
     // Two AI players rally behind the menu.
     const a = new AiController(1, { ...LEVELS.pro, strokeNoise: 0.018, handNoise: 0.01 }, this.rng), b = new AiController(-1, { ...LEVELS.pro, strokeNoise: 0.018, handNoise: 0.01 }, this.rng);
     this.player = new PlayerController(ASSIST.easy); this.ai = b;
@@ -141,13 +142,17 @@ export class App {
     this.leavePlay();
     this.mode = mode; this.level = level; this.combo = new Combo(); this.sinceReplay = 9; this.practiceShot = '';
     this.assistLevel = mode === 'quick' || mode === 'arcade' || mode === 'tournament' ? level : mode === 'practice' ? this.practiceAssist : 'easy';
+    const send = mode === 'send';
+    if (send) this.assistLevel = 'easy'; // the aiming is done for you, so all you think about is hitting
     this.player = new PlayerController(ASSIST[this.assistLevel]);
-    this.ai = new AiController(-1, mode === 'endless' ? PARTNER : LEVELS[level], this.rng);
+    this.ai = new AiController(-1, mode === 'endless' ? PARTNER : send ? wildLevel(LEVELS[level]) : LEVELS[level], this.rng);
     this.lastServeSide = this.lastServeSide === 1 ? -1 : 1;
     this.sim = new MatchSim(FORMAT[mode], [this.player, this.ai], this.rng, this.lastServeSide);
     const arcade = mode === 'arcade';
-    if (arcade) { this.sim.power = new PowerMeter(); this.sim.paddles[1].radius = PADDLE_R * ARCADE_REACH; this.sim.deadTime = 1.9; }
-    this.stage.setArcade(arcade, ARCADE_REACH); this.stage.them.setPersona(level, arcade); this.pushed = false; this.quiet = 0; this.setMusic(arcade ? 'arcade' : 'match', 0.1);
+    if (arcade) this.sim.power = new PowerMeter();
+    this.sim.full = send; this.push = 0; this.told = { v: false, c: false };
+    if (arcade || send) { this.sim.paddles[1].radius = PADDLE_R * ARCADE_REACH; this.sim.deadTime = 1.9; }
+    this.stage.setTheme(arcade ? 'arcade' : send ? 'send' : null, ARCADE_REACH); this.stage.them.setPersona(level, arcade || send); this.pushed = false; this.quiet = 0; this.setMusic(arcade || send ? 'arcade' : 'match', 0.1);
     if (mode === 'target') { this.targets = new TargetGame(this.rng); this.sim.feedDelay = 0.45; }
     if (mode === 'practice') this.sim.feed = () => practiceFeed(this.practice, this.rng);
     if (mode === 'tutorial') this.tutorial = new Tutorial(this.sim, matchMedia('(pointer: coarse)').matches);
@@ -161,7 +166,7 @@ export class App {
 
   // ---- walk-on ----
   private startIntro(): void {
-    const tag = this.mode === 'tournament' ? `Round ${LEVEL_ORDER.indexOf(this.level) + 1} of 4` : this.mode === 'arcade' ? 'Arcade' : LEVELS[this.level].label;
+    const tag = this.mode === 'tournament' ? `Round ${LEVEL_ORDER.indexOf(this.level) + 1} of 4` : this.mode === 'arcade' ? 'Arcade' : this.mode === 'send' ? 'Full Send' : LEVELS[this.level].label;
     this.introIn = 3.4; this.stage.ball.group.visible = false; this.stage.rig.set('intro', true); this.ui.intro(this.level, tag);
     this.stage.them.emote('hello'); this.stage.them.feel('happy', 3); this.stage.arena.cheer(0.7); this.sound.cheer(0.5); this.stage.fx.jets(0.8); this.sound.flame();
     this.sound.chatter(PITCH[this.level], this.persona.intro.length / 4);
@@ -193,7 +198,8 @@ export class App {
     this.sound.unlock();
     const s = this.sim;
     if (s.server === 1 && s.phase === 'serve') { this.player.press(); this.player.release(); this.player.queueToss(); return; }
-    this.player.flick(...({ top: [0, 5], chop: [0, -4], hookL: [-5, 1], hookR: [5, 1] }[k] as [number, number]));
+    const f = { top: [0, 5], chop: [0, -4], hookL: [-5, 1], hookR: [5, 1] }[k], full = s.full ? 1.7 : 1; // keys always go all in here
+    this.player.flick(f[0] * full, f[1] * full);
   }
 
   private endTutorial(): void {
@@ -253,6 +259,7 @@ export class App {
     if (s.server !== 1 || !s.usesServe) this.ui.hint(null);
     else if (s.phase === 'serve') this.ui.hint(touch ? 'Touch and hold to toss' : 'Hold to toss', 'Your serve');
     else if (s.phase === 'toss') this.ui.hint('Flick to hit', 'Up, down or sideways for spin');
+    else if (s.full && s.live && s.receiver === 1 && s.stats.you.fastest < 90) this.ui.hint('Swing as hard as you can', 'Up for speed, diagonal for speed and curve');
     else if (s.power?.ready(1) && s.live && s.receiver === 1 && this.readyHints <= 3) this.ui.hint('Power shot ready', 'Flick up to burn, sideways to curve, down to vanish');
     else this.ui.hint(null);
   }
@@ -268,7 +275,7 @@ export class App {
     const land = on && s.arc!.bounce && s.time - s.arcTime < s.arc!.bounceT ? s.arc!.bounce : null;
     st.ball.guides(land, on && plan ? plan.pos : null, near, !!plan?.inZone);
     st.ball.aimAt(this.targets && plan ? this.player.preview() : null);
-    if (s.power?.active && s.phase === 'rally' && dt > 0) st.fx.follow(ball, s.power.active, dt);
+    if (s.hot && s.phase === 'rally' && dt > 0) st.fx.follow(ball, s.hot, dt);
     if (this.versus) this.ui.sayAt(...this.bubbleAt(them));
     st.render(dt, ball, s.ball.spin, this.mode ? you.x : 0, s.time);
   }
@@ -307,16 +314,16 @@ export class App {
       }
       case 'stroke': {
         st.ball.setTrail(e.spin, e.rps, e.smash); this.replay.mark(this.sim.time); st.ball.setPower(e.power);
-        if (inPlay && e.power) this.onPower(e.side, e.power, e.pos); else if (e.smash) st.fx.impact(e.pos, 'smash');
+        if (inPlay && this.sim.full && !e.serve) this.onSend(e); else if (inPlay && e.power) this.onPower(e.side, e.power, e.pos); else if (e.smash) st.fx.impact(e.pos, 'smash');
         if (!inPlay) break;
         if (e.side === 1) {
           if (d.settings.buzz && matchMedia('(pointer: coarse)').matches) navigator.vibrate?.(e.smash ? 28 : 9);
           d.totals.hits++; if (e.smash) d.totals.smashes++; if (e.spin !== 'flat') d.totals.spins++;
-          d.bests.fastest = Math.max(d.bests.fastest, e.kmh);
-          d.totals.style += this.combo.shot(e.spin, e.smash); this.ui.shot(e.kmh, e.spin, e.smash, e.power ? POWER_NAME[e.power] : '');
+          if (!this.sim.full) d.bests.fastest = Math.max(d.bests.fastest, e.kmh);
+          d.totals.style += this.combo.shot(e.spin, e.smash); this.ui.shot(e.kmh, e.spin, e.smash, this.sim.full && !e.serve ? (e.bend >= 12 ? `${Math.round(e.bend)} cm curve` : e.push >= 0.85 ? 'Full send' : '') : e.power ? POWER_NAME[e.power] : '');
           if (this.mode === 'practice') { this.practiceShot = `<b>${e.smash ? 'Smash' : this.ui.spinName(e.spin)}</b>, ${Math.round(e.kmh)} km/h, ${Math.round(e.rps)} turns a second`; this.ui.practiceStat(this.practiceShot); }
         }
-        if (e.smash) { this.hitStop = e.side === 1 ? 0.055 : 0.03; st.rig.kick(e.side === 1 ? 0.9 : 0.6); this.sound.smash(); st.arena.cheer(0.45); this.sound.cheer(0.22); }
+        if (e.smash && !this.sim.full) { this.hitStop = e.side === 1 ? 0.055 : 0.03; st.rig.kick(e.side === 1 ? 0.9 : 0.6); this.sound.smash(); st.arena.cheer(0.45); this.sound.cheer(0.22); }
         const r = e.rally;
         if (this.sim.usesServe) { this.sound.tension(r / 20); if (r > 0 && r % 10 === 0) { this.sound.cheer(Math.min(0.9, 0.25 + r / 60)); st.arena.cheer(0.5); if (this.mode !== 'endless') this.ui.call(`${r}-shot rally`, '', false, 900); } }
         if (this.versus) { this.setMusic(this.musicWant.track, clamp(0.18 + r / 16, 0, 1), false); if (r === 14) st.fx.jets(0.6); }
@@ -340,6 +347,21 @@ export class App {
     if (mine) { this.progress.data.totals.powers++; st.them.feel('shock', 1); this.wasReady = false; }
     else { this.ui.call(POWER_NAME[k], 'Incoming', true, 800); this.talk('power', 'angry', true); }
   }
+
+  private push = 0;
+  /** Full Send: everything scales with how hard the hit was, so a real full swing feels like one. */
+  private onSend(e: Extract<GameEvent, { type: 'stroke' }>): void {
+    const st = this.stage, mine = e.side === 1, p = e.push, b = this.progress.data.bests;
+    st.fx.impact(e.pos, e.power ?? 'smash'); st.rig.kick(0.25 + 0.75 * p); this.sound.smash();
+    if (e.power && p > 0.5) this.sound.power(e.power);
+    if (p >= 0.8) { this.hitStop = 0.07; this.slow = mine ? 0.16 : 0.3; st.arena.cheer(0.8); this.sound.cheer(0.35); }
+    if (!mine) return;
+    this.push = p; if (p >= 0.8) st.them.feel('shock', 0.9);
+    if (e.kmh > b.send) { if (b.send > 0 && e.kmh > 90 && !this.told.v) { this.told.v = true; this.ui.call('New speed record', `${Math.round(e.kmh)} km/h`, false, 1000); } b.send = e.kmh; }
+    if (e.bend > b.bend) { if (b.bend > 0 && e.bend > 25 && !this.told.c) { this.told.c = true; this.ui.call('New curve record', `${Math.round(e.bend)} cm`, false, 1000); } b.bend = e.bend; }
+  }
+  /** Records are announced once a match, so they stay special. */
+  private told = { v: false, c: false };
 
   private landed(x: number, z: number): void {
     if (this.targets) {
@@ -395,7 +417,7 @@ export class App {
     if (this.versus) {
       const gp = s.score.gamePoint;
       this.ui.score(s.score.player, s.score.opponent, LEVELS[this.level].name, s.server, s.score.winner ? '' : gp === 1 ? 'Game point to you' : gp === -1 ? 'Game point against you' : s.score.deuce ? 'Deuce' : '');
-      if (s.power) this.ui.power(s.power.level(1), s.power.level(-1), LEVELS[this.level].name, s.rally); else this.ui.meter('Rally', s.rally, this.combo);
+      if (s.full) this.ui.send(s.stats.you.fastest, s.stats.you.bend, this.push); else if (s.power) this.ui.power(s.power.level(1), s.power.level(-1), LEVELS[this.level].name, s.rally); else this.ui.meter('Rally', s.rally, this.combo);
       this.stage.arena.setScreen(`${s.score.player} : ${s.score.opponent}`, `You v ${LEVELS[this.level].name}`);
     } else if (m === 'endless') { this.ui.solo('Returns', String(s.rally)); this.ui.meter('Best', Math.max(this.progress.data.bests.endless, s.rally), this.combo); this.stage.arena.setScreen(String(s.rally), 'Endless rally'); }
     else if (m === 'target') { this.ui.solo('Time', String(Math.ceil(this.targets!.left))); this.ui.meter('Score', this.targets!.score, this.combo); }
@@ -422,7 +444,7 @@ export class App {
         else if (!won && i > 0) { second = `Try ${LEVELS[LEVEL_ORDER[i - 1]].label}`; onSecond = () => this.begin(mode, LEVEL_ORDER[i - 1]); }
       }
       extra();
-      this.ui.results({ title, big: score.replace('-', '<span>to</span>'), stats: s.stats, foe, news, lines: [], note: `Longest rally ${s.stats.longest} shots. Style points ${this.combo.style}.`, primary, onPrimary: go, secondary: second, onSecondary: onSecond });
+      this.ui.results({ title, big: score.replace('-', '<span>to</span>'), stats: s.stats, foe, news, lines: [], note: s.full ? `Your records: ${Math.round(d.bests.send)} km/h and a ${Math.round(d.bests.bend)} cm curve.` : `Longest rally ${s.stats.longest} shots. Style points ${this.combo.style}.`, primary, onPrimary: go, secondary: second, onSecondary: onSecond });
     } else if (mode === 'endless') {
       const n = s.rally, best = n > d.bests.endless; if (best) { d.bests.endless = n; news.push('New personal best'); } extra();
       this.ui.results({ title: 'Endless rally', big: String(n), small: n === 1 ? 'return' : 'returns', news, lines: [['Personal best', String(d.bests.endless)], ['Fastest shot', `${Math.round(s.stats.you.fastest)} km/h`], ['Best combo', `x${this.combo.best}`]], primary: 'Go again', onPrimary: () => this.begin('endless', this.level) });

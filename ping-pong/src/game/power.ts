@@ -11,8 +11,6 @@ export const POWER_NAME: Record<PowerKind, string> = { fire: 'Fireball', curve: 
 /** One meter per player. Good shots fill it; when it is full the next return is a special. */
 export class PowerMeter {
   private v = { near: 0, far: 0 };
-  /** Shot in flight right now, if it is a special. */
-  active: PowerKind | null = null;
   level(side: Side): number { return side === 1 ? this.v.near : this.v.far; }
   ready(side: Side): boolean { return this.level(side) >= 1; }
   add(side: Side, x: number): void { const k = side === 1 ? 'near' : 'far'; this.v[k] = Math.min(1, this.v[k] + x); }

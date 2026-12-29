@@ -1,10 +1,9 @@
-import { BALL_R, HALF_L, HALF_W, NET_HALF_W, NET_TOP, TABLE_H, type Side } from './constants';
+import { BALL_R, HALF_L, HALF_W, LAND_Y, NET_HALF_W, NET_TOP, type Side } from './constants';
 import { copyBall, flightStep, makeBall, type Ball } from './ball';
 import { World, type HitEvent } from './world';
 import { clamp, clone, v3, type V3 } from './vec';
 
 const SOLVE_DT = 1 / 240;
-const LAND_Y = TABLE_H + BALL_R;
 const tmp = makeBall();
 
 interface Flight { end: V3; netY: number; netX: number; edgeY: number; edgeX: number }
@@ -31,10 +30,13 @@ function fly(p0: V3, v0: V3, w: V3, T: number, side: Side, lift: number): Flight
 export function velocityFor(p0: V3, w: V3, target: V3, T: number, side: Side, lift = 1): { v: V3; f: Flight } {
   const v = v3((target.x - p0.x) / T, (target.y - p0.y) / T + 4.9 * T, (target.z - p0.z) / T);
   let f = fly(p0, v, w, T, side, lift);
-  for (let i = 0; i < 7; i++) {
+  // Balls that bend hard (lift > 3) overshoot with full corrections, so take smaller steps and more of them.
+  const wild = lift > 3, step = wild ? 0.55 : 1;
+  for (let i = 0; i < (wild ? 26 : 7); i++) {
     const ex = target.x - f.end.x, ey = target.y - f.end.y, ez = target.z - f.end.z;
-    if (Math.abs(ex) + Math.abs(ey) + Math.abs(ez) < 0.004) break;
-    v.x += ex / T; v.y += ey / T; v.z += ez / T;
+    const err = Math.abs(ex) + Math.abs(ey) + Math.abs(ez);
+    if (err < 0.004 || (wild && i > 5 && err > 1.2)) break; // there, or never going to get there
+    v.x += (step * ex) / T; v.y += (step * ey) / T; v.z += (step * ez) / T;
     f = fly(p0, v, w, T, side, lift);
   }
   return { v, f };
@@ -55,7 +57,7 @@ export interface LaunchRequest {
 }
 
 /** Fastest launch, up to the wanted speed, that clears the net and lands on the target. */
-export function solveLaunch(r: LaunchRequest): { v: V3; T: number } {
+export function solveLaunch(r: LaunchRequest): { v: V3; T: number; miss: number } {
   const target = v3(r.tx, LAND_Y, r.tz);
   const dist = Math.hypot(r.tx - r.from.x, r.tz - r.from.z);
   const need = NET_TOP + BALL_R + (r.clearance ?? 0.05);
@@ -66,10 +68,13 @@ export function solveLaunch(r: LaunchRequest): { v: V3; T: number } {
     const netOk = f.netY > need || Math.abs(f.netX) > NET_HALF_W + 0.05;
     const edgeOk = f.edgeY > LAND_Y + 0.02 || Math.abs(f.edgeX) > HALF_W + 0.04;
     if ((netOk && edgeOk) || T > 1.3) break;
+    // Slower only bends it further: if a wild ball already misses its mark, the caller must ask for less.
+    if ((r.lift ?? 1) > 3 && Math.hypot(f.end.x - target.x, f.end.z - target.z) > 0.3) break;
     T *= 1.06;
     best = velocityFor(r.from, r.spin, target, T, r.side, r.lift);
   }
-  return { v: best.v, T };
+  const e = best.f.end;
+  return { v: best.v, T, miss: Math.hypot(e.x - target.x, e.y - target.y, e.z - target.z) };
 }
 
 const serveWorld = new World();

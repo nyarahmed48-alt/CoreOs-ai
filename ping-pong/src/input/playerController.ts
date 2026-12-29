@@ -6,6 +6,7 @@ import { clamp, copy, lerp, v3, type V3 } from '../physics/vec';
 import { BASE_Z, STANDOFF, playable, strokeOffset, type Controller } from '../game/controller';
 import type { MatchSim } from '../game/matchSim';
 import type { PowerKind } from '../game/power';
+import { effortFromFlick, type Effort } from '../game/send';
 import type { LevelId } from '../ai/levels';
 
 export interface Assist {
@@ -207,6 +208,8 @@ export class PlayerController implements Controller {
     const f = this.lastFlick;
     return Math.abs(f.x) > 1.5 && Math.abs(f.x) > Math.abs(f.y) ? 'curve' : f.y < -1.1 ? 'ghost' : 'fire';
   }
+
+  effort(): Effort { return effortFromFlick(this.lastFlick.x, this.lastFlick.y); }
 
   intent(sim: MatchSim, ball: Ball): StrokeIntent {
     const serve = sim.phase === 'toss';

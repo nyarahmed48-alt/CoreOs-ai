@@ -10,6 +10,7 @@ import { Score } from '../rules/score';
 import type { Controller } from './controller';
 import { specialShot, type PowerKind, type PowerMeter } from './power';
 import { Rng } from './rng';
+import { SEND_CAP, bendOf, fullShot, sendKind, type Effort } from './send';
 
 export type Format = 'match' | 'endless' | 'target' | 'tutorial' | 'practice';
 export type Phase = 'serve' | 'toss' | 'rally' | 'dead' | 'over' | 'idle';
@@ -17,7 +18,7 @@ export type SpinKind = 'topspin' | 'backspin' | 'sidespin' | 'flat';
 
 export type GameEvent =
   | { type: 'contact'; hit: HitEvent; live: boolean }
-  | { type: 'stroke'; side: Side; kmh: number; smash: boolean; spin: SpinKind; rps: number; serve: boolean; pos: V3; rally: number; power: PowerKind | null }
+  | { type: 'stroke'; side: Side; kmh: number; smash: boolean; spin: SpinKind; rps: number; serve: boolean; pos: V3; rally: number; power: PowerKind | null; push: number; bend: number }
   | { type: 'serveReady'; side: Side }
   | { type: 'toss'; side: Side }
   | { type: 'caught' }
@@ -26,8 +27,8 @@ export type GameEvent =
   | { type: 'feed' }
   | { type: 'gameOver'; winner: Side | null };
 
-export interface SideStats { points: number; winners: number; smashes: number; aces: number; fastest: number; topspin: number; backspin: number; sidespin: number; errors: number; servePoints: number; serves: number }
-const sideStats = (): SideStats => ({ points: 0, winners: 0, smashes: 0, aces: 0, fastest: 0, topspin: 0, backspin: 0, sidespin: 0, errors: 0, servePoints: 0, serves: 0 });
+export interface SideStats { points: number; winners: number; smashes: number; aces: number; fastest: number; bend: number; topspin: number; backspin: number; sidespin: number; errors: number; servePoints: number; serves: number }
+const sideStats = (): SideStats => ({ points: 0, winners: 0, smashes: 0, aces: 0, fastest: 0, bend: 0, topspin: 0, backspin: 0, sidespin: 0, errors: 0, servePoints: 0, serves: 0 });
 
 export interface MatchStats { rallies: number; hits: number; longest: number; lets: number; stuck: number; seconds: number; you: SideStats; them: SideStats }
 
@@ -66,6 +67,10 @@ export class MatchSim {
   deadTime = 1.7;
   /** Set for Arcade matches only. */
   power: PowerMeter | null = null;
+  /** Full Send: every hit is played flat out. */
+  full = false;
+  /** Special in flight right now, in either of those modes. */
+  hot: PowerKind | null = null;
 
   private quiet = 0;
   private tossY = 1;
@@ -188,7 +193,7 @@ export class MatchSim {
     const p = this.paddle(this.server), s = this.server;
     return v3(p.pos.x + HOLD_OFFSET.x, Math.max(0.93, Math.min(1.12, p.pos.y + HOLD_OFFSET.y)), Math.max(HALF_L + 0.05, p.pos.z * s - HOLD_OFFSET.z) * s);
   }
-  private holdBall(): void { this.ball.lift = 1; if (this.power) this.power.active = null; copy(this.ball.pos, this.holdPoint()); this.ball.vel = v3(); this.ball.spin = v3(); }
+  private holdBall(): void { this.ball.lift = 1; this.hot = null; copy(this.ball.pos, this.holdPoint()); this.ball.vel = v3(); this.ball.spin = v3(); }
 
   private strike(p: Paddle, b: Ball, n: V3): void {
     const serve = this.phase === 'toss' && p.side === this.server;
@@ -205,9 +210,14 @@ export class MatchSim {
       power = this.ctrl(p.side).power?.(this) ?? 'fire';
       ({ it, lift } = specialShot(power, it, p.side, this.rng)); this.power.spend(p.side);
     }
-    if (this.power) this.power.active = power;
+    let effort: Effort | null = null;
+    if (this.full && !serve) {
+      effort = this.ctrl(p.side).effort?.(this) ?? { p: 0.5, c: 0, down: false };
+      ({ it, lift } = fullShot(effort, it, b, p.side)); power = sendKind(effort);
+    }
+    this.hot = power;
     b.lift = lift;
-    const r = stroke(b, p.side, it, lift);
+    const r = stroke(b, p.side, it, lift, this.full ? SEND_CAP : undefined);
     copy(b.vel, r.vel); copy(b.spin, r.spin);
     if (serve) { this.referee.startServe(p.side); this.setPhase('rally'); }
     const speed = len(b.vel);
@@ -219,11 +229,12 @@ export class MatchSim {
     if (smash) st.smashes++;
     if (spin !== 'flat') st[spin]++;
     st.fastest = Math.max(st.fastest, speed * 3.6);
+    const bend = this.full ? bendOf(b) * 100 : 0; st.bend = Math.max(st.bend, bend);
     this.stats.hits++;
     if (this.format === 'endless') { if (p.side === 1) this.rally++; } else this.rally++;
     if (!power) this.power?.charge(p.side, spin, smash);
     this.lastStroke = { side: p.side, smash, power };
-    this.events.push({ type: 'stroke', side: p.side, kmh: speed * 3.6, smash, spin, rps: len(b.spin) / (2 * Math.PI), serve, pos: clone(b.pos), rally: this.rally, power });
+    this.events.push({ type: 'stroke', side: p.side, kmh: speed * 3.6, smash, spin, rps: len(b.spin) / (2 * Math.PI), serve, pos: clone(b.pos), rally: this.rally, power, push: effort?.p ?? 0, bend });
   }
 
   private refreshArc(): void {

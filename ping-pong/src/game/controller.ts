@@ -7,6 +7,7 @@ import type { Sample } from '../physics/predict';
 import { clamp, type V3 } from '../physics/vec';
 import type { MatchSim } from './matchSim';
 import type { PowerKind } from './power';
+import type { Effort } from './send';
 
 /** Anything that can hold a paddle: a person or the AI. Controllers may only ask; the sim limits paddle speed. */
 export interface Controller {
@@ -19,6 +20,8 @@ export interface Controller {
   intent(sim: MatchSim, ball: Ball, paddle: Paddle): StrokeIntent;
   /** Arcade: which special to play when the meter is full. */
   power?(sim: MatchSim): PowerKind;
+  /** Full Send: how much goes into this hit. */
+  effort?(sim: MatchSim): Effort;
   onServeReady(sim: MatchSim): void;
   onStruck(sim: MatchSim, by: Side): void;
 }

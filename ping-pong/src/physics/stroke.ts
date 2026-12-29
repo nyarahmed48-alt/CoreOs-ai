@@ -36,7 +36,7 @@ export interface StrokeResult { vel: V3; spin: V3; ideal: V3; face: V3 }
  *  3. Re-run the real rubber contact with the actual incoming spin and the player's actual swing.
  *  4. Blend: the difference between 2 and 3 is what aim assist removes.
  */
-export function stroke(ball: Ball, side: Side, it: StrokeIntent, lift = 1): StrokeResult {
+export function stroke(ball: Ball, side: Side, it: StrokeIntent, lift = 1, cap = 34): StrokeResult {
   const wantSpin = spinVector(side, it.top, it.sideSpin);
   const ideal = it.serve
     ? solveServe(ball.pos, wantSpin, it.tx, it.tz, it.speed, side)
@@ -65,7 +65,7 @@ export function stroke(ball: Ball, side: Side, it: StrokeIntent, lift = 1): Stro
     vel = v3(Math.sin(yaw) * Math.cos(pitch) * s, Math.sin(pitch) * s, Math.cos(yaw) * Math.cos(pitch) * s);
   }
   const sp = len(vel);
-  if (sp > 34) vel = scale(vel, 34 / sp);
+  if (sp > cap) vel = scale(vel, cap / sp);
   const w = len(spin);
   const wMax = 10 / BALL_R; // ~80 rev/s
   if (w > wMax) spin = scale(spin, wMax / w);

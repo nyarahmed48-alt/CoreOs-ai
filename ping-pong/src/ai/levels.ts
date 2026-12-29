@@ -22,6 +22,10 @@ export interface Level {
   readSpin: number;
   /** Extra error for each metre per second of incoming ball speed above 5. */
   pressure: number;
+  /** Full Send version of a player: already past the usual peak. */
+  wild?: boolean;
+  /** Full Send: chance of guessing a big hit early and diving for it. */
+  read?: number;
 }
 
 export const LEVELS: Record<LevelId, Level> = {
@@ -58,6 +62,7 @@ const PEAK: Record<LevelId, Skillset> = {
 
 /** The same player trying harder (d > 0, towards their peak) or easing off (d < 0). */
 export function tuned(l: Level, d: number): Level {
+  if (l.wild && d > 0) return { ...l, reaction: l.reaction * (1 - 0.15 * d), seeNoise: l.seeNoise * (1 - 0.4 * d), handNoise: l.handNoise * (1 - 0.35 * d) };
   if (d > 0) {
     const p = PEAK[l.id], o = { ...l }; for (const k of Object.keys(p) as (keyof Skillset)[]) o[k] = l[k] + (p[k] - l[k]) * d;
     return o;

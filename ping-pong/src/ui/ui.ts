@@ -67,19 +67,20 @@ export class Ui {
     const row = (m: string, n: string, d: string, best = '') => `<button class="row" data-a="${m}"><b>${n}</b><small>${d}</small>${best ? `<span class="best">${best}</span>` : ''}</button>`;
     this.show(`<nav class="panel menu" aria-label="Main menu"><h1>Night<br> Rally</h1><div class="rows">
       ${row('arcade', 'Arcade', 'Fireballs, curves and ghost balls')}
+      ${row('send', 'Full Send', 'No limits. Hit and curve as hard as you can')}
       ${row('quick', 'Quick match', 'One game to 11 against an opponent you pick')}
       ${row('tournament', 'Tournament', t ? `Round ${t.round + 1} of 4 is waiting` : 'Four opponents, each one tougher')}
       ${row('endless', 'Endless rally', 'Keep one rally alive as it speeds up', b.endless ? `Best ${b.endless}` : '')}
       ${row('target', 'Target practice', 'Hit the rings, 60 seconds', b.target ? `Best ${b.target}` : '')}
       ${row('practice', 'Practice', 'A ball machine set up your way, no score')}
       </div><div class="links"><button class="link" data-a="how">How to play</button><button class="link" data-a="skins">Colours</button><button class="link" data-a="settings">Settings</button><button class="link" data-a="legal">Privacy and terms</button></div></nav>`, {
-      arcade: () => this.pick('arcade'), quick: () => this.pick('quick'), tournament: () => this.a.play('tournament'), endless: () => this.a.play('endless'), target: () => this.a.play('target'), practice: () => this.a.play('practice'),
+      arcade: () => this.pick('arcade'), send: () => this.pick('send'), quick: () => this.pick('quick'), tournament: () => this.a.play('tournament'), endless: () => this.a.play('endless'), target: () => this.a.play('target'), practice: () => this.a.play('practice'),
       how: () => this.how(() => this.menu()), skins: () => this.skins(), settings: () => this.settings(() => this.menu()), legal: () => this.legal(),
     }, null, matchMedia('(pointer: fine)').matches && this.back !== null);
   }
 
   private pick(mode: ModeId): void {
-    this.show(`<div class="scrim"></div><section class="panel center" role="dialog" aria-modal="true" aria-label="Choose an opponent"><h2>${mode === 'arcade' ? 'Arcade: pick an opponent' : 'Choose an opponent'}</h2><div class="foes">
+    this.show(`<div class="scrim"></div><section class="panel center" role="dialog" aria-modal="true" aria-label="Choose an opponent"><h2>${mode === 'arcade' ? 'Arcade: pick an opponent' : mode === 'send' ? 'Full Send: pick an opponent' : 'Choose an opponent'}</h2><div class="foes">
       ${LEVEL_ORDER.map((id) => { const l = LEVELS[id]; return `<button class="foe" data-a="go" data-id="${id}"><b>${l.label}</b><span>${l.name}, ${l.style}</span><small>${l.blurb}</small></button>`; }).join('')}
       </div><div class="acts"><button class="btn line" data-a="back">Back</button></div></section>`,
     { go: (b) => this.a.play(mode, b.dataset.id as LevelId), back: () => this.menu() }, () => this.menu());
@@ -91,7 +92,7 @@ export class Ui {
       <p class="lead">${touch ? 'Slide your finger' : 'Move the mouse'} to put the paddle in the ball's path. That alone returns the ball. How your hand is moving at contact changes the shot.</p>
       <table><tbody>
       <tr><td>Flick up</td><td style="color:#ffb68c">Topspin: dips and kicks forward</td></tr><tr><td>Flick down</td><td style="color:#8fe0ff">Backspin: floats and slows</td></tr>
-      <tr><td>Flick sideways</td><td style="color:#edb8ff">Sidespin: curves</td></tr><tr><td>Flick fast on a high ball</td><td>Smash</td></tr><tr><td>Power shot (Arcade)</td><td>Up burns, sideways curves, down vanishes</td></tr><tr><td>Serve</td><td>Hold to toss, flick to hit</td></tr></tbody></table>
+      <tr><td>Flick sideways</td><td style="color:#edb8ff">Sidespin: curves</td></tr><tr><td>Flick fast on a high ball</td><td>Smash</td></tr><tr><td>Power shot (Arcade)</td><td>Up burns, sideways curves, down vanishes</td></tr><tr><td>Full Send</td><td>Harder flick, harder hit. Flick diagonally for speed and curve</td></tr><tr><td>Serve</td><td>Hold to toss, flick to hit</td></tr></tbody></table>
       <p>${touch ? 'Meet the ball near the paddle edge to steer it left or right.' : 'Keyboard: arrows to move, Space for topspin and to serve, X to chop, Q and E to hook, Esc to pause.'}</p>
       <div class="acts"><button class="btn hot" data-a="try">Try it, 15 seconds</button><button class="btn line" data-a="back">Back</button></div></section>`,
     { try: () => this.a.play('tutorial'), back }, back);
@@ -157,7 +158,7 @@ export class Ui {
     if (o.stats) {
       const y = o.stats.you, t = o.stats.them, r = (l: string, a: string, b: string) => `<tr><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
       body = `<table><thead><tr><th><span class="sr">Statistic</span></th><th>You</th><th>${esc(o.foe ?? 'Opponent')}</th></tr></thead><tbody>
-        ${r('Winning shots', n(y.winners), n(t.winners))}${r('Errors', n(y.errors), n(t.errors))}${r('Smashes', n(y.smashes), n(t.smashes))}${r('Fastest shot', `${n(y.fastest)} km/h`, `${n(t.fastest)} km/h`)}
+        ${r('Winning shots', n(y.winners), n(t.winners))}${r('Errors', n(y.errors), n(t.errors))}${r('Smashes', n(y.smashes), n(t.smashes))}${r('Fastest shot', `${n(y.fastest)}\u00a0km/h`, `${n(t.fastest)}\u00a0km/h`)}${y.bend ? r('Biggest curve', `${n(y.bend)}\u00a0cm`, `${n(t.bend)}\u00a0cm`) : ''}
         ${r('Topspin shots', n(y.topspin), n(t.topspin))}${r('Backspin shots', n(y.backspin), n(t.backspin))}${r('Sidespin shots', n(y.sidespin), n(t.sidespin))}${r('Points won on serve', n(y.servePoints), n(t.servePoints))}</tbody></table>`;
     }
     const ls = (o.lines ?? []).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
@@ -171,7 +172,7 @@ export class Ui {
   startHud(solo: boolean, meter = true): void {
     this.close(); (document.activeElement as HTMLElement | null)?.blur(); this.hud.hidden = false;
     this.hud.classList.toggle('solo', solo); this.hud.classList.remove('note-on');
-    this.el.call.hidden = true; this.el.hint.hidden = true; this.el.replay.hidden = true; this.el.machine.hidden = true; this.el.bug.hidden = false; this.el.meter.hidden = !meter; this.el.shot.classList.remove('on'); this.hud.classList.remove('arcade'); this.el.say.hidden = true; this.intro(null);
+    this.el.call.hidden = true; this.el.hint.hidden = true; this.el.replay.hidden = true; this.el.machine.hidden = true; this.el.bug.hidden = false; this.el.meter.hidden = !meter; this.el.shot.classList.remove('on'); this.hud.classList.remove('arcade', 'send'); this.el.say.hidden = true; this.intro(null);
   }
   score(you: number, them: number, foe: string, server: 1 | -1, note: string): void {
     this.el.bug.innerHTML = `<div class="nm ${server === 1 ? 'srv' : ''}">You</div><div class="pt">${you}</div><div class="nm ${server === -1 ? 'srv' : ''}">${esc(foe)}</div><div class="pt">${them}</div>${note ? `<div class="note">${note}</div>` : ''}`;
@@ -186,6 +187,11 @@ export class Ui {
     this.hud.classList.add('arcade'); this.el.rl.textContent = 'Rally'; this.el.rv.textContent = String(rally);
     this.el.cl.textContent = 'Power'; this.el.cv.textContent = you >= 1 ? 'Ready' : `${Math.floor(you * 100)}%`; this.el.cb.style.width = `${you * 100}%`; this.el.meter.classList.toggle('full', you >= 1);
     this.el.fl.textContent = `${foe.split(' ')[0]}'s power`; this.el.fb.style.width = `${them * 100}%`;
+  }
+  /** Full Send: the two numbers to beat. The bar is how much of a full swing your last hit was. */
+  send(kmh: number, bend: number, push: number): void {
+    this.hud.classList.add('send'); this.el.rl.textContent = 'Speed'; this.el.rv.textContent = `${Math.round(kmh)} km/h`; this.el.cl.textContent = 'Curve'; this.el.cv.textContent = `${Math.round(bend)} cm`;
+    this.el.cb.style.width = `${push * 100}%`; this.el.meter.classList.toggle('full', push >= 0.85);
   }
   private sayT = 0;
   /** Speech bubble; `sayAt` keeps it beside the opponent's paddle. */

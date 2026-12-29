@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { V3 } from '../physics/vec';
 import { TABLE_H } from '../physics/constants';
 import { FEED_POS } from '../game/matchSim';
-import { Arena } from './arena';
+import { Arena, type Theme } from './arena';
 import { BallView } from './ballView';
 import { CameraRig } from './cameraRig';
 import { Fx } from './fx';
@@ -80,7 +80,7 @@ export class Stage {
   }
 
   /** Arcade opponents are drawn larger, matching their larger hitting area. */
-  setArcade(on: boolean, scale: number): void { this.arena.setArcade(on); this.them.group.scale.setScalar(on ? scale : 1); }
+  setTheme(t: Theme, scale: number): void { this.arena.setTheme(t); this.them.group.scale.setScalar(t ? scale : 1); }
 
   showMachine(on: boolean): void { this.machine.visible = on; this.them.group.visible = !on; }
 

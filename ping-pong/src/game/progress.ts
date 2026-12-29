@@ -4,7 +4,7 @@ const KEY = 'night-rally:v1';
 
 export interface Settings { quality: QualityChoice; volume: number; crowd: number; music: number; closer: boolean; shake: boolean; replays: boolean; fps: boolean; buzz: boolean }
 export interface Totals { hits: number; wins: number; smashes: number; spins: number; targets: number; style: number; cups: number; arcade: number; powers: number }
-export interface Bests { rally: number; endless: number; target: number; fastest: number }
+export interface Bests { rally: number; endless: number; target: number; fastest: number; /** Full Send records: km/h and centimetres of curve. */ send: number; bend: number }
 export interface Save {
   settings: Settings; totals: Totals; bests: Bests;
   paddle: string; table: string; seen: string[]; tutorialDone: boolean;
@@ -14,7 +14,7 @@ export interface Save {
 const fresh = (): Save => ({
   settings: { quality: 'auto', volume: 0.8, crowd: 0.7, music: 0.45, closer: true, shake: true, replays: true, fps: false, buzz: true },
   totals: { hits: 0, wins: 0, smashes: 0, spins: 0, targets: 0, style: 0, cups: 0, arcade: 0, powers: 0 },
-  bests: { rally: 0, endless: 0, target: 0, fastest: 0 },
+  bests: { rally: 0, endless: 0, target: 0, fastest: 0, send: 0, bend: 0 },
   paddle: 'classic', table: 'arena', seen: [], tutorialDone: false, tournament: null,
 });
 

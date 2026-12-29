@@ -6,6 +6,12 @@ import { CROWD_COLS, CROWD_ROWS, beamTexture, boardTexture, canvasTexture, crowd
 const LAMPS: [number, number][] = [-2.6, 0, 2.6].flatMap((x) => [-4.5, -1.5, 1.5, 4.5].map((z) => [x, z] as [number, number]));
 export const LAMP_Y = 6.6;
 
+export type Theme = 'arcade' | 'send' | null;
+const NEON = {
+  arcade: { floor: '#160c33', outer: '#ff2f92', inner: '#2fd6ff', arrows: '255,190,60' },
+  send: { floor: '#12100e', outer: '#ff4a12', inner: '#ffd23f', arrows: '255,74,18' },
+};
+
 export class Arena {
   readonly group = new THREE.Group();
   readonly key: THREE.SpotLight;
@@ -56,18 +62,19 @@ export class Arena {
     this.setScreen('NIGHT RALLY', '');
   }
 
-  private courtMap!: THREE.Texture; private arcadeMap: THREE.Texture | null = null;
-  /** Arcade swaps the sports floor for a dark violet one with neon lines, and turns the show lights on. */
-  setArcade(on: boolean): void {
-    if (this.arcade === on) return; this.arcade = on;
-    if (on && !this.arcadeMap) this.arcadeMap = canvasTexture(1024, 2048, (g, w, h) => {
-      g.fillStyle = '#160c33'; g.fillRect(0, 0, w, h);
+  private courtMap!: THREE.Texture; private neon: Partial<Record<'arcade' | 'send', THREE.Texture>> = {};
+  private theme: Theme = null;
+  /** The show modes swap the sports floor for a dark one with neon lines, and turn the show lights on. */
+  setTheme(t: Theme): void {
+    if (this.theme === t) return; this.theme = t; const on = !!t, n = t && NEON[t]; this.arcade = on;
+    if (t && n && !this.neon[t]) this.neon[t] = canvasTexture(1024, 2048, (g, w, h) => {
+      g.fillStyle = n.floor; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 5000; i++) { g.fillStyle = 'rgba(170,150,255,0.03)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-      g.strokeStyle = '#ff2f92'; g.lineWidth = 9; g.strokeRect(70, 120, w - 140, h - 240); g.strokeStyle = '#2fd6ff'; g.lineWidth = 6; g.strokeRect(110, 165, w - 220, h - 330);
-      for (let i = 0; i < 7; i++) { g.strokeStyle = `rgba(255,190,60,${0.75 - i * 0.1})`; g.lineWidth = 12; g.beginPath(); g.moveTo(w / 2 - 170, 330 + i * 62); g.lineTo(w / 2, 250 + i * 62); g.lineTo(w / 2 + 170, 330 + i * 62); g.stroke(); g.beginPath(); g.moveTo(w / 2 - 170, h - 330 - i * 62); g.lineTo(w / 2, h - 250 - i * 62); g.lineTo(w / 2 + 170, h - 330 - i * 62); g.stroke(); }
+      g.strokeStyle = n.outer; g.lineWidth = 9; g.strokeRect(70, 120, w - 140, h - 240); g.strokeStyle = n.inner; g.lineWidth = 6; g.strokeRect(110, 165, w - 220, h - 330);
+      for (let i = 0; i < 7; i++) { g.strokeStyle = `rgba(${n.arrows},${0.75 - i * 0.1})`; g.lineWidth = 12; g.beginPath(); g.moveTo(w / 2 - 170, 330 + i * 62); g.lineTo(w / 2, 250 + i * 62); g.lineTo(w / 2 + 170, 330 + i * 62); g.stroke(); g.beginPath(); g.moveTo(w / 2 - 170, h - 330 - i * 62); g.lineTo(w / 2, h - 250 - i * 62); g.lineTo(w / 2 + 170, h - 330 - i * 62); g.stroke(); }
     });
-    this.court.map = on ? this.arcadeMap : this.courtMap; this.court.emissiveMap = on ? this.arcadeMap : null; this.court.emissive.set(on ? 0x8a8a8a : 0x000000); this.court.needsUpdate = true;
-    this.ribbon.color.set(on ? 0xff2f92 : 0x12327c); this.beamMat.color.set(on ? 0x4a2a70 : 0x2a3040);
+    const map = (t && this.neon[t]) ?? null; this.court.map = map ?? this.courtMap; this.court.emissiveMap = map; this.court.emissive.set(on ? 0x8a8a8a : 0x000000); this.court.needsUpdate = true;
+    this.ribbon.color.set(n ? n.outer : 0x12327c); this.beamMat.color.set(on ? 0x4a2a70 : 0x2a3040);
   }
   /** 0 = normal light, 1 = the hall goes dark around the table. */
   mood(dark: number): void { this.dimWant = dark; }

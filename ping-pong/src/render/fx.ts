@@ -64,9 +64,12 @@ export class Fx {
     if (kind !== 'smash' && !this.calm) this.spawn(p.x, p.y, p.z, 0, 0, 0, 0.16, 0.5, c.map((v) => v * 0.5), 0, 3);
   }
   /** Called every frame while a special is in the air. */
+  private lastP: V3 | null = null; private lastAt = 0;
   follow(p: V3, kind: PowerKind, dt: number): void {
-    const n = Math.min(8, Math.ceil(dt * (kind === 'fire' ? 300 : 110) * this.amount)), c = COLORS[kind];
-    for (let i = 0; i < n; i++) this.spawn(p.x + this.r(0.02), p.y + this.r(0.02), p.z + this.r(0.03), this.r(0.25), this.r(0.2) + (kind === 'fire' ? 0.5 : 0), this.r(0.25), 0.16 + Math.random() * 0.24, kind === 'fire' ? 0.075 : 0.035, c, 0, kind === 'fire' ? -0.1 : 0);
+    const now = performance.now(), q = this.lastP && now - this.lastAt < 200 && Math.hypot(p.x - this.lastP.x, p.y - this.lastP.y, p.z - this.lastP.z) < 1.6 ? this.lastP : p;
+    this.lastAt = now; this.lastP = { x: p.x, y: p.y, z: p.z };
+    const n = Math.min(14, Math.ceil((dt * (kind === 'fire' ? 300 : 110) + Math.hypot(p.x - q.x, p.z - q.z) * 12) * this.amount)), c = COLORS[kind];
+    for (let i = 0; i < n; i++) { const f = Math.random(); this.spawn(p.x + (q.x - p.x) * f + this.r(0.02), p.y + (q.y - p.y) * f + this.r(0.02), p.z + (q.z - p.z) * f + this.r(0.03), this.r(0.25), this.r(0.2) + (kind === 'fire' ? 0.5 : 0), this.r(0.25), 0.16 + Math.random() * 0.24, kind === 'fire' ? 0.075 : 0.035, c, 0, kind === 'fire' ? -0.1 : 0); }
   }
 
   update(dt: number): void {

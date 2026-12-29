@@ -7,6 +7,7 @@ import { BASE_Z, STANDOFF, playable, strokeOffset, type Controller } from '../ga
 import type { MatchSim } from '../game/matchSim';
 import type { Rng } from '../game/rng';
 import type { PowerKind } from '../game/power';
+import { DIVE, type Effort } from '../game/send';
 import { tuned, type Level } from './levels';
 
 type Shot = Pick<StrokeIntent, 'tx' | 'tz' | 'speed' | 'top' | 'sideSpin' | 'clearance'>;
@@ -57,6 +58,19 @@ export class AiController implements Controller {
     }
   }
 
+  private dove = false;
+  /** After a dive it uses your pace against you. */
+  effort(): Effort { const e = this.ownEffort(); return this.dove ? { ...e, p: e.p + 0.3 + 1.4 * Math.max(0, (this.level.read ?? 0) - 0.4), down: false } : e; }
+  private ownEffort(): Effort {
+    const r = this.rng, s = r.sign();
+    switch (this.level.style) {
+      case 'defender': return { p: r.range(0, 0.4), c: s * r.range(0, 0.5), down: r.chance(0.2) };
+      case 'spinner': return { p: r.range(0.1, 0.7), c: s * r.range(0.6, 1), down: false };
+      case 'attacker': return { p: r.range(0.4, 0.8), c: s * r.range(0, 0.4), down: false };
+      default: return { p: r.range(0.4, 0.95), c: s * r.range(0.1, 0.9), down: r.chance(0.1) };
+    }
+  }
+
   onServeReady(sim: MatchSim): void {
     this.serveAt = sim.time + this.rng.range(0.9, 1.5);
     this.servePlan = 0;
@@ -73,11 +87,17 @@ export class AiController implements Controller {
       this.home.y = this.rng.range(0.96, 1.06);
       return;
     }
+    if (sim.full) { // some big hits get read off your swing: an early start and a dive
+      this.level = tuned(this.base, this.drive);
+      this.dove = len(sim.ball.vel) > 20 && this.rng.chance((this.level.read ?? 0) * (1 + 0.3 * this.drive));
+      if (this.dove) this.level = { ...this.level, reaction: 0.03, maxSpeed: DIVE, accel: 230, seeNoise: 0.03, handNoise: 0.016 };
+      this.maxSpeed = this.level.maxSpeed;
+    }
     this.reactAt = sim.time + this.level.reaction * this.rng.range(0.85, 1.25);
     this.replanAt = this.reactAt;
     const l = this.level;
     this.hand.x = this.rng.gauss() * l.handNoise; this.hand.y = this.rng.gauss() * l.handNoise;
-    const lost = sim.power?.active === 'ghost' ? 2.6 : 1; // it cannot see a ghost ball any better than you can
+    const lost = sim.hot === 'ghost' ? 2.6 : 1; // it cannot see a ghost ball any better than you can
     if (lost > 1) { this.reactAt += 0.1; this.replanAt = this.reactAt; }
     this.bias.x = this.rng.gauss() * l.seeNoise * lost; this.bias.y = this.rng.gauss() * l.seeNoise * 0.6 * lost;
   }
