@@ -11,10 +11,12 @@ The demo backup password is `demo-2026`. Use "Reset the demo" under More to star
 
 ## Put it online
 
-Installing and offline use need HTTPS, so do not open `index.html` as a file.
+Installing needs HTTPS, so do not open `app/index.html` as a file.
 
 - **By hand:** drag the `app` folder onto https://app.netlify.com/drop
 - **From GitHub:** in Netlify, make a new site from this repository and set the base directory to `tire-shop`.
+
+- **As one file:** `npm run single` packs the whole demo into `build/tire-shop-demo.html`. It opens straight from disk, which is handy for a quick look on a laptop. It cannot be installed, some phones and tablets open it without storage (it then says that changes are cleared on closing), and the real shop should use the installed app.
 
 Keep the same web address. The data belongs to the address, so a new address opens empty until a backup is restored.
 
@@ -24,10 +26,11 @@ Keep the same web address. The data belongs to the address, so a new address ope
 npm install
 npm start              # http://localhost:8080
 npm test               # logic (Node test runner)
+npm run single         # the one-file demo; run before test:screens
 npm run test:screens   # screens (needs Playwright with Chromium)
 ```
 
-There is no build step. Netlify publishes only `app/`. After adding a file, add it to the list in `app/sw.js`; for every release, raise `VERSION` there.
+The app itself has no build step. Netlify publishes only `app/`. After adding a file, add it to the list in `app/sw.js`; for every release, raise `VERSION` there.
 
 - `app/js/storage/` is the only code that touches IndexedDB.
 - `app/js/logic/` holds the rules and checks permissions for every action.

@@ -5,8 +5,12 @@
   "description": "Development tools only. Nothing here ships: Netlify publishes app/.",
   "scripts": {
     "start": "node tests/serve.mjs",
+    "single": "node tools/single.mjs",
     "test": "node --test tests/unit/*.test.mjs",
     "test:screens": "node --test tests/screens/*.test.mjs"
   },
-  "devDependencies": { "fake-indexeddb": "^6.0.0" }
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.0.0"
+  }
 }

@@ -92,7 +92,7 @@ async function start() {
   if (await isEmpty()) { fill(root, h('p.loading', { role: 'status' }, t('demo.loading'))); await seedDemo(); }
   if (!await getDevice('info')) await setDevice('info', { name: `${navigator.userAgentData?.platform || navigator.platform || 'Web'} ${screen.width}x${screen.height}` });
   ui = { ...ui, ...await getDevice('ui') }; applyUi();
-  navigator.storage?.persist?.();
+  navigator.storage?.persist?.().catch(() => {});
   await render();
   offline().then(showUpdate, () => {});
   addEventListener('hashchange', draw);
