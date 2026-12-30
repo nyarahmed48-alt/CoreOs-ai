@@ -54,7 +54,7 @@ export async function seedDemo() {
     await saveSettings({ shopName: 'محل الإطارات التجريبي', shopPhone: '0750 000 0000', shopAddress: 'أربيل - شارع تجريبي', receiptNote: 'شكراً لزيارتكم' });
     const workerId = await saveWorker({ name: 'كاروان (تجريبي)', pin: DEMO.workerPin, perms: { discount: true, stock: true, debt: true, cancel: false } });
     const services = [];
-    for (const [name, price] of [['تركيب إطار', 5000], ['ترصيص (بلنص)', 5000], ['تصليح بنچر', 3000]]) services.push((await saveService({ name, price })).id);
+    for (const [name, price] of [['تركيب إطار', 5000], ['ترصيص (بلنص)', 5000], ['تصليح بنشر', 3000]]) services.push((await saveService({ name, price })).id);
     const ids = [];
     const loads = [];
     for (const { batches, ...p } of PRODUCTS) {
