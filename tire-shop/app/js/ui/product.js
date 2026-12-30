@@ -28,12 +28,12 @@ export function rack(products, perColumn = 5) {
   }
   const bay = (c) => {
     const cells = [...cols.get(c).values()].sort((a, b) => b.qty - a.qty).slice(0, perColumn).sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }));
-    return h('div.bay', { class: c === 'battery' ? 'bay-battery' : rimClass(c) }, h('h3', {}, c === 'battery' ? ltr('Ah') : ltr(`R${c}`)),
-      cells.map((x) => h('a.cell', { href: `#/sell/${encodeURIComponent(x.key)}` }, ltr(c === 'battery' ? x.key : x.key.replace(/R\d+$/, '')), h('b', { class: x.low ? 'low' : '' }, ltr(x.qty)))));
+    return h('div.bay', { class: c === 'battery' ? 'bay-battery' : rimClass(c) }, h('h3', {}, c === 'battery' ? t('rack.amp') : t('rack.rim', { n: c })),
+      cells.map((x) => h('a.cell', { href: `#/sell/${encodeURIComponent(x.key)}` }, ltr(c === 'battery' ? x.key : x.key.replace(/R\d+$/, '')), h('b', { class: x.low ? 'low' : '' }, t('rack.have', { n: x.qty })))));
   };
   const part = (type, keys) => {
     if (!keys.length) return null;
-    const el = h('section.rack-part', { class: type }, h('h2', {}, icon(type), t(type === 'tire' ? 'tires' : 'batteries')), h('div.bays', {}, keys.map(bay)));
+    const el = h('section.rack-part', { class: type }, h('h2', {}, icon(type), t(type === 'tire' ? 'tires' : 'batteries')), h('p.hint', {}, t(`rack.${type}Help`)), h('div.bays', {}, keys.map(bay)));
     el.style.flexGrow = keys.length;
     return el;
   };
