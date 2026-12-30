@@ -11,7 +11,7 @@ All Sorani text was written without a native check, so please read it once in th
 | Warranty | الضمان | گەرەنتی | Or زەمان? |
 | Tire | إطار | تایە | Arabic: would تاير be more natural in the shop? |
 | Balancing | ترصيص (بلنص) | (Arabic name in the demo data) | Is this the local spelling? |
-| Rim | قياس الرنگ | قەبارەی ڕنگ | |
+| Rim | قياس الجنط | قەبارەی ڕنگ | |
 | Terminal side | قطب يمين / يسار | جەمسەری ڕاست / چەپ | |
 | Cost | الكلفة | تێچوو | |
 | Stock in | إدخال بضاعة | هێنانی کاڵا | |

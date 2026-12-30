@@ -1,6 +1,6 @@
 // Keeps the whole app on the device. Raise VERSION for every release.
 // tests/unit/files.test.mjs fails if a file is missing from this list.
-const VERSION = 'demo-4';
+const VERSION = 'demo-5';
 const FILES = [
   './',
   'css/app.css',
